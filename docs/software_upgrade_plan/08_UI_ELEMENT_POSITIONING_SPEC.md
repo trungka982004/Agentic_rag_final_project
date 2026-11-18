@@ -342,3 +342,4 @@
 3. [x] **Trang giấy chuẩn in ấn:** Tờ giấy WYSIWYG có bề rộng chuẩn khoa học `max-width: 760px` căn giữa (`margin: 0 auto`), tạo độ tập trung tối đa cho tác giả.
 4. [x] **Thanh kéo Resizer nhạy bén:** Hitbox mở rộng `8px` (`margin: 0 -2px`), ngăn chặn tình trạng người dùng click trượt khi cần thay đổi kích cỡ Zone.
 5. [x] **Bounding Box chính xác 100%:** Tọa độ phần trăm tính toán trực tiếp từ `[x0, y0, x1, y1]` khớp tuyệt đối với tọa độ văn bản gốc của PDF trong mọi mức zoom.
+

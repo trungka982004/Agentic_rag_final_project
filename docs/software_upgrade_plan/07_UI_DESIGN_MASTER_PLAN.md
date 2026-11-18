@@ -184,3 +184,4 @@ Màn hình chủ lực của phần mềm, chia **3 vùng (Zone) theo chiều ng
 2. **Giai đoạn B (Chat & Agent Thought UX):** Nâng cấp `AgentThoughtBar` với hiệu ứng accordion `grid-template-rows` và stepper trực quan cho từng node LangGraph ($v_{\text{router}} \rightarrow v_{\text{retrieve}} \rightarrow v_{\text{grade}} \rightarrow v_{\text{generate}}$).
 3. **Giai đoạn C (Studio Editor & Click-to-Verify):** Hoàn thiện hiệu ứng `FloatingAIToolbar` shimmer diff và hiệu ứng **"Pulse & Lock"** của `BoundingBoxHighlighter` khi click trích dẫn giữa Zone 2 và Zone 3.
 4. **Giai đoạn D (Settings & Library Polish):** Hoàn thiện màn hình `/settings/academic` (thanh trượt chỉnh trọng số RRF/Grader) và `/settings/library` (dropzone + tiến trình rebuild BM25).
+

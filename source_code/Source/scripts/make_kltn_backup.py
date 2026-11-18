@@ -151,3 +151,4 @@ for p in BACKUP_DIR.iterdir():
     size_mb = p.stat().st_size / (1024 * 1024)
     print(f"  * {p.name:<45} : {size_mb:>8.2f} MB")
 print("==================================================================")
+
