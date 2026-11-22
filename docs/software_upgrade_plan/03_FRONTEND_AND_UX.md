@@ -1,35 +1,36 @@
 # 03. THIẾT KẾ GIAO DIỆN & TRẢI NGHIỆM NGƯỜI DÙNG (FRONTEND & UX)
-## Bố cục 3 Phân vùng (3-Zone Studio), Trình soạn thảo Canvas AI & Trình đọc PDF Đối chiếu
+## Kiến trúc 10 Màn hình Chuẩn mực, Bố cục 3 Phân vùng (3-Zone Studio) & Trình đối chiếu Trích dẫn Grounded RAG
+
+> **Tài liệu đối chiếu trực quan:** `SciStudio – Wireframes & Mockups (1).html`  
+> **Tài liệu đặc tả chi tiết:** `07_UI_DESIGN_MASTER_PLAN.md` & `08_UI_ELEMENT_POSITIONING_SPEC.md`
 
 ---
 
-### 1. BỐ CỤC KHÔNG GIAN LÀM VIỆC 3 PHÂN VÙNG (3-ZONE LAYOUT)
+### 1. BỐ CỤC KHÔNG GIAN LÀM VIỆC 3 PHÂN VÙNG (3-ZONE STUDIO TOPOLOGY)
 
-Giao diện trang `/studio/[project_id]` được thiết kế tối ưu hóa cho màn hình từ 1080p trở lên, chia thành 3 cột cố định có khả năng co giãn kích thước (Resizable Panels):
+Giao diện trang `/studio/[project_id]` (Board 05) được thiết kế tối ưu hóa cho màn hình làm việc nghiên cứu từ 1080p trở lên, chia thành 3 cột cố định có khả năng co giãn kích thước (Resizable Panels):
 
 ```
 +-------------------------------------------------------------------------------------------------------------------------+
-| TOPBAR: Tên dự án | Template: IEEE Conference | Trạng thái: Đã lưu | [Xuất BibTeX] [Biên dịch PDF] [Tải Overleaf ZIP]  |
+| TOPBAR: SciStudio | Tên dự án | [Trạng thái: Đã lưu] | [Strict Offline: Bật] | [Biên dịch PDF] [Chế độ Tối / Sáng]      |
 +------------------------------+-------------------------------------------+----------------------------------------------+
-| ZONE 1: PROJECT & KB HUB     | ZONE 2: ACADEMIC CANVAS                   | ZONE 3: EVIDENCE & VERIFIER                  |
+| ZONE 1: OUTLINE & REFS       | ZONE 2: ACADEMIC CANVAS (EDITOR)          | ZONE 3: GROUNDED PDF READER                  |
 | (Chiều rộng: 20% - 25%)      | (Chiều rộng: 45% - 50%)                   | (Chiều rộng: 30% - 35%)                      |
 |                              |                                           |                                              |
-| ── Cấu trúc Bài báo ──       | [Heading 1] 1. INTRODUCTION               | [Tab: PDF Gốc]   [Tab: Báo cáo Kiểm chứng]   |
-| • 00_Abstract                |                                           |                                              |
-| • 01_Introduction  <Active>  | Large Language Models (LLMs) have gained  | Document: bge_m3_paper.pdf (Trang 3/12)      |
-| • 02_Related_Work            | widespread adoption across various        | +------------------------------------------+ |
-| • 03_Methodology             | academic disciplines \cite{vaswani2017}.  | | ...dense representation captures semantic| |
-| • 04_Experiments             | However, linear RAG pipelines suffer from | | context, while sparse retrieval ensures  | |
-| • references.bib             | cross-domain semantic confusion           | | exact terminology matching...            | |
-|                              | \cite{chen2024bge}.                       | | [KHUNG BÔI VÀNG CÂU VĂN ĐỐI CHIẾU]       | |
-| ── Thư viện 8 Miền ──        |                                           | +------------------------------------------+ |
-| [x] CS / IT (130)            | [ Gõ / để chèn lệnh AI, Công thức, Bảng ] | Điểm tương quan: 94% (Đã kiểm chứng)        |
-| [ ] Mathematics (97)         |                                           |                                              |
-| [ ] Physics (72)             | $$Score(D, Q) = \sum_{i=1}^{n} IDF(q_i)...| Danh sách Nhận định cần kiểm chứng:          |
-|                              |                                           | • [v] Câu 1: Khớp trang 3 (bge-m3)           |
-| [+ Nạp thêm PDF mới]         | [ Thanh công cụ nổi: Make Formal | Copy ] | • [!] Câu 3: Thiếu số liệu thực nghiệm       |
+| ── Cấu trúc Bài báo ──       | [Toolbar: B  I  §  ∑  Cite  Preview]      | [PDF Control: -  +  Fit width  P. 4 of 12]   |
+| • 1. Introduction            |                                           | [Button: Back to cited location]             |
+| • 2. Related Work            | \section{Methodology}                     |                                              |
+| • 3. Methodology  <Active>   | Our critic loop re-scores every passage   | Document: attention_is_all_you_need.pdf      |
+| • 4. Experiments             | \cite{lewis2020}.                         | +------------------------------------------+ |
+| • 5. Conclusion              | Attention is computed as:                 | | ...positions of a single sequence to     | |
+|                              | $\mathrm{softmax}(QK^T/\sqrt{d_k})V$      | | compute a representation of it...        | |
+| ── Thư mục Trích dẫn ──      | \cite{vaswani2017}.                       | | [BOUNDING BOX VÀNG HỔ PHÁCH]             | |
+| • vaswani2017    [Insert]    |                                           | | >> Match Confidence: 92% · Section 3.2   | |
+| • lewis2020      [Insert]    | \begin{equation}                          | +------------------------------------------+ |
+| • asai2023       [Insert]    |   s = \alpha r + (1-\alpha) b             |                                              |
+|                              | \end{equation}                            | Đã đối soát: 100% khớp văn bản nguồn         |
 +------------------------------+-------------------------------------------+----------------------------------------------+
-| FOOTER: Từ: 1,840 | Trích dẫn: 12 bài | VRAM: 3.8/4.0 GB (Ollama Qwen2.5 7B) | WebSocket: Đã kết nối                      |
+| FOOTER: Từ: 6,240 | Trích dẫn: 24 bài | Model: Qwen2.5 7B Local (Ollama) | WebSocket: Đã kết nối | Strict Offline: ON |
 +-------------------------------------------------------------------------------------------------------------------------+
 ```
 
@@ -37,77 +38,88 @@ Giao diện trang `/studio/[project_id]` được thiết kế tối ưu hóa ch
 
 ### 2. CẤU TRÚC THÀNH PHẦN FRONTEND (COMPONENT HIERARCHY)
 
-Hệ thống thư mục component mới trong `frontend/src/`:
+Hệ thống thư mục component đồng bộ trong `frontend/src/` đáp ứng trọn vẹn 10 màn hình chuẩn:
 
 ```text
 frontend/src/
 ├── app/
+│   ├── (auth)/
+│   │   ├── login/page.tsx                     # Board 01a: Sign in
+│   │   └── register/page.tsx                  # Board 01b: Sign up / Create Account
+│   ├── hub/
+│   │   └── page.tsx                           # Board 02: Workspace Hub & Project Grid
+│   ├── library/
+│   │   └── page.tsx                           # Board 03: Document Library & PDF Ingestion
+│   ├── chat/
+│   │   └── page.tsx                           # Board 04: Research Chat Companion
 │   ├── studio/
-│   │   ├── page.tsx                           # Danh sách dự án (Project Dashboard)
 │   │   └── [project_id]/
-│   │       ├── page.tsx                       # Màn hình 3-Zone Workspace chính
+│   │       ├── page.tsx                       # Board 05: SciStudio Core 3-Zone Workspace
 │   │       └── layout.tsx
+│   └── settings/
+│       └── page.tsx                           # Board 09: Project Settings & System Preferences
 ├── components/
-│   ├── studio/
-│   │   ├── Topbar/
-│   │   │   ├── ProjectHeader.tsx              # Tên dự án, trạng thái lưu tự động
-│   │   │   └── ActionButtons.tsx              # Nút Compile PDF, Export Overleaf
-│   │   ├── Zone1_ProjectNav/
-│   │   │   ├── SectionList.tsx                # Danh sách cây thư mục các chương mục bài báo
-│   │   │   ├── BibtexDrawer.tsx               # Ngăn kéo quản lý danh mục trích dẫn @article
-│   │   │   └── DomainQuickFilter.tsx          # Bộ lọc 8 miền tài liệu khoa học
-│   │   ├── Zone2_Canvas/
-│   │   │   ├── AcademicEditor.tsx             # Novel.sh / Tiptap WYSIWYG core
-│   │   │   ├── SlashCommandExtension.ts       # Menu lệnh gõ phím '/'
-│   │   │   ├── KaTeXBlock.tsx                 # Render công thức toán học thời gian thực
-│   │   │   ├── FloatingAIToolbar.tsx          # Thanh công cụ nổi (Make Academic, Find Evidence)
-│   │   │   └── ComparisonTableBuilder.tsx     # Bảng so sánh baseline Markdown/LaTeX
-│   │   └── Zone3_Verifier/
-│   │       ├── SplitPDFViewer.tsx             # Wrapper hiển thị PDF bằng react-pdf
-│   │       ├── BoundingBoxHighlighter.tsx     # Lớp vẽ khung vàng phát sáng đè lên trang PDF
-│   │       ├── ClaimAuditPanel.tsx            # Bảng kiểm tra chống ảo giác & cảnh báo thiếu trích dẫn
-│   │       └── CompiledPDFPreview.tsx         # Tab xem trực tiếp file PDF sau khi biên dịch
+│   ├── common/
+│   │   ├── CommandPalette.tsx                 # Board 08: Global Command Palette (Ctrl+K)
+│   │   ├── ExportModal.tsx                    # Board 07: Export and Compile IEEE PDF Modal
+│   │   ├── CitationInspectorModal.tsx         # Board 06: Citation Inspector Popover
+│   │   ├── DeleteConfirmModal.tsx             # Board 09: Danger Zone Project Deletion Modal
+│   │   └── ToastContainer.tsx                 # Board 10: Reconnecting, Offline, Save Toasts
+│   ├── chat/
+│   │   ├── MessageList.tsx                    # Danh sách tin nhắn với chỉ mục [1], [2]
+│   │   ├── PythonReplBlock.tsx                # Khối hiển thị thực thi code Python REPL
+│   │   ├── MermaidRenderer.tsx                # Khối hiển thị sơ đồ luồng Mermaid inline
+│   │   └── PromptInputBar.tsx                 # Input bar đính kèm tài liệu ngữ cảnh
+│   ├── library/
+│   │   ├── DropzoneUpload.tsx                 # Vùng kéo thả tệp PDF
+│   │   ├── DocumentTable.tsx                  # Bảng danh mục tài liệu & trạng thái chunk
+│   │   └── AttachProjectButton.tsx            # Nút gắn tài liệu vào bài báo đang viết
+│   └── studio/
+│       ├── Topbar/
+│       │   ├── ProjectHeader.tsx              # Tên dự án, trạng thái lưu tự động
+│       │   ├── StrictOfflineIndicator.tsx     # Huy hiệu hiển thị trạng thái Offline cục bộ
+│       │   └── ActionButtons.tsx              # Nút Compile PDF, Export Overleaf
+│       ├── Zone1_ProjectNav/
+│       │   ├── SectionList.tsx                # Cây mục lục các phần của bài báo
+│       │   └── BibtexDrawer.tsx               # Danh mục trích dẫn @article và nút Insert
+│       ├── Zone2_Canvas/
+│       │   ├── MonospaceEditor.tsx            # Trình soạn thảo LaTeX/Markdown
+│       │   ├── EditorToolbar.tsx              # Thanh công cụ: Bold, Italic, Section, Math, Cite
+│       │   └── KaTeXRenderer.tsx              # Render công thức toán học thời gian thực
+│       └── Zone3_Verifier/
+│           ├── SplitPDFViewer.tsx             # Wrapper hiển thị PDF bằng react-pdf
+│           ├── PDFControlBar.tsx              # Zoom, Fit width, Page jump, Back to cited
+│           └── BoundingBoxHighlighter.tsx     # Khung vàng highlight + Match Confidence badge
 ├── hooks/
-│   ├── useStudioProject.ts                    # Hook quản lý trạng thái dự án, lưu tự động
-│   ├── useCitationVerifier.ts                 # Hook đồng bộ giữa click thẻ trích dẫn và PDF Viewer
-│   └── useStudioWebSocket.ts                  # Hook WebSocket streaming trạng thái Copilot
+│   ├── useStudioProject.ts                    # Quản lý trạng thái dự án, lưu tự động
+│   ├── useCitationVerifier.ts                 # Đồng bộ click thẻ trích dẫn và PDF Viewer Zone 3
+│   └── useStudioWebSocket.ts                  # Streaming trạng thái Copilot và Compiler logs
 └── store/
-    └── studioStore.ts                         # Zustand Store quản lý trạng thái toàn cục 3 vùng
+    └── studioStore.ts                         # Zustand Store quản lý trạng thái toàn cục
 ```
 
 ---
 
-### 3. ĐẶC TẢ CHI TIẾT TỪNG PHÂN VÙNG TƯƠNG TÁC
+### 3. ĐẶC TẢ CHI TIẾT CÁC TƯƠNG TÁC CỐT LÕI
 
-#### 3.1. Zone 1: Quản lý Cây Thư mục & Thư viện Tri thức (Left Hub)
-* **Quản lý Chương mục (Section Tree):** Người dùng có thể kéo thả thay đổi thứ tự các phần (`Abstract` $\rightarrow$ `Introduction` $\rightarrow$ `Methodology`). Bấm vào chương nào thì Canvas Zone 2 lập tức mở nội dung chương đó.
-* **Tích hợp Danh mục BibTeX:** Hiển thị toàn bộ các thẻ `@article{key, ...}` đang được dùng trong bài. Người dùng có thể bấm copy 1 click hoặc xóa thẻ không dùng.
+#### 3.1. Cơ chế Click-to-Verify & Bounding Box Grounding
+* Khi người dùng click chuột vào thẻ `\cite{vaswani2017}` trên Editor Zone 2:
+  * Cột Zone 3 lập tức tải tệp `attention_is_all_you_need.pdf`.
+  * Tự động cuộn đến đúng **Trang 4**.
+  * Component `BoundingBoxHighlighter.tsx` vẽ một khung chữ nhật màu vàng hổ phách viền đậm ôm trọn câu văn mà tác giả bài báo đã đề cập trong Section 3.2.
+  * Hiển thị Badge: **`Match Confidence: 92% · Section 3.2`**.
+  * Nếu người dùng click sâu hơn, popup `CitationInspectorModal` (Board 06) sẽ mở ra hiển thị metadata, trích đoạn nguồn gốc và nút `Jump to source`.
 
-#### 3.2. Zone 2: Trình Soạn thảo Bài báo Học thuật (Academic Canvas)
-Được xây dựng trên nền tảng **Novel.sh / Tiptap**:
-1. **Slash Commands Menu (Gõ `/`):**
-   * `/ai-section`: Kích hoạt Agent tự động sinh dàn ý hoặc bản nháp cho section hiện tại.
-   * `/math`: Chèn khối công thức toán LaTeX (render bằng KaTeX ngay tại chỗ).
-   * `/table`: Mở giao diện tạo bảng so sánh thực nghiệm.
-   * `/cite`: Mở popup tìm kiếm nhanh trong kho 618 bài báo để chèn thẻ `\cite{...}`.
-2. **Thanh công cụ AI nổi khi bôi đen (Floating AI Toolbar):**
-   * Khi người dùng bôi đen một câu hoặc một đoạn văn bản:
-     * **Make Formal:** Chuyển câu sang phong cách tiếng Anh học thuật trang trọng.
-     * **Find Evidence:** Agent tìm ngay trong 618 bài báo xem có số liệu nào chứng minh cho câu khẳng định này không.
-     * **Fix Grammar & Flow:** Sửa lỗi ngữ pháp và tăng tính liên kết câu văn (coherence).
+#### 3.2. Trợ lý Research Chat với Khả năng Tool Execution & Diagram Render (Board 04)
+* **Python REPL Tool Execution:** Khối Accordion có thể thu gọn/mở rộng hiển thị quá trình thực thi mã Python (ví dụ: tính toán số liệu thử nghiệm, tính trung bình recall/F1-score) với exit code `exit 0` và kết quả rõ ràng.
+* **Mermaid Workflow Diagram:** Tự động vẽ các biểu đồ quy trình học máy hoặc cây phân loại dạng vector trực quan ngay trong bong bóng chat.
+* **Context Filter Pill:** Hiển thị rõ ràng tài liệu nào đang được đính kèm vào lượt hỏi đáp hiện tại.
 
-#### 3.3. Zone 3: Kiểm chứng Trích dẫn & Trình đọc PDF Đối chiếu (Right Verifier)
-1. **Cơ chế Click-to-Verify (Trải nghiệm SciSpace):**
-   * Khi người dùng click chuột vào thẻ `\cite{chen2024bge}` trên Canvas Zone 2:
-     * Cột Zone 3 lập tức tải tệp `bge_m3_paper.pdf`.
-     * Tự động nhảy đến đúng **Trang 3**.
-     * Component `BoundingBoxHighlighter.tsx` vẽ một khung chữ nhật màu vàng viền xanh dạ quang ôm trọn câu văn mà tác giả bài báo đã đề cập.
-   * Người dùng nhìn thấy ngay tài liệu gốc để kiểm tra tính chính xác, không còn nỗi sợ "ảo giác".
-2. **Bảng Báo cáo Liêm chính Học thuật (Claim Audit Panel):**
-   * Tự động phân tích toàn bộ văn bản trong Canvas và đánh dấu màu theo mức độ tin cậy:
-     * 🟢 **Xanh lá (Verified):** Khẳng định đã được chứng minh bằng tài liệu trong kho nội bộ.
-     * 🟡 **Vàng (Missing Citation):** Câu văn đưa ra số liệu/kết luận nhưng chưa gắn thẻ trích dẫn `\cite{}`.
-     * 🔴 **Đỏ (Hallucination Alert):** Thông tin mâu thuẫn với nội dung tài liệu trích dẫn.
+#### 3.3. Bảo mật & Chế độ Chạy Ngoại tuyến Nghiêm ngặt (Strict Offline Mode)
+* Khi bật công tắc `Strict Offline Mode` trong Settings (Board 09):
+  * Huy hiệu `● Strict offline · local models` sáng lên trên thanh TopBar ở mọi màn hình.
+  * Hệ thống ngắt hoàn toàn các API gọi ra bên ngoài (Tavily, Google Search, DuckDuckGo), đảm bảo dữ liệu nghiên cứu và file PDF bí mật không bao giờ rời khỏi máy chủ cục bộ.
+  * Mọi truy vấn RAG và tổng hợp văn bản được điều hướng 100% về mô hình nội bộ (`Qwen2.5 7B` chạy trên Ollama/vLLM).
 
 ---
 
@@ -118,40 +130,56 @@ frontend/src/
 import { create } from 'zustand';
 
 interface StudioState {
-  // Project Info
+  // Project & Document Info
   projectId: string | null;
   activeSectionId: string | null;
+  strictOffline: boolean;
   selectedDomain: string;
-  
+
   // Verification & PDF Sync
   activeCitation: {
     bibtexKey: string;
     pdfPath: string;
     pageNumber: number;
     bbox: [number, number, number, number] | null;
+    confidence: number;
+    sectionName: string;
   } | null;
-  
-  // View Modes
-  rightPanelTab: 'pdf_viewer' | 'audit_report' | 'compiled_preview';
+
+  // View & Compiler States
   isCompiling: boolean;
-  
+  compileLog: string[];
+  pdfZoom: number;
+  pdfCurrentPage: number;
+
   // Actions
   setActiveSection: (id: string) => void;
+  setStrictOffline: (status: boolean) => void;
   jumpToCitation: (citationData: StudioState['activeCitation']) => void;
-  setRightPanelTab: (tab: StudioState['rightPanelTab']) => void;
+  setPdfZoom: (zoom: number) => void;
+  setPdfCurrentPage: (page: number) => void;
+  appendCompileLog: (log: string) => void;
 }
 
 export const useStudioStore = create<StudioState>((set) => ({
   projectId: null,
   activeSectionId: null,
-  selectedDomain: 'it',
+  strictOffline: true,
+  selectedDomain: 'Computer Science',
   activeCitation: null,
-  rightPanelTab: 'pdf_viewer',
   isCompiling: false,
+  compileLog: [],
+  pdfZoom: 1.0,
+  pdfCurrentPage: 1,
 
   setActiveSection: (id) => set({ activeSectionId: id }),
-  jumpToCitation: (citationData) => set({ activeCitation: citationData, rightPanelTab: 'pdf_viewer' }),
-  setRightPanelTab: (tab) => set({ rightPanelTab: tab }),
+  setStrictOffline: (status) => set({ strictOffline: status }),
+  jumpToCitation: (citationData) => set({ 
+    activeCitation: citationData,
+    pdfCurrentPage: citationData?.pageNumber || 1 
+  }),
+  setPdfZoom: (zoom) => set({ pdfZoom: zoom }),
+  setPdfCurrentPage: (page) => set({ pdfCurrentPage: page }),
+  appendCompileLog: (log) => set((state) => ({ compileLog: [...state.compileLog, log] })),
 }));
 ```
-

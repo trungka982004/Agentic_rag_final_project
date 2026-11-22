@@ -1,0 +1,14 @@
+# 21 - Risks and Tech Debt
+
+| Severity | Issue | Details & Impact | Evidence | Confidence |
+| :--- | :--- | :--- | :--- | :--- |
+| **Critical** | **ORM / Endpoint Mismatch in `get_document_spans`** | `backend/main.py` queries `DocumentSpan.doc_name`, `DocumentSpan.span_index`, and `s.raw_text`, whereas `models.py` defines `document_name`, `text_content`, and `chunk_id` (no `doc_name`/`span_index`/`raw_text`). Calling `/api/documents/{d}/{n}/spans` raises `AttributeError` (`500`). | `backend/main.py` (lines 405–417) vs `backend/models.py` (lines 128–136) | `[CONFIRMED]` |
+| **High** | **Unauthenticated / Unscoped Endpoints & WebSocket** | `GET /api/documents`, `/pdf`, `/spans` have no auth. `WS /api/ws/studio/{project_id}` accepts connections without verifying `token`. `PUT/DELETE /sections/{sid}` and `GET /references`, `/export/bibtex` do not verify `Project.user_id == current_user.id`. | `main.py` (378–420), `studio_ws.py` (36–45), `projects.py` (175–233, 328–337) | `[CONFIRMED]` |
+| **High** | **In-Process `PythonREPL` Execution** | `langchain_experimental.utilities.PythonREPL` executes generated Python in the backend process without OS/container sandboxing. | `agent/nodes.py` (line 10) | `[CONFIRMED]` |
+| **High** | **Broken Auth on Overleaf/BibTeX Window Downloads** | `ExportModal.tsx` calls `window.open(.../export/overleaf)` and `.../export/bibtex` without passing the `Authorization: Bearer` header, causing `401` on `export/overleaf`. | `ExportModal.tsx` (lines 58–65) vs `projects.py` (line 292) | `[CONFIRMED]` |
+| **Medium** | **Mocked Settings Pages Without Backend** | 5 settings pages (`/settings/academic`, `snippets`, `citations`, `config`, `support`) use hardcoded arrays and `setTimeout` fakes with zero persistence. | `app/settings/{academic,snippets,citations,config,support}/page.tsx` | `[CONFIRMED]` |
+| **Medium** | **Unused Tiptap Packages / Plain Textarea Editor** | `@tiptap/react` + 7 extensions are in `package.json`, but `AcademicEditor.tsx` renders a plain `<textarea>`. | `frontend/package.json` (lines 12–19), `AcademicEditor.tsx` (line 48) | `[CONFIRMED]` |
+| **Medium** | **Hardcoded Fallbacks & CORS `*`** | `database.py` falls back to hardcoded postgres password; `docker-compose.yml` hardcodes `JWT_SECRET` & DB password; `main.py` sets `allow_origins=["*"]`. | `database.py` (13), `docker-compose.yml` (21, 58), `main.py` (57) | `[CONFIRMED]` |
+| **Low** | **No Alembic Migrations & Unenforced Upload Size** | Schema uses `Base.metadata.create_all` (no migrations); PDF/avatar uploads have no server-side size limit despite FAQ claiming 50MB. | `main.py` (44, 213–240, 422–451), `settings/support/page.tsx` (12) | `[CONFIRMED]` |
+| **Low** | **Light/Dark Theme Split & Zero ARIA** | `/studio` uses dark Tailwind classes while rest of app uses light CSS tokens; zero `aria-*`/`role=` attributes in `.tsx` files. | `globals.css` vs `Zone3Pane.tsx`, `ExportModal.tsx` | `[CONFIRMED]` |
+

@@ -16,12 +16,14 @@ Bộ tài liệu này định nghĩa chi tiết toàn bộ kiến trúc phần m
 | **04** | [**04_API_AND_WEBSOCKET_SPECS.md**](./04_API_AND_WEBSOCKET_SPECS.md) | **Đặc tả Giao diện Lập trình (API & WebSocket):** Chi tiết các RESTful Endpoints quản lý dự án, tài liệu, trích dẫn; cấu trúc Payload WebSocket Streaming cho tương tác Copilot thời gian thực. |
 | **05** | [**05_IMPLEMENTATION_ROADMAP.md**](./05_IMPLEMENTATION_ROADMAP.md) | **Lộ trình Triển khai Kỹ thuật:** Phân bổ công việc chi tiết qua 5 Sprints (từ xử lý Core Engine/DB, tích hợp Canvas Editor, hoàn thiện Split-PDF Verifier, đến đóng gói Docker 1-Click). |
 | **06** | [**06_FUNCTIONAL_REQUIREMENTS_V1_V2.md**](./06_FUNCTIONAL_REQUIREMENTS_V1_V2.md) | **Đặc tả Yêu cầu Chức năng Toàn diện (FRS V1.0 & V2.0):** Đặc tả chuẩn IEEE 830 / ISO 29148 bao quát 16 nhóm chức năng từ Interactive Chatbot (V1) đến Academic Studio IDE (V2), kèm Ma trận Tiến hóa và Ma trận Truy xuất Nguồn gốc (RTM). |
+| **07** | [**07_UI_DESIGN_MASTER_PLAN.md**](./07_UI_DESIGN_MASTER_PLAN.md) | **Kế hoạch Thiết kế UI/UX Toàn diện (10 Màn hình Chuẩn):** Kiến trúc 10 boards chuẩn hóa theo `SciStudio – Wireframes & Mockups (1).html` (Xác thực, Hub, Library, Chat RAG có Python REPL/Mermaid, Studio 3 cột, Citation Inspector, Export IEEE PDF, Command Palette Ctrl+K, Project Settings với Strict Offline/Danger Zone, System States Sheet). |
+| **08** | [**08_UI_ELEMENT_POSITIONING_SPEC.md**](./08_UI_ELEMENT_POSITIONING_SPEC.md) | **Đặc tả Định vị & Tọa độ Element Chi tiết:** Quy định chính xác pixel, grid, flex, z-index, Bounding Box highlight và thông số không gian cho 10 màn hình chuẩn. |
 | **LOG** | [**PHASE_EXECUTION_AND_AUDIT_LOG.md**](./PHASE_EXECUTION_AND_AUDIT_LOG.md) | **Sổ tay Thi công & Rà soát Commit (Audit Tracker):** Quản lý chi tiết từng bước, checklist kiểm thử và 22 Commit chuẩn hóa qua 5 Feature Branches phục vụ nghiệm thu liên tục. |
 
 ---
 
 ### HƯỚNG DẪN ĐỌC TÀI LIỆU
 * **Dành cho Tech Lead / Backend Engineer:** Bắt đầu từ [01_DATABASE_ARCHITECTURE.md](./01_DATABASE_ARCHITECTURE.md) và [02_BACKEND_AND_RETRIEVAL.md](./02_BACKEND_AND_RETRIEVAL.md).
-* **Dành cho Frontend / Fullstack Engineer:** Tập trung vào [03_FRONTEND_AND_UX.md](./03_FRONTEND_AND_UX.md) và [04_API_AND_WEBSOCKET_SPECS.md](./04_API_AND_WEBSOCKET_SPECS.md).
+* **Dành cho Frontend / UI Designer:** Tập trung vào [03_FRONTEND_AND_UX.md](./03_FRONTEND_AND_UX.md), [07_UI_DESIGN_MASTER_PLAN.md](./07_UI_DESIGN_MASTER_PLAN.md), [08_UI_ELEMENT_POSITIONING_SPEC.md](./08_UI_ELEMENT_POSITIONING_SPEC.md) và file mockup tương tác trực quan `SciStudio – Wireframes & Mockups (1).html`.
 * **Dành cho Quản lý dự án (PM / Scrum Master):** Theo dõi tiến độ tại [05_IMPLEMENTATION_ROADMAP.md](./05_IMPLEMENTATION_ROADMAP.md).
 

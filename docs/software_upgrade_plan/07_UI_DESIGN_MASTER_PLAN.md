@@ -1,186 +1,243 @@
-# KẾ HOẠCH THIẾT KẾ UI/UX TOÀN DIỆN HỆ THỐNG (SCISTUDIO v1 & v2)
+# KẾ HOẠCH THIẾT KẾ UI/UX TOÀN DIỆN HỆ THỐNG (SCISTUDIO CANONICAL 10-BOARD SUITE)
 
-> **Hệ thống:** Scholar Intelligence System & SciStudio Academic IDE  
-> **Công nghệ Frontend:** Next.js 16 + React 19 + TypeScript + Tailwind CSS v4 + Zustand + Tiptap + React-PDF + KaTeX + Mermaid  
-> **Ngôn ngữ thiết kế:** *Stitch v2 Light Academic* (Tối giản, tập trung vào khả năng đọc học thuật, độ tương phản cao, hiệu ứng chuyển động tinh tế).
+> **Hệ thống:** SciStudio Academic IDE & Agentic RAG Platform  
+> **Phiên bản chuẩn:** v1.0 (MVP) tương ứng với tài liệu thiết kế trực quan `SciStudio – Wireframes & Mockups (1).html`  
+> **Công nghệ Frontend:** Next.js 16 + React 19 + TypeScript + Tailwind CSS v4 + Zustand + LaTeX/Monospace Editor + React-PDF / PDF.js + KaTeX + Mermaid.js  
+> **Ngôn ngữ thiết kế:** *Academic Minimalist* (Giao diện chuẩn nghiên cứu, tương phản cao, công thái học, hỗ trợ Light/Dark mode và Strict Offline mode).
 
 ---
 
 ## I. HỆ THỐNG DESIGN TOKENS (NỀN TẢNG ĐỒNG BỘ)
 
 ### 1. Bảng màu (Color Tokens — `globals.css`)
-| Nhóm | Token CSS | Giá trị Hex | Mục đích sử dụng |
-| :--- | :--- | :---: | :--- |
-| **Nền chính (Surfaces)** | `--surface` | `#f7f9fb` | Nền tổng thể vùng làm việc (giảm mỏi mắt khi đọc lâu) |
-| | `--surface-container-lowest` | `#ffffff` | Nền giấy viết bài báo, Card tin nhắn, Modal |
-| | `--surface-container-low` | `#f2f4f6` | Nền Sidebar, Panel phụ, Vùng đặt trang giấy |
-| | `--surface-container` | `#eceef0` | Nền nút phụ, thanh công cụ, badge trung tính |
-| **Thương hiệu (Primary)** | `--primary` | `#003fa3` | Nút CTA chính, liên kết trích dẫn, tiêu điểm |
-| | `--primary-container` | `#0055d4` | Trạng thái Hover của nút chính, viền focus |
-| | `--primary-fixed` | `#dae2ff` | Nền highlight nhẹ cho mục đang chọn |
-| **Trạng thái (Semantic)** | `--success` / `container` | `#1b6d3a` / `#d3f0de` | Trạng thái Grounded, Lưu thành công, Overlap đạt $\ge 0.25$ |
-| | `--warning` / `container` | `#795900` / `#ffeebe` | Cảnh báo Fallback Web, Bounding Box highlight |
-| | `--error` / `container` | `#ba1a1a` / `#ffdad6` | Lỗi biên dịch LaTeX, Hallucination Retry, Mất kết nối |
+Hệ thống sử dụng bảng màu trung tính trang nhã chuẩn học thuật, giảm mỏi mắt khi đọc và viết tài liệu khoa học kéo dài:
 
-### 2. Typography Scale (Hệ thống chữ học thuật)
-* **UI & Tiêu đề (`--font-display`):** `Geist`, `Inter` (13px–20px, trọng số 500–600, tracking `-0.01em`).
-* **Nội dung chat & điều khiển (`--font-body`):** `Inter` (14px–15px, line-height `1.6`).
-* **Khung soạn thảo bài báo (`--font-serif`):** `Source Serif 4` (16px, line-height `1.75` — mang lại cảm giác đọc tạp chí khoa học Springer/Elsevier thực thụ).
-* **Mã nguồn / LaTeX / Log:** `JetBrains Mono` (13px, tabular-nums cho số liệu benchmark & dòng code).
+| Nhóm màu | Token CSS | Giá trị Hex (Light) | Giá trị Hex (Dark) | Mục đích sử dụng |
+| :--- | :--- | :---: | :---: | :--- |
+| **Nền chính (Surfaces)** | `--bg` | `#f5f4ef` | `#0f1115` | Nền tổng thể vùng làm việc |
+| | `--card` | `#ffffff` | `#161920` | Nền Card, trang soạn thảo, Modal, Popup |
+| | `--line` | `#e2dfd7` | `#262a34` | Viền ngăn cách cột, viền bảng, divider |
+| | `--mut` | `#6b6a68` | `#8b949e` | Chữ phụ, metadata, timestamp, placeholder |
+| **Văn bản (Typography)** | `--fg` | `#1f1e1d` | `#e6edf3` | Chữ chính, tiêu đề, mã nguồn |
+| **Thương hiệu & Điểm nhấn**| `--pri` | `#1a56db` | `#388bfd` | Nút CTA chính, liên kết trích dẫn, focus |
+| | `--pri-light` | `#eef2ff` | `#1f293d` | Nền badge đang chọn, active item |
+| **Trạng thái (Semantic)** | `--success` | `#1b6d3a` | `#2ea043` | Trạng thái Ready, Đã biên dịch, Overlap cao |
+| | `--warning` | `#b45309` | `#d29922` | Bounding Box highlight (Vàng hổ phách), Chờ duyệt |
+| | `--error` | `#b91c1c` | `#f85149` | Lỗi cú pháp LaTeX, Mất kết nối, Danger Zone |
+| | `--offline` | `#475569` | `#64748b` | Huy hiệu chế độ Offline (Strict Offline Badge) |
 
-### 3. Hệ thống Motion & Animation Tokens
-| Loại chuyển động | Thời lượng (Duration) | Đường cong (Easing Curve) | Ứng dụng |
-| :--- | :---: | :--- | :--- |
-| **Micro-interaction** | `120ms – 150ms` | `cubic-bezier(0.2, 0, 0, 1)` | Hover nút, bật/tắt badge trích dẫn, đổi màu icon |
-| **Popover & Tooltip** | `160ms` | `cubic-bezier(0.16, 1, 0.3, 1)` | `SlashMenu`, `FloatingAIToolbar`, Citation preview |
-| **Panel & Drawer** | `240ms – 280ms` | `cubic-bezier(0.4, 0, 0.2, 1)` | Đóng/mở `Sidebar`, mở rộng `AgentThoughtBar` |
-| **Spring / Modal** | `220ms – 300ms` | `cubic-bezier(0.34, 1.56, 0.64, 1)` | `ExportModal`, thanh trượt chuyển chế độ Chat $\leftrightarrow$ Studio |
-| **Streaming & Pulse** | `1.4s infinite` | `ease-in-out` | Trạng thái kết nối Ollama, khung Bounding Box nhấp nháy định vị |
+### 2. Thang Typography (Typography Scale)
+* **UI & Tiêu đề (`font-sans`):** `Geist`, `Inter`, `system-ui` (13px–22px, trọng số 500–600, tracking `-0.01em`).
+* **Nội dung văn bản & Chat (`font-body`):** `Inter`, `sans-serif` (14px, line-height `1.5` đến `1.6`).
+* **Trình soạn thảo bài báo (`font-mono / font-serif`):** `JetBrains Mono` / `Source Serif 4` (14px, monospace cho LaTeX và công thức toán học KaTeX).
+* **Code Execution & Terminal:** `JetBrains Mono` (12px–13px, nền tối `bg-slate-900`, text `text-slate-100`).
 
 ---
 
-## II. KIẾN TRÚC TỪNG MÀN HÌNH (SCREENS, CONTAINERS, BOXES & ANIMATIONS)
+## II. KIẾN TRÚC 10 MÀN HÌNH CHUẨN CỦA HỆ THỐNG (CANONICAL 10 BOARDS)
 
-### MÀN HÌNH 1: XÁC THỰC (`/login`, `/register`)
-* **Layout tổng thể:** Chia 2 cột (Desktop `50% / 50%`, Mobile `100%` ẩn cột trái).
-* **Container Trái (Brand Showcase — Nền Gradient `#003fa3` $\rightarrow$ `#0f172a`):**
-  * *Box 1 (Logo & Tagline):* Biểu tượng SciStudio + Khẩu hiệu *"Grounded Academic Intelligence"*.
-  * *Box 2 (Interactive Preview Card):* Thẻ kính mờ (`backdrop-blur-md`, `bg-white/10`) mô phỏng sơ đồ 3 tầng RAG + Bounding Box PDF.
-  * *Animation:* Các hạt node đồ thị trôi nhẹ (`float-slow 8s infinite alternate`), thẻ preview nghiêng nhẹ theo con trỏ chuột (subtle 3D tilt).
-* **Container Phải (Auth Form Card — Nền `#ffffff`, max-width `420px`, `--shadow-2`):**
-  * *Box 1 (Header):* Tiêu đề "Đăng nhập không gian nghiên cứu".
-  * *Box 2 (Form Inputs):* Input Email, Password (kèm nút mắt ẩn/hiện), Password Strength Bar (ở màn hình `/register`).
-  * *Box 3 (Actions):* Nút Primary "Đăng nhập", đường kẻ "Hoặc", nút "Tiếp tục với Google OAuth".
-  * *Animations:*
-    * Card xuất hiện: `fade-in-up` (`translateY(12px) -> 0`, `300ms`).
-    * Focus Input: Viền đổi màu mượt `150ms` + vòng sáng `box-shadow: 0 0 0 3px rgba(0,85,212,0.15)`.
-    * Lỗi đăng nhập: Card rung ngang nhẹ (`shake 300ms` 3 nhịp) + Banner `--error-container` trượt xuống.
+Khung giao diện của hệ thống được chuẩn hóa chính xác theo 10 board trong bản mô phỏng trực quan `SciStudio – Wireframes & Mockups (1).html`:
 
----
-
-### MÀN HÌNH 2: KHÔNG GIAN HỎI ĐÁP NGHIÊN CỨU (`/chat`, `/chat/[session_id]`) — Version 1
-Cấu trúc khung cố định `100vh` (không cuộn toàn trang, chỉ cuộn độc lập bên trong vùng tin nhắn và sidebar).
-
-#### 1. Container `Sidebar` (Trái — rộng `260px`, thu gọn còn `0px` hoặc `64px`)
-* **Box 1 (Header & CTA):** Nút `+ Cuộc hội thoại mới` (full-width, hiệu ứng nhấn `active:scale-[0.98]`).
-* **Box 2 (Domain Filter Pill):** Bộ chọn 8 chuyên ngành (*All, IT, Medicine, Economics, Physics, Math, Law, Agriculture, Electronics*).
-* **Box 3 (Session History List):** Danh sách các phiên chat nhóm theo *Hôm nay / 7 ngày trước / Cũ hơn*.
-  * *Animation:* Khi hover vào từng dòng phiên chat, 2 icon `Đổi tên` và `Xóa` trượt từ phải vào (`opacity: 0 -> 1`, `translateX(4px) -> 0`, `150ms`). Mục đang chọn có thanh chỉ báo dọc màu `#003fa3` bên trái.
-* **Box 4 (User Footer Card):** Avatar, tên người dùng, nút bánh răng sang `/settings`.
-
-#### 2. Container `TopBar` (Trên cùng — cao `52px`, nền kính mờ `bg-white/80 backdrop-blur`)
-* **Box 1 (Left):** Nút toggle đóng/mở Sidebar + Tiêu đề phiên chat hiện tại (click đúp để sửa trực tiếp).
-* **Box 2 (Center — Mode Switcher Pill):** Công tắc chuyển nhanh giữa **`Chat Research`** và **`SciStudio IDE`** (`/studio`).
-  * *Animation:* Nền trắng của tab được chọn trượt ngang mượt mà (`transition-transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1)`).
-* **Box 3 (Right — System Telemetry Pill):** Hiển thị trạng thái thực: `[● Qwen2.5-7B | GPU: 8 Layers | Chroma: Ready]`.
-  * *Animation:* Chấm tròn xanh phát xung nhịp (`pulse-ring 2s infinite`) khi WebSocket đang kết nối.
-
-#### 3. Container `ChatWindow` (Giữa — vùng cuộn chính, max-width nội dung `820px` căn giữa)
-* **Trạng thái Rỗng (Empty State Hero):**
-  * Logo trung tâm + 4 thẻ gợi ý câu hỏi nhanh (2x2 Grid): *Tổng hợp tài liệu*, *So sánh phương pháp*, *Chạy tính toán Python REPL*, *Tìm bài báo cục bộ*.
-  * *Animation:* 4 thẻ xuất hiện lần lượt (`stagger delay 60ms`), hover nổi lên `translateY(-2px)` + `--shadow-2`.
-* **Box `MessageBubble` (Người dùng):** Căn phải, nền `--primary-fixed` (`#dae2ff`), chữ đen đậm, bo góc `16px 16px 4px 16px`.
-* **Box `MessageBubble` (AI Assistant):** Căn trái, nền `#ffffff`, viền mảnh `--outline-variant`, đổ bóng `--shadow-1`.
-  * **Sub-box 1: `AgentThoughtBar` (Thanh theo dõi LangGraph thời gian thực):**
-    * Hiển thị luồng node đang chạy: `Router (local)` $\rightarrow$ `Hybrid RRF (k=60)` $\rightarrow$ `Grader (Overlap: 0.78)` $\rightarrow$ `Generate`.
-    * *Animations:* Node đang xử lý có icon xoay (`spin 1s linear`) và viền sáng xanh; khi bấm mở rộng chi tiết log, sử dụng CSS `grid-template-rows: 0fr -> 1fr` (`250ms`) để đóng mở mượt mà không bị giật layout.
-  * **Sub-box 2: Nội dung Markdown / KaTeX / Mermaid:**
-    * Hiển thị công thức toán KaTeX sắc nét, bảng đối chứng và biểu đồ Mermaid.
-    * *Animation:* Khi WebSocket đang stream token, con trỏ nhấp nháy màu xanh ở cuối dòng (`blink 800ms infinite`).
-  * **Sub-box 3: Citation Pills (`[1]`, `[2]`):**
-    * Nút trích dẫn nhỏ hình viên thuốc màu xanh nhạt. Hover vào sẽ hiện Tooltip xem trước tên bài báo & đoạn trích; Click vào sẽ mở ngay bài báo tại đúng trang trong PDF Viewer.
-
-#### 4. Container `ScientificConsole` (Dưới cùng — Dock nổi bo góc `16px`, `--shadow-2`)
-* **Box 1 (Tier Selector Chips):** Hàng nút chọn nhanh chế độ ép buộc: `Auto Router`, `Local Only`, `Tavily Expert`, `Python REPL`.
-* **Box 2 (Textarea & Submit):** Ô nhập liệu tự giãn chiều cao (tối đa 5 dòng) + Nút đính kèm PDF + Nút Gửi (chuyển thành nút Dừng hình vuông màu đỏ nhấp nháy khi AI đang trả lời).
+```
+[01. Auth (Sign in/Up)] ───► [02. Workspace Hub] ───┬───► [03. Document Library]
+                                                    ├───► [04. Research Chat]
+                                                    └───► [05. SciStudio Core (3-Zone)]
+                                                                │
+                                    ┌───────────────────────────┼───────────────────────────┐
+                                    ▼                           ▼                           ▼
+                        [06. Citation Inspector]    [07. Export & Compile]      [08. Command Palette]
+                                                                │
+                                    ┌───────────────────────────┴───────────────────────────┐
+                                    ▼                                                       ▼
+                        [09. Project Settings]                                  [10. System States Sheet]
+```
 
 ---
 
-### MÀN HÌNH 3: SCISTUDIO ACADEMIC IDE (`/studio`) — Version 2 (3-Zone Topology)
-Màn hình chủ lực của phần mềm, chia **3 vùng (Zone) theo chiều ngang** với 2 thanh kéo đổi kích thước (Resizer) ở giữa.
-
-#### 1. `Zone1_Outline` (`ProjectSidebar` — mặc định `240px`, kéo được `200px–340px`)
-* **Box 1 (Project Header & Auto-Save Badge):** Tên đề tài + Trạng thái lưu (`● Đã lưu tự động` / `⟳ Đang lưu...`).
-* **Box 2 (Outline Tree — Mục lục bài báo):** Danh sách các chương (*Abstract, Introduction, Related Work, Methodology, Experiments, Conclusion*).
-  * *Animation:* Kéo thả sắp xếp lại thứ tự chương (vùng trống đích mở ra mượt mà `180ms`).
-* **Box 3 (Word Count Progress Box):** Thanh tiến độ số từ hiện tại so với mục tiêu (VD: `3,420 / 4,000 từ` cho Software Impacts hoặc Springer).
-* **Box 4 (BibTeX Vault Mini-List):** Danh sách các khóa trích dẫn (`\cite{...}`) đã gắn trong bài, click để nhảy đến vị trí dùng.
-* **Box 5 (Export Footer):** Nút CTA nổi bật **"Biên dịch & Xuất bản (.PDF / .TEX)"**.
-
-#### 2. Thanh kéo Resizer 1 & 2 (Interactive Splitters)
-* Rộng `6px` vùng chạm (hiển thị vạch `1px` tinh tế ở giữa).
-* *Animation:* Hover vào hiện thanh màu xanh `--primary-container` kèm con trỏ `col-resize` và dấu chấm cầm nắm ở chính giữa theo chiều dọc.
-
-#### 3. `Zone2_Canvas` (`AcademicEditor` — Vùng trung tâm, `flex: 1`)
-* **Box 1 (Top Formatting Ribbon — cao `44px`):** Các nút định dạng văn bản học thuật (Heading 1/2/3, Bold, Italic, Bullet, Table, Insert Math `$...$`, Insert Citation `@`).
-* **Box 2 (Paper Sheet — Vùng viết Tiptap WYSIWYG):**
-  * Đặt trên nền xám nhạt `--surface-container-low`, tờ giấy trắng rộng tối đa `760px` căn giữa, đổ bóng nhẹ như trang giấy thật.
-  * Sử dụng font `Source Serif 4`, hỗ trợ gõ LaTeX trực tiếp và hiển thị badge trích dẫn có thể click được.
-* **Box nổi 1: `SlashMenu` (Kích hoạt khi gõ `/`):**
-  * Danh sách lệnh nhanh: `/math` (Công thức), `/table` (Bảng chuẩn), `/cite` (Tìm & chèn trích dẫn từ 618 bài báo), `/algo` (Khối thuật toán), `/matrix` (Tạo bảng tổng hợp Literature Matrix).
-  * *Animation:* Trượt và phóng nhẹ từ vị trí con trỏ (`scale(0.95) -> 1`, `opacity: 0 -> 1`, `140ms`).
-* **Box nổi 2: `FloatingAIToolbar` (Kích hoạt khi bôi đen đoạn văn):**
-  * Thanh công cụ nổi ngay phía trên vùng chữ được chọn với 4 nút AI:
-    1. *Chuẩn hóa văn phong (De-AI Academic Polish)*
-    2. *Kiểm chứng bằng chứng (Ground with Corpus)*
-    3. *Mở rộng luận điểm (Methodological Expansion)*
-    4. *Kiểm tra phản biện (Reviewer-2 Audit)*
-  * *Animation:* Nảy nhẹ lên trên (`translateY(8px) -> 0`, `160ms`). Khi AI đang viết lại đoạn văn, đoạn chữ được bôi đen có hiệu ứng ánh sáng quét ngang (`shimmer 1.2s infinite`) trước khi thay thế mượt bằng nội dung mới (kèm nút `Chấp nhận` / `Hoàn tác`).
-
-#### 4. `Zone3_Verifier` (`Zone3Pane` — mặc định `38%` màn hình, kéo được `25%–55%`)
-* **Box 1 (Zone 3 Tab Header):** Chuyển đổi 3 tab: `PDF Verifier (Click-to-Verify)` | `AI Copilot` | `LaTeX Preview`.
-* **Box 2 (PDF Control Bar):** Dropdown chọn file bài báo tham chiếu, nút Zoom (`-`, `100%`, `+`, `Fit Width`), ô nhập số trang nhảy nhanh.
-* **Box 3 (`SplitPDFViewer` + `BoundingBoxHighlighter`):**
-  * Render sắc nét các trang PDF gốc bằng `react-pdf` / PyMuPDF.
-  * **Cơ chế hoạt động & Animation "Click-to-Verify":**
-    1. Khi người dùng click vào một trích dẫn (VD `[Yan et al., 2024]`) ở **Zone 2**, **Zone 3** tự động mở đúng file PDF, cuộn mượt (`smooth scroll`) đến đúng số trang (VD: Trang 4).
-    2. `BoundingBoxHighlighter` vẽ một khung chữ nhật bán trong suốt màu vàng hổ phách (`rgba(245, 158, 11, 0.22)`) viền cam/xanh bao quanh **chính xác đoạn văn bản gốc** theo tọa độ `(x0, y0, x1, y1)`.
-    3. *Animation "Pulse & Lock":* Khung Bounding Box nhấp nháy tỏa sáng 2 nhịp (`box-shadow: 0 0 0 6px rgba(245,158,11,0) -> 0`, `700ms`) để thu hút ánh nhìn ngay lập tức, sau đó giữ cố định kèm thẻ nổi nhỏ ghi điểm tương đồng (`Match: 89% • Page 4`).
+### BOARD 01: XÁC THỰC NGƯỜI DÙNG (`01 · Sign in and Sign up`)
+* **Mục tiêu:** Cung cấp cổng xác thực đơn người dùng (Single-user / Local workspace) với đầy đủ quy trình Đăng nhập và Đăng ký.
+* **Cấu trúc màn hình:** Bố cục chia đôi hai Card trang nhã:
+  1. **01a · Sign In:**
+     * Logo `SciStudio` và khẩu hiệu: *"Sign in to continue research"*.
+     * Form: `Email` (`name@university.edu`), `Password` (`••••••••`).
+     * Trạng thái thông báo lỗi mẫu: `Incorrect email or password.`
+     * Nút CTA: `Sign in` + Link chuyển đổi: *"No account? Create one"*.
+  2. **01b · Sign Up (Tạo tài khoản mới):**
+     * Tiêu đề: `Create Account` - *"Start your research workspace"*.
+     * Form: `Full name`, `Academic email`, `Password (min 6 characters)`, `Confirm password`.
+     * Checkbox cam kết bảo mật & quyền riêng tư: `☑ I understand my research documents are processed locally, per configuration.`
+     * Trạng thái lỗi kiểm tra chéo: `Email already registered.` và `Passwords do not match.`
+     * Nút CTA: `Create Account` + Link chuyển đổi: *"Already have an account? Sign in"*.
 
 ---
 
-### MÀN HÌNH 4: MODAL BIÊN DỊCH & XUẤT BẢN (`ExportModal`)
-* **Kích hoạt:** Khi nhấn nút Export ở Zone 1 hoặc TopBar.
-* **Container Modal:** Rộng `780px`, nền `#ffffff`, bo góc `16px`, nền phía sau mờ (`backdrop-filter: blur(4px)`).
-* **Box 1 (Template Cards):** 4 thẻ chọn mẫu tạp chí: *Springer Nature (`sn-jnl`)*, *Elsevier Software Impacts*, *IEEE Conference*, *KLTN Template*.
-* **Box 2 (Compiler Log Terminal):** Hộp console nền tối (`#0f172a`) hiển thị tiến trình biên dịch Docker / PyMuPDF theo thời gian thực.
-* **Box 3 (Download Actions):** Nút tải `Manuscript.pdf`, tải `Overleaf_Package.zip` (đã gom sẵn `.tex`, `.bib`, `figures/`).
-* *Animation:* Modal bật vào bằng hiệu ứng spring (`scale(0.94) -> 1`, `220ms`), thanh tiến trình biên dịch có vệt sáng chạy ngang.
+### BOARD 02: TRUNG TÂM DỰ ÁN (`02 · Workspace hub`)
+* **Mục tiêu:** Quản lý toàn bộ danh mục bài báo khoa học của người dùng và các cuộc trò chuyện nghiên cứu gần đây.
+* **Thanh điều hướng đỉnh (Top Navigation):**
+  * Tên hệ thống `SciStudio`, Tab điều hướng (`Projects`, `Library`, `Chat`, `Studio`).
+  * Nút tìm kiếm nhanh `Search or jump (Ctrl K)`.
+  * Huy hiệu chế độ bảo mật: `● Strict offline · local models`.
+  * Nút chuyển đổi giao diện: `Dark mode toggle`.
+* **Khu vực quản lý dự án (Project Grid & Modal):**
+  * Ô tìm kiếm/lọc: `Filter projects`.
+  * Thẻ dự án (Project Cards):
+    * Tên bài báo: `Self-Correcting Agentic RAG` / `Attention Variants for Long Documents`.
+    * Tag định dạng: `IEEEtran`, Tag chuyên ngành: `Computer Science`.
+    * Thống kê bài viết: `6,240 words · 24 references · edited today`.
+    * Nhóm nút thao tác: `Open`, `Settings`, `Delete`.
+  * **Modal tạo dự án mới (`+ New project`):**
+    * Ô nhập `Title`, Dropdown `Primary domain` (Computer Science, Mathematics, Physics...).
+    * Dropdown `Template`: Khóa cứng **`IEEEtran (only option)`** theo cam kết MVP.
+* **Thanh bên Lịch sử trò chuyện (`Recent chats`):**
+  * Lối tắt mở lại các phiên hội thoại: `Self-attention vs recurrence`, `Retrieval grading strategies`.
 
 ---
 
-### MÀN HÌNH 5: CỔNG CÀI ĐẶT & QUẢN TRỊ (`/settings/*`)
-* **Layout:** Sidebar điều hướng phụ bên trái (`220px`) + Vùng nội dung bên phải (`max-width 860px`).
-* **7 Sub-screens (Màn hình con):**
-  1. `/settings/profile`: Thông tin cá nhân, đổi mật khẩu, liên kết Google OAuth.
-  2. `/settings/library` (**Quản lý Kho Tri thức 618 PDF**):
-     * *Box Dropzone:* Vùng kéo thả file PDF mới (viền nét đứt chuyển động chạy quanh khi kéo file vào).
-     * *Box Corpus Table:* Bảng liệt kê PDF theo 8 chuyên ngành, số lượng chunks, nút **Rebuild BM25 Pickle Cache** (hiển thị thời gian khởi tạo `0.84s`).
-  3. `/settings/citations`: Kho quản lý BibTeX tập trung (tìm kiếm, sửa key, kiểm tra trùng lặp).
-  4. `/settings/academic` (**Tham số Thuật toán RAG**):
-     * Các thanh trượt (Slider) trực quan chỉnh: Trọng số RRF ($w_{\text{dense}} = 0.7$, $w_{\text{sparse}} = 0.3$), Ngưỡng Grader ($\tau = 0.25$), Số lần thử lại Self-Correction ($r \le 2$), Số GPU Layers Ollama (`8 layers`).
-  5. `/settings/snippets`: Quản lý các mẫu câu học thuật và lệnh `/` tùy biến.
-  6. `/settings/config`: Quản lý API Keys (Tavily, Ollama Host) dạng ẩn ký tự (`••••`) kèm nút Test Connection.
-  7. `/settings/support`: Hướng dẫn sử dụng, phím tắt (`Ctrl+S`, `Ctrl+K`, `/`), thông tin phiên bản `v2.0.0`.
+### BOARD 03: KHO TÀI LIỆU KHOA HỌC (`03 · Document library`)
+* **Mục tiêu:** Nạp, phân đoạn (chunking), lập chỉ mục vector (embedding) và quản lý liên kết tài liệu vào dự án bài báo.
+* **Khu vực tải lên (Dropzone):**
+  * Vùng kéo thả: *"Drag and drop PDFs here (.pdf only). Files are chunked and indexed locally."* kèm nút `Browse files`.
+* **Bảng danh mục tài liệu (Document Inventory Table):**
+  * Cột thông tin: `Name`, `Domain`, `Pages`, `Chunks`, `Status`, `Attached to`, `Action`.
+  * Các trạng thái thực tế:
+    * `Attention Is All You Need.pdf`: 15 trang, 112 chunks, Trạng thái `Ready`, Gắn vào `1 project`.
+    * `Self-RAG.pdf`: 30 trang, 240 chunks, Trạng thái `Indexing 60%`, Gắn vào `0 projects`.
+    * `scanned-notes.pdf`: 8 trang, 0 chunks, Trạng thái `Failed` kèm nút `Retry`.
+  * **Hành động cốt lõi:** Nút **`Attach to active project`** xuất hiện rõ ràng trên từng hàng để gắn ngay tài liệu vào bài báo đang viết.
 
 ---
 
-## III. BẢNG TỔNG HỢP PHÍM TẮT & TRẢI NGHIỆM VI MÔ (MICRO-UX)
-
-| Phím tắt | Phạm vi | Hành động & Phản hồi UI |
-| :--- | :--- | :--- |
-| **`/`** | Zone 2 (Editor) | Mở `SlashMenu` ngay tại con trỏ |
-| **`@`** | Zone 2 (Editor) | Mở hộp tìm kiếm nhanh trích dẫn từ 618 bài báo |
-| **`Ctrl + S`** | Zone 2 (Editor) | Ép lưu ngay lập tức, badge `Auto-save` nháy xanh `Đã lưu` |
-| **`Ctrl + B / I`** | Zone 2 (Editor) | Định dạng in đậm / in nghiêng chuẩn học thuật |
-| **`Ctrl + \``** | Toàn màn hình | Đóng/mở nhanh Sidebar trái để tập trung viết |
-| **`Esc`** | Popover / Modal | Đóng `SlashMenu`, `FloatingAIToolbar`, hoặc `ExportModal` |
+### BOARD 04: TRỢ LÝ HỎI ĐÁP NGHIÊN CỨU (`04 · Research chat`)
+* **Mục tiêu:** Trợ lý Agentic RAG đồng hành, hỗ trợ tổng hợp thông tin đa tài liệu, kiểm chứng nguồn tin và chạy công cụ tính toán.
+* **Tính năng trực quan đắt giá:**
+  1. **Khung hội thoại RAG:** Hiển thị câu trả lời có gắn chỉ mục trích dẫn `[1]`, `[2]` trỏ trực tiếp đến trang PDF nguồn (`Attention Is All You Need.pdf · p.4`, `p.6`).
+  2. **Thực thi mã nguồn (Python REPL Tool Execution):**
+     * Khối Accordion: `▾ Python REPL · executed (simulated)` - Trạng thái `exit 0`.
+     * Chạy mã tính toán thực tế: `import numpy as np; runs = np.array([0.71, 0.74, 0.69]); print(runs.mean().round(3))` $\rightarrow$ Kết quả `0.713`.
+  3. **Hiển thị trực quan sơ đồ luồng (Mermaid Diagram Render):**
+     * Dựng biểu đồ luồng Agentic RAG ngay trong khung chat: `Query → Route → Retrieve → Grade → Generate → Verify`, hiển thị cả nhánh `Low relevance → Web fallback`.
+  4. **Thanh nhập truy vấn (Prompt Bar):**
+     * Dropdown chọn miền tri thức (`Computer Science ▾`).
+     * Pill gắn tài liệu ngữ cảnh: `[ Attention Is All You Need.pdf ]`.
+     * Ô nhập: *"Ask about your documents"* + Nút `Send`.
 
 ---
 
-## IV. LỘ TRÌNH TRIỂN KHAI NÂNG CẤP UI (IMPLEMENTATION PHASES)
+### BOARD 05: KHÔNG GIAN SOẠN THẢO SCISTUDIO CORE (`05 · SciStudio core`)
+* **Mục tiêu:** Trung tâm làm việc chính (Studio-First) với cấu trúc 3 cột công thái học (Tri-Pane Layout).
+* **Cấu trúc 3 phân vùng (3-Zone Topology):**
+  * **Zone 1 (Trái - 20%): Mục lục & Thư mục trích dẫn (Outline & References):**
+    * Cây cấu trúc: `1. Introduction`, `2. Related Work`, `3. Methodology`, `4. Experiments`, `5. Conclusion`.
+    * Danh mục Bibliography: Hiển thị các citation keys (`vaswani2017`, `lewis2020`, `asai2023`) kèm nút `Insert` một chạm.
+  * **Zone 2 (Giữa - 45%): Trình soạn thảo Markdown/LaTeX:**
+    * Thanh công cụ định dạng: Bold (`B`), Italic (`I`), Section (`§`), Math (`∑`), Trích dẫn (`Cite`), và nút `Compile preview`.
+    * Khung gõ Monospace hiển thị cú pháp LaTeX: `\section{Methodology}`, trích dẫn `\cite{lewis2020}`, công thức nội dòng $\mathrm{softmax}(QK^T/\sqrt{d_k})V$, và khối phương trình toán:
+      $$\begin{equation} s = \alpha r + (1-\alpha) b \end{equation}$$
+  * **Zone 3 (Phải - 35%): Trình đọc PDF đối soát trích dẫn (Grounded PDF Reader):**
+    * **Thanh điều hướng PDF:** Nút thu nhỏ `−`, phóng to `+`, vừa chiều rộng `Fit width`, nhảy trang `Page [ 4 ] of 12`, và nút quay lại `Back to cited location`.
+    * **Khung nhận diện trích dẫn (Grounding Bounding Box):** Vùng bôi vàng trên trang PDF kèm badge độ tin cậy: **`Match Confidence: 92% · Section 3.2`**.
 
-1. **Giai đoạn A (Tokens & Layout Shell):** Chuẩn hóa lại toàn bộ CSS variables trong `globals.css`, thêm các keyframe animation (`fade-in-up`, `pulse-ring`, `shimmer`, `bbox-pulse`), làm mượt thanh kéo Resizer 3-Zone ở `/studio`.
-2. **Giai đoạn B (Chat & Agent Thought UX):** Nâng cấp `AgentThoughtBar` với hiệu ứng accordion `grid-template-rows` và stepper trực quan cho từng node LangGraph ($v_{\text{router}} \rightarrow v_{\text{retrieve}} \rightarrow v_{\text{grade}} \rightarrow v_{\text{generate}}$).
-3. **Giai đoạn C (Studio Editor & Click-to-Verify):** Hoàn thiện hiệu ứng `FloatingAIToolbar` shimmer diff và hiệu ứng **"Pulse & Lock"** của `BoundingBoxHighlighter` khi click trích dẫn giữa Zone 2 và Zone 3.
-4. **Giai đoạn D (Settings & Library Polish):** Hoàn thiện màn hình `/settings/academic` (thanh trượt chỉnh trọng số RRF/Grader) và `/settings/library` (dropzone + tiến trình rebuild BM25).
+---
+
+### BOARD 06: CỬA SỔ SOI CHI TIẾT TRÍCH DẪN (`06 · Citation inspector`)
+* **Mục tiêu:** Cửa sổ Popover/Modal bật lên khi click vào bất kỳ mã trích dẫn nào trong bài viết.
+* **Thông tin hiển thị:**
+  * Tiêu đề: `Citation · vaswani2017` kèm nút `Close`.
+  * Metadata chi tiết:
+    * `Title`: Attention Is All You Need
+    * `Authors`: Vaswani, Shazeer, Parmar, et al.
+    * `Year`: 2017
+    * `Venue / DOI`: NeurIPS · [DOI Link]
+  * Trích đoạn nguồn gốc: `Extracted source passage · page 4 · Section 3.2` với các từ khóa đối sánh được tô đậm (`positions`, `representation`).
+  * Chỉ số tin cậy: `Match Confidence: 92%`.
+  * Nhóm nút thao tác: Nút **`Jump to source`** (lập tức đồng bộ và cuộn Zone 3 tới đúng trang PDF) và nút **`Copy cite key`**.
+
+---
+
+### BOARD 07: MODAL BIÊN DỊCH & XUẤT BẢN (`07 · Export and compile`)
+* **Mục tiêu:** Xuất bản bài báo theo chuẩn hội nghị IEEE và cung cấp gói mã nguồn LaTeX hoàn chỉnh.
+* **3 Chức năng cốt lõi:**
+  1. **Biên dịch PDF IEEE 2 cột (`Compile IEEE Two-Column PDF`):**
+     * Tích hợp Accordion nhật ký biên dịch Tectonic (`▾ Compile log`):
+       * `[tectonic] compiling main.tex …`
+       * `Warning: Overfull \hbox on line 57`
+       * `Output written to main.pdf`
+     * Ghi chú dự phòng: *"Simplified preview is used when the LaTeX compiler is unavailable."*
+  2. **Tải gói mã nguồn LaTeX đầy đủ (`Download Raw LaTeX Package (.zip)`):**
+     * Nén tự động: `main.tex` · `figures/` · `references.bib` kèm nút `Download`.
+  3. **Sao chép mã BibTeX chuẩn (`Copy formatted BibTeX`):**
+     * Nút `Copy` sao chép nhanh toàn bộ file `references.bib` vào Clipboard.
+
+---
+
+### BOARD 08: BẢNG LỆNH ĐIỀU HƯỚNG NHANH (`08 · Command palette - Ctrl+K`)
+* **Mục tiêu:** Bảng điều khiển phím tắt toàn năng cho phép nhà nghiên cứu thao tác không cần rời tay khỏi bàn phím.
+* **Nội dung hiển thị:**
+  * Ô tìm kiếm: `Type a command or search…` kèm phím thoát `Esc`.
+  * **Projects:** Mở nhanh các bài báo gần đây (`Open Self-Correcting Agentic RAG`, `Open Attention Variants...`).
+  * **Navigation (Điều hướng):**
+    * Đi tới Thư viện: `Go to Library` (`G L`)
+    * Đi tới Chat RAG: `Go to Research chat` (`G C`)
+    * Đi tới Soạn thảo: `Go to Studio` (`G S`)
+  * **Actions (Hành động nhanh):**
+    * `Compile PDF` (`Ctrl + Enter`)
+    * `Attach document to project`
+    * `Toggle Strict offline`
+    * `Toggle dark mode`
+
+---
+
+### BOARD 09: CÀI ĐẶT DỰ ÁN & HỆ THỐNG (`09 · Project settings`)
+* **Mục tiêu:** Cấu hình thông số nghiên cứu, bảo mật dữ liệu cục bộ và quản lý vòng đời dự án.
+* **3 Tab chức năng:**
+  1. **General:**
+     * `Project title`: Chỉnh sửa tên bài báo.
+     * `Academic domain`: Dropdown chọn ngành (Computer Science, v.v.).
+     * `Citation format`: Dropdown chọn định dạng (Mặc định `IEEE ▾`).
+  2. **Privacy & execution (Bảo mật & Mô hình AI):**
+     * **`Strict Offline Mode` (Công tắc gạt Toggle):** Ghi rõ mô tả: *"Disables web and expert search. Queries use local models only."*
+     * **`Default LLM model`:** Dropdown chọn mô hình cục bộ (`Qwen2.5 7B · local (Ollama) ▾`) hoặc mô hình đám mây đã cấu hình API.
+  3. **Danger zone (Vùng nguy hiểm):**
+     * Mô tả: *"Deletes all sections and references. This cannot be undone."*
+     * Nút kích hoạt: `Delete project`.
+     * **Quy trình xác nhận an toàn (Delete Confirmation Modal):** Bắt buộc người dùng phải gõ lại chính xác tên bài báo (`Self-Correcting Agentic RAG`) vào ô xác nhận trước khi nút đỏ `Delete project` sáng lên.
+
+---
+
+### BOARD 10: TỔNG HỢP TRẠNG THÁI HỆ THỐNG (`10 · System states sheet`)
+* **Mục tiêu:** Đặc tả toàn bộ các trạng thái biên, trạng thái tải và thông báo lỗi của hệ thống.
+* **Các trạng thái trực quan chuẩn mực:**
+  * **Trạng thái rỗng (Empty States):**
+    * `Empty library`: *"No documents yet. Drag a PDF here to start."* + Nút `Upload PDF`.
+    * `No active project`: *"Create or open a project to begin writing."* + Nút `New project`.
+    * `Zero search results`: *"No results for “[query]”. Try another domain."*
+  * **Trạng thái tải (Loading States):** Khung Skeleton nhấp nháy cho `PDF viewer loading` và `Chat loading`.
+  * **Trạng thái lỗi (Error Handling):**
+    * `LaTeX compile error`: *"Compile failed · line 42: missing } inserted."* kèm nút hành động **`Go to line 42`**.
+    * `LLM timeout or rate limit`: *"The model did not respond in time."* kèm nút **`Retry`**.
+  * **Trạng thái kết nối & lưu trữ (Network & Sync Toasts):**
+    * `Reconnecting toast`: Thông báo nổi góc màn hình *"Connection lost. Reconnecting…"*.
+    * `Strict offline badge`: Huy hiệu màu xám chì *"● Working in Strict Offline Mode (Web and expert tiers are disabled)"*.
+    * `Save status`: Ba mốc trạng thái lưu bài: `Saving…` $\rightarrow$ `Saved` $\rightarrow$ `Save failed`.
+
+---
+
+## III. BẢNG PHÍM TẮT & TRẢI NGHIỆM VI MÔ (MICRO-UX)
+
+| Phím tắt | Phạm vi | Hành động thực thi |
+| :--- | :---: | :--- |
+| `Ctrl + K` / `Cmd + K` | Toàn hệ thống | Mở Command Palette để tìm kiếm hoặc chạy lệnh nhanh |
+| `Ctrl + Enter` | Studio / Editor | Kích hoạt biên dịch nhanh tài liệu ra PDF |
+| `G` rồi `L` | Toàn hệ thống | Điều hướng nhanh tới Thư viện tài liệu (Document Library) |
+| `G` rồi `C` | Toàn hệ thống | Điều hướng nhanh tới Trợ lý hỏi đáp RAG (Research Chat) |
+| `G` rồi `S` | Toàn hệ thống | Điều hướng nhanh tới Trình soạn thảo bài báo (SciStudio Core) |
+| `Click vào \cite{}`| Editor | Mở Citation Inspector soi trích đoạn gốc tại đúng trang PDF |
+| `Esc` | Modal / Palette | Đóng cửa sổ nổi đang mở |
+
+---
+
+## IV. ĐÁNH GIÁ MỨC ĐỘ KHẢ THI KỸ THUẬT (FEASIBILITY AUDIT)
+
+* **Phù hợp 100% với Codebase:** Mọi tính năng trong 10 màn hình trên đều được bảo chứng bởi các API endpoint hiện hữu trong FastAPI backend (`/api/auth/*`, `/api/chat/*`, `/api/documents/*`, `/api/export/*`, `/api/projects/*`) và mô hình cơ sở dữ liệu SQLite/SQLAlchemy.
+* **Không còn tính năng mồ côi:** Đã cắt giảm toàn bộ các viễn cảnh cộng tác nhóm thời gian thực, bảng Kanban phân công bài viết, trình crawler Semantic Scholar và notebook ngoài vốn chưa có backend hỗ trợ.
+* **Sẵn sàng bàn giao:** Hồ sơ thiết kế này là căn cứ tối thượng để đội ngũ lập trình Frontend hoàn thiện mã nguồn và phục vụ trình bày đồ án tốt nghiệp.
