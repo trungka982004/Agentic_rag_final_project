@@ -14,9 +14,8 @@ print(f"Target directory: {TARGET_DIR}")
 overleaf_pkg_dir = TARGET_DIR / "1_OVERLEAF_PACKAGES"
 manuscripts_copy_dir = TARGET_DIR / "2_MANUSCRIPTS_COPIES"
 feedback_dir = TARGET_DIR / "3_FEEDBACK_DOCS"
-upgrade_plans_dir = TARGET_DIR / "4_UPGRADE_PLANS"
 
-for d in [overleaf_pkg_dir, manuscripts_copy_dir, feedback_dir, upgrade_plans_dir]:
+for d in [overleaf_pkg_dir, manuscripts_copy_dir, feedback_dir]:
     d.mkdir(parents=True, exist_ok=True)
 
 # -----------------------------------------------------------------------------
@@ -112,9 +111,9 @@ if links_src.exists():
     shutil.copy2(links_src, manuscripts_copy_dir / "DRAWIO_DIAGRAMS_LINKS.md")
 
 # -----------------------------------------------------------------------------
-# 4. Copy Feedback & Upgrade Plans
+# 4. Copy Feedback & Rebuttal Docs
 # -----------------------------------------------------------------------------
-print(f"\n[4/4] Copying Feedback and Upgrade Plans...")
+print(f"\n[4/4] Copying Feedback and Rebuttal Docs...")
 
 # Feedback
 fb_src = ROOT / "feedback"
@@ -124,96 +123,76 @@ if fb_src.exists():
             shutil.copy2(f, feedback_dir / f.name)
             print(f"  Copied feedback: {f.name}")
 
-# Upgrade Plans & Wireframes
-upgrade_src = ROOT / "docs/software_upgrade_plan"
-if upgrade_src.exists():
-    for item in upgrade_src.glob("*"):
-        dst_item = upgrade_plans_dir / item.name
-        if item.is_file():
-            shutil.copy2(item, dst_item)
-            print(f"  Copied upgrade plan file: {item.name}")
-        elif item.is_dir():
-            if dst_item.exists():
-                shutil.rmtree(dst_item)
-            shutil.copytree(item, dst_item)
-            print(f"  Copied upgrade plan directory: {item.name}")
-
 # -----------------------------------------------------------------------------
-# 5. Create README / Instructions Guide
+# 5. Create README / Instructions Guide (English)
 # -----------------------------------------------------------------------------
-readme_path = TARGET_DIR / "HUONG_DAN_SU_DUNG.md"
+readme_path = TARGET_DIR / "README.md"
 with open(readme_path, "w", encoding="utf-8") as f:
-    f.write("""# HƯỚNG DẪN SỬ DỤNG GÓI BÀI BÁO OVERLEAF & KẾ HOẠCH NÂNG CẤP
+    f.write("""# SCIENTIFIC MANUSCRIPTS & OVERLEAF SUBMISSION PACKAGE
 
-Thư mục này được tạo tự động nhằm tập hợp đầy đủ:
-1. Hai gói zip bài báo chuẩn bị sẵn để tải trực tiếp lên Overleaf.
-2. Bản sao đầy đủ của 2 bài báo (LaTeX, Markdown, BibTeX, Figures).
-3. Tài liệu phản biện và góp ý của Giảng viên hướng dẫn.
-4. Toàn bộ kế hoạch thiết kế UI/UX và Wireframe của hệ thống SciStudio.
-
----
-
-## 1. CÁCH TẢI LÊN OVERLEAF (1-CLICK UPLOAD)
-
-Trong thư mục `1_OVERLEAF_PACKAGES/` có sẵn 2 file ZIP:
-
-### Bài báo 1: `Overleaf_Paper1_Springer_Nature.zip`
-- **Mẫu:** Springer Nature (`sn-jnl`, `\documentclass[sn-basic,Numbered]{sn-jnl}`)
-- **Cách nạp vào Overleaf:**
-  1. Đăng nhập [Overleaf](https://www.overleaf.com/).
-  2. Chọn **New Project** ➔ **Upload Project**.
-  3. Chọn file `Overleaf_Paper1_Springer_Nature.zip` và ấn Upload.
-  4. File `main.tex` đã được thiết lập sẵn, Overleaf sẽ tự động biên dịch PDF ngay lập tức!
-
-### Bài báo 2: `Overleaf_Paper2_Software_Impacts.zip`
-- **Mẫu:** Elsevier Software Impacts (`\documentclass[preprint,12pt,5p,times,twocolumn]{elsarticle}`)
-- **Cách nạp vào Overleaf:**
-  1. Chọn **New Project** ➔ **Upload Project**.
-  2. Chọn file `Overleaf_Paper2_Software_Impacts.zip` và ấn Upload.
-  3. Overleaf tự động nhận diện `main.tex` và biên dịch ra định dạng 2 cột của Elsevier kèm Bảng `Code Metadata Table`!
+This package contains the complete submission-ready deliverables for the two peer-reviewed academic manuscripts:
+1. **1-Click Overleaf Packages:** Validated standalone ZIP archives ready for immediate compilation on Overleaf.
+2. **Unpacked Manuscript Trees:** Raw LaTeX, Markdown, BibTeX, figures, and Draw.io diagrams for local reading and review.
+3. **Feedback & Rebuttal Dossier:** Advisor's guidance, detailed review audit, and the comprehensive rebuttal report (`BAO_CAO_GIAI_TRINH_VA_TRA_LOI_Y_KIEN_GVHD.md`).
 
 ---
 
-## 2. CẤU TRÚC THƯ MỤC CHI TIẾT
+## 1. 1-CLICK OVERLEAF IMPORT GUIDE
+
+Located in `1_OVERLEAF_PACKAGES/`:
+
+### Paper 1: `Overleaf_Paper1_Springer_Nature.zip`
+- **Venue / Template:** Springer Nature (`sn-jnl`, `\\documentclass[sn-basic,Numbered]{sn-jnl}`)
+- **Title:** *Tiered Self-Corrective Agentic RAG: Dynamic Knowledge Routing with Multi-Domain Hybrid Retrieval*
+- **Import Steps:**
+  1. Log in to [Overleaf](https://www.overleaf.com/).
+  2. Click **New Project** ➔ **Upload Project**.
+  3. Select `Overleaf_Paper1_Springer_Nature.zip` and upload.
+  4. The root `main.tex` and bundled `sn-jnl.cls` with `.bst` bibliography styles compile immediately without errors.
+
+### Paper 2: `Overleaf_Paper2_Software_Impacts.zip`
+- **Venue / Template:** Elsevier Software Impacts (`\\documentclass[preprint,12pt,5p,times,twocolumn]{elsarticle}`)
+- **Title:** *SciStudio: An Open-Source Academic IDE with Multi-Domain Agentic RAG and Split-Screen Bounding-Box Grounding Verification*
+- **Import Steps:**
+  1. Click **New Project** ➔ **Upload Project**.
+  2. Select `Overleaf_Paper2_Software_Impacts.zip` and upload.
+  3. Overleaf automatically compiles the 2-column layout with Code Metadata Table and responsive benchmark figures.
+
+---
+
+## 2. REPOSITORY DIRECTORY STRUCTURE
 
 ```
 KLTN_OVERLEAF_AND_UPGRADE_PACKAGE/
 ├── 1_OVERLEAF_PACKAGES/
-│   ├── Overleaf_Paper1_Springer_Nature.zip   (Zip upload Overleaf cho Bài 1)
-│   └── Overleaf_Paper2_Software_Impacts.zip  (Zip upload Overleaf cho Bài 2)
+│   ├── Overleaf_Paper1_Springer_Nature.zip   (Overleaf standalone package for Paper 1)
+│   └── Overleaf_Paper2_Software_Impacts.zip  (Overleaf standalone package for Paper 2)
 │
 ├── 2_MANUSCRIPTS_COPIES/
-│   ├── paper1_springer_nature/               (Bản sao bài báo Springer Nature)
+│   ├── paper1_springer_nature/               (Full tree of Paper 1: .tex, .md, .bib, figures)
 │   │   ├── Tiered_Self_Corrective_Agentic_RAG_Springer.tex
 │   │   ├── Tiered_Self_Corrective_Agentic_RAG_Springer.md
 │   │   ├── references.bib
-│   │   └── figures/                          (fig1, fig2, fig3: .png, .pdf, .drawio)
-│   ├── paper2_software_impacts/              (Bản sao bài báo Software Impacts)
+│   │   └── figures/                          (fig1, fig2: .png, .pdf, .drawio)
+│   ├── paper2_software_impacts/              (Full tree of Paper 2: .tex, .md, .bib, figures)
 │   │   ├── SciStudio_Software_Impacts.tex
 │   │   ├── SciStudio_Software_Impacts.md
 │   │   ├── references.bib
-│   │   └── figures/                          (fig1, fig2, fig3: .png, .pdf, .drawio)
-│   └── DRAWIO_DIAGRAMS_LINKS.md              (Link tương tác draw.io trên trình duyệt)
+│   │   └── figures/                          (fig3: .png, .pdf, .drawio)
+│   └── DRAWIO_DIAGRAMS_LINKS.md              (Interactive browser links for Draw.io diagrams)
 │
 ├── 3_FEEDBACK_DOCS/
-│   ├── feedback.txt                          (Ý kiến chỉ đạo của GVHD)
-│   └── Tiered_Self_Corrective_Agentic_RAG-answer.txt (Phản biện chi tiết 660 dòng)
+│   ├── feedback.txt                          (Advisor's original directives)
+│   ├── Tiered_Self_Corrective_Agentic_RAG-answer.txt (Detailed 660-line audit review)
+│   └── BAO_CAO_GIAI_TRINH_VA_TRA_LOI_Y_KIEN_GVHD.md (Detailed rebuttal & point-by-point response report in Vietnamese)
 │
-├── 4_UPGRADE_PLANS/
-│   ├── 07_UI_DESIGN_MASTER_PLAN.md           (Kế hoạch thiết kế UI Master Plan)
-│   ├── 08_UI_ELEMENT_POSITIONING_SPEC.md     (Đặc tả vị trí & tọa độ chi tiết)
-│   └── ui_wireframes/                        (Wireframe Draw.io /chat và /studio)
-│       ├── ui_screen_chat_structure.drawio
-│       ├── ui_screen_studio_structure.drawio
-│       └── UI_WIREFRAMES_LINKS.md            (Link mở Wireframe trên diagrams.net)
-│
-└── HUONG_DAN_SU_DUNG.md                      (File hướng dẫn này)
+└── README.md                                 (This documentation guide)
 ```
 
 ---
 
-## 3. LƯU Ý BẢO MẬT
-Toàn bộ thư mục này nằm trong dự án nội bộ và đã được bảo vệ bởi `.gitignore`, đảm bảo không bao giờ bị lộ hay đẩy nhầm lên kho mã nguồn công khai (theo đúng yêu cầu của Giảng viên).
+## 3. SECURITY & CONFIDENTIALITY
+This directory is fully isolated by `.gitignore` to prevent unpublished preprints, reviews, and proprietary submission packages from leaking to public repositories.
 """)
 
 print("\n=== PACKAGING COMPLETED SUCCESSFULLY! ===")
