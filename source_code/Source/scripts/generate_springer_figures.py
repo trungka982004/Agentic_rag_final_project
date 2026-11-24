@@ -52,12 +52,16 @@ arrow_main = dict(arrowstyle="-|>", color=c_edge, lw=2.4, mutation_scale=18)
 arrow_dash = dict(arrowstyle="-|>", color="#DC2626", lw=2.2, ls="--", mutation_scale=18)
 
 # =============================================================================
-# FIGURE 1: Overall System Architecture (Ultra-Wide: 23 x 9.6)
+# FIGURE 1: Overall System Architecture (Ultra-Wide: 23 x 10.8)
 # =============================================================================
-fig1, ax1 = plt.subplots(figsize=(23.0, 9.6), dpi=300)
+fig1, ax1 = plt.subplots(figsize=(23.0, 10.8), dpi=300)
 ax1.axis('off')
 ax1.set_xlim(0, 23.0)
-ax1.set_ylim(0, 9.6)
+ax1.set_ylim(0, 10.8)
+
+# Title & Subtitle Header
+ax1.text(11.5, 10.35, "Tiered Self-Corrective Agentic RAG: Dual-Mode Architecture Overview", fontsize=16, weight='bold', color='#0F172A', ha='center', va='center')
+ax1.text(11.5, 9.85, "Seamless Integration of Single-Tenant Local Inference and Multi-Tier Self-Corrective Knowledge Retrieval", fontsize=11.5, color='#475569', ha='center', va='center')
 
 # 1. Input Node: x: 0.6 -> 2.8 (w=2.2)
 draw_node(ax1, 0.6, 4.1, 2.2, 1.6, "User Query (q)", "Raw Query Stream / UI", c_input, title_fs=13.5, sub_fs=11)
@@ -129,13 +133,17 @@ print("Saved Figure 1 to Paper 1 successfully.")
 
 
 # =============================================================================
-# FIGURE 2: LangGraph State Machine Graph (Spacious 26.0 x 10.0)
+# FIGURE 2: LangGraph State Machine Graph (Spacious 26.0 x 11.2)
 # Zero overlap: wide column channels, dedicated non-intersecting corridors
 # =============================================================================
-fig2, ax2 = plt.subplots(figsize=(26.0, 10.0), dpi=300)
+fig2, ax2 = plt.subplots(figsize=(26.0, 11.2), dpi=300)
 ax2.axis('off')
 ax2.set_xlim(0, 26.0)
-ax2.set_ylim(0, 10.0)
+ax2.set_ylim(0, 11.2)
+
+# Title & Subtitle Header
+ax2.text(13.0, 10.7, "LangGraph State Machine for Tiered Self-Corrective RAG", fontsize=16, weight='bold', color='#0F172A', ha='center', va='center')
+ax2.text(13.0, 10.25, "Autonomous Multi-Route Orchestration, Relevance Filtering, and Iterative Grounding Verification Loop", fontsize=11.5, color='#475569', ha='center', va='center')
 
 # Col 1: START Node (x: 0.8 -> 2.2, w=1.4)
 draw_node(ax2, 0.8, 4.35, 1.4, 1.3, "START", "", "#1E293B", title_fs=13)
@@ -220,10 +228,14 @@ print("Saved Ultra-Wide Figure 2 to Paper 1 with ZERO overlap.")
 # =============================================================================
 # FIGURE 3: SciStudio Multi-Tier Architecture (Generous Swimlane Spacing)
 # =============================================================================
-fig3, ax3 = plt.subplots(figsize=(16.0, 9.6), dpi=300)
+fig3, ax3 = plt.subplots(figsize=(16.0, 10.8), dpi=300)
 ax3.axis('off')
 ax3.set_xlim(0, 16.0)
-ax3.set_ylim(0, 9.6)
+ax3.set_ylim(0, 10.8)
+
+# Title & Subtitle Header
+ax3.text(8.0, 10.35, "SciStudio: Four-Layer Architecture for Grounded Academic IDE", fontsize=15, weight='bold', color='#0F172A', ha='center', va='center')
+ax3.text(8.0, 9.9, "Single-Tenant Client SPA, FastAPI Real-Time Gateway, LangGraph RAG Core, and Disk-Cached Storage", fontsize=10.5, color='#475569', ha='center', va='center')
 
 # 4 Horizontal Tiers with wide separation (gap = 0.6)
 draw_node(ax3, 0.6, 7.3, 14.8, 1.6, "Presentation Layer (Vue.js 3 + Vite SPA)", "Monaco Editor | PyMuPDF Canvas Viewer | Click-to-Verify Bounding Box Engine | WebSocket Stream Client", "#1E40AF", title_fs=13.5, sub_fs=11.5)

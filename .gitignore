@@ -91,6 +91,8 @@ BACKUP_KLTN_TO_USB/
 # Unpublished scientific manuscripts & Overleaf packages (Must NOT be on public source repo)
 overleaf_packages/
 KLTN_OVERLEAF_AND_UPGRADE_PACKAGE/
+OVERLEAF_AND_UPGRADE_PACKAGE/
+*.zip
 science_paper_assets/
 manuscripts/
 *.tex

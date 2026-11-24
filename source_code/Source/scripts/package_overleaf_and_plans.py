@@ -4,7 +4,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent.parent.parent
-TARGET_DIR = ROOT / "KLTN_OVERLEAF_AND_UPGRADE_PACKAGE"
+TARGET_DIR = ROOT / "OVERLEAF_AND_UPGRADE_PACKAGE"
 
 print(f"=== PACKAGING OVERLEAF SUBMISSIONS AND UPGRADE FOLDER ===")
 print(f"Root: {ROOT}")
@@ -163,7 +163,16 @@ Located in `1_OVERLEAF_PACKAGES/`:
 ## 2. REPOSITORY DIRECTORY STRUCTURE
 
 ```
-KLTN_OVERLEAF_AND_UPGRADE_PACKAGE/
+OVERLEAF_AND_UPGRADE_PACKAGE/
+├── 0_KEY_SUBMISSION_PDFS/                    (Direct PDFs ready for email attachment)
+│   ├── Paper1_Springer_Tiered_Self_Corrective_RAG.pdf
+│   ├── Paper2_Software_Impacts_SciStudio.pdf
+│   ├── Bao_Cao_Giai_Trinh_Y_Kien_GVHD.pdf
+│   ├── Fig1_Overall_Architecture_Vector.pdf
+│   ├── Fig2_LangGraph_State_Machine_Vector.pdf
+│   ├── Fig3_SciStudio_Software_Architecture_Vector.pdf
+│   └── README_QUICK_ATTACH.md
+│
 ├── 1_OVERLEAF_PACKAGES/
 │   ├── Overleaf_Paper1_Springer_Nature.zip   (Overleaf standalone package for Paper 1)
 │   └── Overleaf_Paper2_Software_Impacts.zip  (Overleaf standalone package for Paper 2)
@@ -194,6 +203,15 @@ KLTN_OVERLEAF_AND_UPGRADE_PACKAGE/
 ## 3. SECURITY & CONFIDENTIALITY
 This directory is fully isolated by `.gitignore` to prevent unpublished preprints, reviews, and proprietary submission packages from leaking to public repositories.
 """)
+
+# -----------------------------------------------------------------------------
+# 6. Generate Direct Submission PDFs
+# -----------------------------------------------------------------------------
+print(f"\n[5/5] Generating Direct Submission PDFs...")
+gen_pdf_script = ROOT / "source_code/Source/scripts/generate_submission_pdfs.py"
+if gen_pdf_script.exists():
+    import subprocess
+    subprocess.run(["python", str(gen_pdf_script)], check=True)
 
 print("\n=== PACKAGING COMPLETED SUCCESSFULLY! ===")
 
