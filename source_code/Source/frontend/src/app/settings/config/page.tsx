@@ -1,14 +1,8 @@
 'use client';
 
-import { useState } from 'react';
-
-// Stitch screen: "System Config"
-// Sections: LLM Config (model dropdown + temperature slider + max tokens)
-//           RAG Performance toggles
-//           System Data Management (clear cache, backup, reset)
-//           Agent tip card
-
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import api from '@/services/api';
 
 const Toggle = ({ checked, onChange, id }: { checked: boolean; onChange: (v: boolean) => void; id?: string }) => (
   <label className="toggle" style={{ cursor: 'pointer' }} htmlFor={id}>
@@ -18,11 +12,10 @@ const Toggle = ({ checked, onChange, id }: { checked: boolean; onChange: (v: boo
 );
 
 const LLM_MODELS = [
-  'Qwen 2.5 (Default)',
-  'Llama 3.1 70B',
-  'Mistral 7B',
-  'GPT-4o Mini',
-  'Gemini 1.5 Flash',
+  'qwen2.5:7b',
+  'qwen2.5:14b',
+  'llama3.1:8b',
+  'mistral:7b',
 ];
 
 export default function SystemConfigPage() {
@@ -32,7 +25,7 @@ export default function SystemConfigPage() {
   const [maxTokens, setMaxTokens] = useState(2048);
   const [gpuBoost, setGpuBoost] = useState(true);
   const [autoAnalyze, setAutoAnalyze] = useState(true);
-  const [optimizeNetwork, setOptimizeNetwork] = useState(false);
+  const [strictOfflineMode, setStrictOfflineMode] = useState(false);
   const [clearConfirm, setClearConfirm] = useState(false);
   
   const [isSaving, setIsSaving] = useState(false);
@@ -43,12 +36,43 @@ export default function SystemConfigPage() {
     setTimeout(() => setShowToast(''), 3000);
   };
 
-  const handleSave = () => {
-    setIsSaving(true);
-    setTimeout(() => {
-      setIsSaving(false);
+  useEffect(() => {
+    let active = true;
+    api.get('/api/settings/config')
+      .then((res) => {
+        if (!active || !res.data) return;
+        const cfg = res.data;
+        if (cfg.ollama_model) setModel(cfg.ollama_model);
+        if (typeof cfg.temperature === 'number') setTemperature(cfg.temperature);
+        if (typeof cfg.max_tokens === 'number') setMaxTokens(cfg.max_tokens);
+        if (typeof cfg.gpu_boost === 'boolean') setGpuBoost(cfg.gpu_boost);
+        if (typeof cfg.auto_analyze === 'boolean') setAutoAnalyze(cfg.auto_analyze);
+        if (typeof cfg.strict_offline_mode === 'boolean') setStrictOfflineMode(cfg.strict_offline_mode);
+      })
+      .catch((err) => {
+        console.warn('Could not load persisted system config, using defaults:', err);
+      });
+    return () => { active = false; };
+  }, []);
+
+  const handleSave = async () => {
+    try {
+      setIsSaving(true);
+      await api.put('/api/settings/config', {
+        ollama_model: model,
+        temperature,
+        max_tokens: maxTokens,
+        gpu_boost: gpuBoost,
+        auto_analyze: autoAnalyze,
+        strict_offline_mode: strictOfflineMode,
+      });
       showNotification('System configuration saved successfully!');
-    }, 800);
+    } catch (err) {
+      console.error('Failed to save system config:', err);
+      showNotification('Failed to save configuration. Please sign in and retry.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleCancel = () => {
@@ -70,14 +94,26 @@ export default function SystemConfigPage() {
     }, 2000);
   };
 
-  const handleReset = () => {
+  const handleReset = async () => {
     if (confirm('Are you sure you want to restore default system settings? All custom configurations will be lost.')) {
       setModel(LLM_MODELS[0]);
       setTemperature(0.2);
       setMaxTokens(2048);
       setGpuBoost(true);
       setAutoAnalyze(true);
-      setOptimizeNetwork(false);
+      setStrictOfflineMode(false);
+      try {
+        await api.put('/api/settings/config', {
+          ollama_model: LLM_MODELS[0],
+          temperature: 0.2,
+          max_tokens: 2048,
+          gpu_boost: true,
+          auto_analyze: true,
+          strict_offline_mode: false,
+        });
+      } catch (err) {
+        console.warn('Reset sync warning:', err);
+      }
       showNotification('System settings restored successfully!');
     }
   };
@@ -272,10 +308,10 @@ export default function SystemConfigPage() {
                 val: autoAnalyze, set: setAutoAnalyze,
               },
               {
-                id: 'toggle-network',
-                label: 'Optimize Network Bandwidth',
-                desc: 'Compress transmitted data when on a low-bandwidth connection',
-                val: optimizeNetwork, set: setOptimizeNetwork,
+                id: 'toggle-offline',
+                label: 'Strict Offline Mode (Zero Cloud Leak)',
+                desc: 'Block DuckDuckGo, Tavily API, and Google Workspace exports; keep all queries 100% local',
+                val: strictOfflineMode, set: setStrictOfflineMode,
               },
             ].map((t, i, arr) => (
               <div key={t.id} style={{

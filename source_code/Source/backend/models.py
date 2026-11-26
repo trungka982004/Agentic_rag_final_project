@@ -57,6 +57,7 @@ class Profile(Base):
     email = Column(String(255), nullable=True)
     org = Column(String(255), nullable=True)
     avatar_url = Column(String(500), nullable=True)
+    preferences = Column(JSON, nullable=True, default=dict)
 
     # Relationships
     user = relationship("User", back_populates="profile")

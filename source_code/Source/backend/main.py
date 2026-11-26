@@ -29,7 +29,8 @@ from backend.models import User, ChatSession, Message, Profile, DocumentSpan
 from backend.schemas import (
     UserCreate, UserResponse, Token,
     ChatSessionCreate, ChatSessionResponse, ChatSessionDetailResponse,
-    MessageResponse, ProfileResponse, ProfileUpdate
+    MessageResponse, ProfileResponse, ProfileUpdate,
+    SystemConfigResponse, SystemConfigUpdate
 )
 from backend.auth import (
     get_password_hash, verify_password, create_access_token, get_current_user
@@ -52,9 +53,12 @@ app = FastAPI(
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
 # Configure CORS for Next.js or Vite Frontend
+_raw_origins = os.getenv("ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000")
+ALLOWED_ORIGINS = [o.strip() for o in _raw_origins.split(",") if o.strip()]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Adjust for security in production
+    allow_origins=ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -439,6 +443,52 @@ def get_document_spans(
         for idx, s in enumerate(spans)
     ]
 
+MAX_UPLOAD_SIZE_MB = int(os.getenv("MAX_UPLOAD_SIZE_MB", "50"))
+MAX_UPLOAD_SIZE_BYTES = MAX_UPLOAD_SIZE_MB * 1024 * 1024
+
+DEFAULT_SYSTEM_CONFIG = {
+    "ollama_model": os.getenv("OLLAMA_MODEL", "qwen2.5:7b"),
+    "temperature": 0.2,
+    "max_tokens": 2048,
+    "gpu_boost": True,
+    "auto_analyze": True,
+    "strict_offline_mode": os.getenv("STRICT_OFFLINE_MODE", "false").strip().lower() in ("1", "true", "yes"),
+}
+
+
+@app.get("/api/settings/config", response_model=SystemConfigResponse)
+def get_system_config(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Retrieve persisted system & privacy configuration for the current user."""
+    profile = db.query(Profile).filter(Profile.user_id == current_user.id).first()
+    prefs = (profile.preferences or {}) if profile else {}
+    merged = {**DEFAULT_SYSTEM_CONFIG, **prefs}
+    return SystemConfigResponse(**merged)
+
+
+@app.put("/api/settings/config", response_model=SystemConfigResponse)
+def update_system_config(
+    payload: SystemConfigUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Persist system & privacy configuration (including Strict Offline Mode)."""
+    profile = db.query(Profile).filter(Profile.user_id == current_user.id).first()
+    if not profile:
+        profile = Profile(user_id=current_user.id, email=current_user.email, preferences={})
+        db.add(profile)
+    current_prefs = dict(profile.preferences or {})
+    updates = payload.dict(exclude_unset=True)
+    current_prefs.update(updates)
+    profile.preferences = current_prefs
+    db.commit()
+    db.refresh(profile)
+    merged = {**DEFAULT_SYSTEM_CONFIG, **current_prefs}
+    return SystemConfigResponse(**merged)
+
+
 @app.post("/api/documents/upload")
 def upload_document(
     background_tasks: BackgroundTasks,
@@ -450,24 +500,48 @@ def upload_document(
     clean_domain = "".join(c for c in domain.lower() if c.isalnum() or c in ["-", "_"])
     if not clean_domain:
         raise HTTPException(status_code=400, detail="Invalid domain name")
-        
-    if not file.filename.endswith(".pdf"):
+
+    safe_filename = os.path.basename(file.filename or "")
+    if not safe_filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Only PDF files are supported")
-        
+
     domain_path = os.path.join(RAW_DATA_PATH, clean_domain)
-    if not os.path.exists(domain_path):
-        os.makedirs(domain_path)
-        
-    file_path = os.path.join(domain_path, file.filename)
+    os.makedirs(domain_path, exist_ok=True)
+
+    file_path = os.path.join(domain_path, safe_filename)
+    total_bytes = 0
     try:
+        header = file.file.read(5)
+        if not header.startswith(b"%PDF-"):
+            raise HTTPException(status_code=400, detail="Invalid PDF file header (missing %PDF- signature)")
+        total_bytes += len(header)
+
         with open(file_path, "wb") as buffer:
-            shutil.copyfileobj(file.file, buffer)
-            
+            buffer.write(header)
+            while True:
+                chunk = file.file.read(1024 * 1024)
+                if not chunk:
+                    break
+                total_bytes += len(chunk)
+                if total_bytes > MAX_UPLOAD_SIZE_BYTES:
+                    buffer.close()
+                    if os.path.exists(file_path):
+                        os.remove(file_path)
+                    raise HTTPException(
+                        status_code=413,
+                        detail=f"File exceeds maximum allowed size of {MAX_UPLOAD_SIZE_MB}MB"
+                    )
+                buffer.write(chunk)
+
         # Trigger background ingestion
         background_tasks.add_task(run_ingestion_background, clean_domain)
-        
-        return {"message": f"Successfully uploaded {file.filename}. AI analysis started in background."}
+
+        return {"message": f"Successfully uploaded {safe_filename}. AI analysis started in background."}
+    except HTTPException:
+        raise
     except Exception as e:
+        if os.path.exists(file_path):
+            os.remove(file_path)
         raise HTTPException(status_code=500, detail=str(e))
 
 class ReassignDocumentRequest(BaseModel):

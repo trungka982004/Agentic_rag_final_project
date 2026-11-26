@@ -1,13 +1,15 @@
+import ast
 import re
 import os
+import sys
 import json
 import logging
+import subprocess
 import concurrent.futures
 from typing import List, Dict, Any, Optional, Tuple
 
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
-from langchain_experimental.utilities import PythonREPL
 
 from agent.state import GraphState
 from tools.web_search import duckduckgo_search
@@ -136,12 +138,16 @@ def router_node(state: GraphState) -> Dict[str, Any]:
         logger.info(f"Classified Domain: {domain.upper()}")
     
     q_lower = question.lower()
-    expert_required = any(kw in q_lower for kw in EXPERT_KEYWORDS)
+    strict_offline = _is_strict_offline(state)
+    expert_required = False if strict_offline else any(kw in q_lower for kw in EXPERT_KEYWORDS)
     python_repl = any(kw in q_lower for kw in PYTHON_KEYWORDS)
-    web_fallback = True
-    export_to_workspace = any(kw in q_lower for kw in EXPORT_KEYWORDS)
+    web_fallback = not strict_offline
+    export_to_workspace = False if strict_offline else any(kw in q_lower for kw in EXPORT_KEYWORDS)
     
-    logger.info(f"Routing flags -> expert_required: {expert_required}, python_repl: {python_repl}, web_fallback: {web_fallback}, export_to_workspace: {export_to_workspace}")
+    logger.info(
+        f"Routing flags -> strict_offline: {strict_offline}, expert_required: {expert_required}, "
+        f"python_repl: {python_repl}, web_fallback: {web_fallback}, export_to_workspace: {export_to_workspace}"
+    )
         
     return {
         "question": question,
@@ -235,6 +241,62 @@ def grade_documents_node(state: GraphState) -> Dict[str, Any]:
     return {"web_fallback": True}
 
 
+def _is_strict_offline(state: GraphState) -> bool:
+    if state.get("strict_offline_mode"):
+        return True
+    return os.getenv("STRICT_OFFLINE_MODE", "false").strip().lower() in ("1", "true", "yes")
+
+
+ALLOWED_PYTHON_MODULES = {
+    "math", "statistics", "decimal", "fractions", "itertools",
+    "functools", "collections", "random", "datetime", "numpy", "scipy", "sympy",
+}
+FORBIDDEN_PYTHON_CALLS = {
+    "eval", "exec", "compile", "__import__", "open", "input",
+    "breakpoint", "globals", "locals", "vars", "getattr", "setattr", "delattr",
+}
+
+
+def validate_python_code_ast(code: str) -> None:
+    """Validate generated Python code against a strict AST safety policy."""
+    tree = ast.parse(code)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                root_mod = alias.name.split(".")[0]
+                if root_mod not in ALLOWED_PYTHON_MODULES:
+                    raise ValueError(f"Disallowed import module: '{root_mod}'")
+        elif isinstance(node, ast.ImportFrom):
+            root_mod = (node.module or "").split(".")[0]
+            if root_mod not in ALLOWED_PYTHON_MODULES:
+                raise ValueError(f"Disallowed import-from module: '{root_mod}'")
+        elif isinstance(node, ast.Call):
+            if isinstance(node.func, ast.Name) and node.func.id in FORBIDDEN_PYTHON_CALLS:
+                raise ValueError(f"Disallowed builtin call: '{node.func.id}'")
+        elif isinstance(node, ast.Attribute):
+            if node.attr.startswith("__") and node.attr.endswith("__"):
+                raise ValueError(f"Disallowed dunder attribute access: '{node.attr}'")
+
+
+def execute_python_safely(code: str, timeout_seconds: int = 5) -> str:
+    """Execute validated Python computation in an isolated subprocess with timeout."""
+    enabled = os.getenv("ENABLE_PYTHON_REPL", "false").strip().lower() in ("1", "true", "yes")
+    if not enabled:
+        raise PermissionError(
+            "Python REPL execution is disabled by security policy (set ENABLE_PYTHON_REPL=true to enable)."
+        )
+    validate_python_code_ast(code)
+    proc = subprocess.run(
+        [sys.executable, "-I", "-c", code],
+        capture_output=True,
+        text=True,
+        timeout=timeout_seconds,
+    )
+    if proc.returncode != 0:
+        raise RuntimeError((proc.stderr or f"Exited with status {proc.returncode}").strip())
+    return proc.stdout.strip()
+
+
 def web_search_node(state: GraphState) -> Dict[str, Any]:
     """Queries DuckDuckGo search to retrieve updated context.
 
@@ -245,6 +307,12 @@ def web_search_node(state: GraphState) -> Dict[str, Any]:
         State updates containing web search results.
     """
     logger.info("--- WEB SEARCH NODE ---")
+    if _is_strict_offline(state):
+        logger.info("Strict Offline Mode active: skipping DuckDuckGo web search.")
+        documents = state.get("documents", [])
+        documents.append("--- Offline Notice ---\nExternal web search is disabled in Strict Offline Mode.")
+        return {"documents": documents}
+
     question = state["question"]
     
     results = duckduckgo_search(question)
@@ -266,6 +334,12 @@ def expert_consult_node(state: GraphState) -> Dict[str, Any]:
         State updates containing expert search answers.
     """
     logger.info("--- EXPERT CONSULT NODE ---")
+    if _is_strict_offline(state):
+        logger.info("Strict Offline Mode active: skipping Tavily Expert API.")
+        documents = state.get("documents", [])
+        documents.append("--- Offline Notice ---\nTavily Expert Search is disabled in Strict Offline Mode.")
+        return {"documents": documents}
+
     question = state["question"]
     
     logger.info("Consulting Tavily API...")
@@ -394,8 +468,7 @@ def python_repl_node(state: GraphState) -> Dict[str, Any]:
         code = chain.invoke({"question": question}).replace("```python", "").replace("```", "").strip()
         logger.info(f"Generated Python Code:\n{code}")
         
-        repl = PythonREPL()
-        result = repl.run(code).strip()
+        result = execute_python_safely(code, timeout_seconds=5)
         
         structured_data = [["Result Type", "Value"], ["Computation Output", result]]
         answer = f"--- Python Computation Result ---\nCode:\n{code}\nResult:\n{result}"

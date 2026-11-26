@@ -37,3 +37,4 @@ class GraphState(TypedDict):
     retry_count: int
     export_links: Optional[Dict[str, Optional[str]]]
     selected_doc: Optional[str]
+    strict_offline_mode: Optional[bool]

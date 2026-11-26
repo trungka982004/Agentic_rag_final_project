@@ -8,8 +8,8 @@
 
 | Batch | Nhánh con (từ `develop`) | Mục tiêu chính | Trạng thái Code | Trạng thái Commit |
 | :--- | :--- | :--- | :---: | :---: |
-| **Batch 1** | `fix/batch1-stabilize-auth-spans` | Sửa lỗi `DocumentSpan` 500, lỗi `ExportModal` 401, siết Auth/Ownership REST & WebSocket | `[x] HOÀN THÀNH` | `[x] ĐÃ COMMIT` |
-| **Batch 2** | `feat/batch2-security-config-offline` | Sandbox `PythonREPL`, Upload limit 50MB, bỏ hardcoded secrets/CORS `*`, `strict_offline_mode` | `[ ] CHƯA BẮT ĐẦU` | `[ ]` |
+| **Batch 1** | `fix/batch1-stabilize-auth-spans` | Sửa lỗi `DocumentSpan` 500, lỗi `ExportModal` 401, siết Auth/Ownership REST & WebSocket | `[x] HOÀN THÀNH` | `[x] MERGED (8bd5cd2)` |
+| **Batch 2** | `feat/batch2-security-config-offline` | Sandbox `PythonREPL`, Upload limit 50MB, bỏ hardcoded secrets/CORS `*`, `strict_offline_mode`, Alembic baseline | `[x] HOÀN THÀNH` | `[ ] CHỜ DUYỆT` |
 | **Batch 3** | `feat/batch3-editor-ui-templates` | Nâng cấp `AcademicEditor.tsx`, dọn mock `/settings/*`, đồng bộ Light/Dark CSS tokens, đa template LaTeX | `[ ] CHƯA BẮT ĐẦU` | `[ ]` |
 
 ---
@@ -33,19 +33,30 @@
   - Thêm helper `_get_owned_project` trong `source_code/Source/backend/routers/projects.py` cho `update_section`, `delete_section`, `list_references`, `export_bibtex_source`.
   - Kích hoạt kiểm tra JWT (`get_current_user_ws`) và quyền sở hữu `Project.user_id == user.id` trước khi `accept()` trong `source_code/Source/backend/routers/studio_ws.py` (từ chối bằng mã `1008`).
 - [x] **B1.5 — Kiểm thử tự động & Type-check:**
-  - Bổ sung bộ test `source_code/Source/tests/test_batch1_security_and_spans.py` (không cần DB live).
-  - Chạy unit test Backend và TypeScript check Frontend.
-- [x] **B1.6 — Xác nhận & Commit:** Đã duyệt diff, chạy pass 5/5 backend unit tests (`1.95s`) + frontend `tsc --noEmit` (0 lỗi) và commit lên nhánh `fix/batch1-stabilize-auth-spans`.
+  - Bổ sung bộ test `source_code/Source/tests/test_batch1_security_and_spans.py` (5/5 PASSED).
+  - Chạy TypeScript check Frontend `tsc --noEmit` (0 lỗi).
+- [x] **B1.6 — Xác nhận & Commit:** Đã commit (`c0d09dc`) và merge vào `develop` (`8bd5cd2`).
 
 ---
 
-### BATCH 2: SECURITY HARDENING & OFFLINE CONFIG (DỰ KIẾN)
-* **Nhánh dự kiến:** `feat/batch2-security-config-offline`
-- [ ] **B2.1:** Cô lập `PythonREPL` (cờ `ENABLE_PYTHON_REPL`, AST whitelist + subprocess timeout).
-- [ ] **B2.2:** Bỏ hardcoded DB password/JWT secret, chuyển CORS `*` sang `ALLOWED_ORIGINS` từ `.env`.
-- [ ] **B2.3:** Giới hạn upload PDF 50MB + kiểm tra magic bytes `%PDF-` trong `upload_document`.
-- [ ] **B2.4:** Thêm cấu hình `strict_offline_mode` lưu DB và nối vào `agent/graph.py` & `/settings/config`.
-- [ ] **B2.5:** Khởi tạo Alembic baseline migration thay thế dần `Base.metadata.create_all`.
+### BATCH 2: SECURITY HARDENING & OFFLINE CONFIG
+* **Nhánh làm việc:** `feat/batch2-security-config-offline` (tách từ `develop`)
+* **Ngày thực hiện:** 2026-11-26
+
+#### Checklist công việc:
+- [x] **B2.1 — Cô lập `PythonREPL`:** Thay `PythonREPL` in-process trong `source_code/Source/agent/nodes.py` bằng `validate_python_code_ast` (whitelist module toán/khoa học, chặn `os`, `subprocess`, `open`, `eval`, `exec`, dunder) + `execute_python_safely` chạy subprocess cô lập có timeout 5s, tắt mặc định (`ENABLE_PYTHON_REPL=false`).
+- [x] **B2.2 — Bỏ hardcoded secrets & siết CORS:**
+  - `source_code/Source/backend/database.py`: Bỏ mật khẩu mặc định `mysecretpassword`, fail-fast khi thiếu `DATABASE_URL`.
+  - `source_code/Source/docker-compose.yml` & `.env.example`: Chuyển `POSTGRES_PASSWORD` và `JWT_SECRET` sang biến môi trường bắt buộc từ `.env`; bổ sung `ALLOWED_ORIGINS`, `MAX_UPLOAD_SIZE_MB`, `ENABLE_PYTHON_REPL`, `STRICT_OFFLINE_MODE`.
+  - `source_code/Source/backend/main.py`: Chuyển `allow_origins=["*"]` sang `ALLOWED_ORIGINS` từ `.env` (mặc định `http://localhost:3000,http://127.0.0.1:3000`).
+- [x] **B2.3 — Giới hạn upload PDF 50MB & kiểm tra `%PDF-`:** Chuẩn hóa tên file bằng `os.path.basename`, xác thực magic bytes `%PDF-` (`400`), stream kiểm tra dung lượng tối đa 50MB (`413 Payload Too Large`) trong `upload_document`.
+- [x] **B2.4 — Triển khai `strict_offline_mode` End-to-End:**
+  - Thêm cột `Profile.preferences` (`JSON`) trong `backend/models.py`, schemas `SystemConfigResponse`/`SystemConfigUpdate` trong `backend/schemas.py`, và API `GET/PUT /api/settings/config` trong `backend/main.py`.
+  - Truyền `strict_offline_mode` từ `Profile.preferences` vào `GraphState` trong `backend/routers/chat.py`; chặn DuckDuckGo, Tavily và Google Workspace export ở `agent/nodes.py` & `agent/edges.py`.
+  - Nối trang `frontend/src/app/settings/config/page.tsx` vào API thật với công tắc **Strict Offline Mode (Zero Cloud Leak)** và danh sách model Ollama cục bộ trung thực.
+- [x] **B2.5 — Khởi tạo Alembic Baseline Migration:** Tạo `alembic.ini`, `alembic/env.py`, và revision `0001_baseline_and_profile_preferences.py`.
+- [x] **B2.6 — Kiểm thử tự động & Type-check:** Bổ sung `tests/test_batch2_security_and_offline.py` (8/8 PASSED), chạy `tsc --noEmit` Frontend (0 lỗi).
+- [ ] **B2.7 — Xác nhận & Commit:** Chờ chủ dự án kiểm tra diff và quyết định commit.
 
 ---
 
@@ -55,4 +66,3 @@
 - [ ] **B3.2:** Nối Orphan Backend (`PUT/DELETE /projects`, `POST /references`, `GET /export/latex`, `InlineCitation` API) và dọn các trang `/settings/*` mock.
 - [ ] **B3.3:** Đồng bộ Light/Dark CSS tokens (`globals.css`) cho `/studio` & bổ sung ARIA/keyboard accessibility.
 - [ ] **B3.4:** Mở rộng `export_service.py` hỗ trợ đa template (`IEEEtran`, `sn-jnl`, `elsarticle`).
-

@@ -1,5 +1,6 @@
 import json
 import logging
+import os
 from typing import Dict, Any
 from agent.state import GraphState
 from local_rag import llm
@@ -7,6 +8,12 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 
 logger = logging.getLogger(__name__)
+
+def _is_strict_offline(state: GraphState) -> bool:
+    if state.get("strict_offline_mode"):
+        return True
+    return os.getenv("STRICT_OFFLINE_MODE", "false").strip().lower() in ("1", "true", "yes")
+
 
 def route_question(state: GraphState) -> str:
     """Routes the user question to Python REPL, Expert Consultant, or Local VectorDB.
@@ -21,7 +28,7 @@ def route_question(state: GraphState) -> str:
     if state.get("python_repl"):
         logger.info("[Router Edge] Routing to Python REPL.")
         return "python_repl"
-    elif state.get("expert_required"):
+    elif state.get("expert_required") and not _is_strict_offline(state):
         logger.info("[Router Edge] Routing to Expert Consultant (Tavily).")
         return "expert_consult"
     else:
@@ -39,10 +46,12 @@ def decide_to_generate(state: GraphState) -> str:
         The name of the next node to execute ("web_search" or "generate").
     """
     logger.info("--- DECIDING TO GENERATE ---")
-    if state.get("web_fallback"):
+    if state.get("web_fallback") and not _is_strict_offline(state):
         logger.info("[Grader Edge] Decision: Fallback to Web Search.")
         return "web_search"
     else:
+        if state.get("web_fallback") and _is_strict_offline(state):
+            logger.info("[Grader Edge] Strict Offline Mode active: blocking Web Search fallback.")
         logger.info("[Grader Edge] Decision: Generate Answer.")
         return "generate"
 
