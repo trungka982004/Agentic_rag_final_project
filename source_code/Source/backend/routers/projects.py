@@ -172,6 +172,17 @@ def create_section(
     db.refresh(new_sec)
     return new_sec
 
+def _get_owned_project(db: Session, project_id: UUID, current_user: User) -> Project:
+    """Fetch a project only if it belongs to the authenticated user."""
+    project = db.query(Project).filter(
+        Project.id == project_id,
+        Project.user_id == current_user.id
+    ).first()
+    if not project:
+        raise HTTPException(status_code=404, detail="Project not found")
+    return project
+
+
 @router.put("/{project_id}/sections/{section_id}", response_model=PaperSectionResponse)
 def update_section(
     project_id: UUID,
@@ -181,6 +192,7 @@ def update_section(
     current_user: User = Depends(get_current_user)
 ):
     """Update section content and markdown. Used by auto-save sync in Academic Editor."""
+    _get_owned_project(db, project_id, current_user)
     section = db.query(PaperSection).filter(
         PaperSection.id == section_id,
         PaperSection.project_id == project_id
@@ -209,6 +221,7 @@ def delete_section(
     current_user: User = Depends(get_current_user)
 ):
     """Delete a section from a project."""
+    _get_owned_project(db, project_id, current_user)
     section = db.query(PaperSection).filter(
         PaperSection.id == section_id,
         PaperSection.project_id == project_id
@@ -229,6 +242,7 @@ def list_references(
     current_user: User = Depends(get_current_user)
 ):
     """Retrieve all bibliographical references attached to a project."""
+    _get_owned_project(db, project_id, current_user)
     refs = db.query(ProjectReference).filter(ProjectReference.project_id == project_id).order_by(ProjectReference.created_at).all()
     return refs
 
@@ -332,6 +346,7 @@ def export_bibtex_source(
     current_user: User = Depends(get_current_user)
 ):
     """Returns aggregated BibTeX bibliography for all project citations."""
+    _get_owned_project(db, project_id, current_user)
     references = db.query(ProjectReference).filter(ProjectReference.project_id == project_id).all()
     _, bib_src = build_project_latex_source(None, [], references)
     return Response(content=bib_src, media_type="text/plain")

@@ -41,8 +41,31 @@ async def studio_websocket_endpoint(
     db: Session = Depends(get_db)
 ):
     """Real-time streaming WebSocket endpoint for Academic Studio Canvas AI Copilot."""
+    if not token:
+        await websocket.close(code=1008, reason="Missing authentication token")
+        return
+
+    user = await get_current_user_ws(token, db)
+    if not user:
+        await websocket.close(code=1008, reason="Invalid authentication token")
+        return
+
+    try:
+        project_uuid = UUID(project_id)
+    except ValueError:
+        await websocket.close(code=1008, reason="Invalid project ID")
+        return
+
+    project = db.query(Project).filter(
+        Project.id == project_uuid,
+        Project.user_id == user.id
+    ).first()
+    if not project:
+        await websocket.close(code=1008, reason="Project not found or access denied")
+        return
+
     await websocket.accept()
-    logger.info(f"Studio WebSocket connected for project: {project_id}")
+    logger.info(f"Studio WebSocket connected for project: {project_id} (user: {user.email})")
 
     try:
         while True:
