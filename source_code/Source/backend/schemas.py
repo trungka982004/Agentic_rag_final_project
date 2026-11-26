@@ -203,6 +203,35 @@ class DocumentSpanResponse(BaseModel):
     text_content: str
     chunk_id: Optional[str] = None
 
+
+class InlineCitationCreate(BaseModel):
+    reference_id: UUID
+    span_id: Optional[UUID] = None
+    claim_text: str
+    similarity_score: Optional[float] = None
+    verification_status: Optional[str] = "unverified"
+
+
+class InlineCitationUpdate(BaseModel):
+    span_id: Optional[UUID] = None
+    claim_text: Optional[str] = None
+    similarity_score: Optional[float] = None
+    verification_status: Optional[str] = None
+
+
+class InlineCitationResponse(BaseModel):
+    id: UUID
+    section_id: UUID
+    reference_id: UUID
+    span_id: Optional[UUID] = None
+    claim_text: str
+    similarity_score: Optional[float] = None
+    verification_status: str
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
     class Config:
         from_attributes = True
 

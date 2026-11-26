@@ -1,6 +1,11 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import remarkMath from 'remark-math';
+import rehypeKatex from 'rehype-katex';
+import 'katex/dist/katex.min.css';
 import { useStudioStore } from '@/lib/studioStore';
 import { useAutoSave } from '@/hooks/useAutoSave';
 import { SlashMenu } from './SlashMenu';
@@ -19,7 +24,10 @@ import {
   Table as TableIcon,
   Bookmark,
   Sparkles,
-  Maximize2
+  Maximize2,
+  Eye,
+  Columns2,
+  PenLine
 } from 'lucide-react';
 
 export const AcademicEditor: React.FC = () => {
@@ -44,6 +52,7 @@ export const AcademicEditor: React.FC = () => {
   const [showSlashMenu, setShowSlashMenu] = useState<boolean>(false);
   const [slashPos, setSlashPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
   const [isAiLoading, setIsAiLoading] = useState<boolean>(false);
+  const [editorMode, setEditorMode] = useState<'write' | 'split' | 'preview'>('split');
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -225,9 +234,37 @@ export const AcademicEditor: React.FC = () => {
             onClick={handleInsertCitation}
             className="p-1 hover:bg-neutral-700 rounded text-amber-400 hover:text-amber-300 transition-colors"
             title="Cite Paper (/cite)"
+            aria-label="Insert citation"
           >
             <Bookmark className="w-3.5 h-3.5" />
           </button>
+          <div className="w-[1px] h-3.5 bg-neutral-700 mx-0.5" />
+          <div className="flex items-center gap-0.5" role="group" aria-label="Editor view mode">
+            <button
+              onClick={() => setEditorMode('write')}
+              className={`p-1 rounded transition-colors ${editorMode === 'write' ? 'bg-purple-600/30 text-purple-300' : 'text-neutral-400 hover:text-white hover:bg-neutral-700'}`}
+              title="Write LaTeX / Markdown"
+              aria-label="Write mode"
+            >
+              <PenLine className="w-3.5 h-3.5" />
+            </button>
+            <button
+              onClick={() => setEditorMode('split')}
+              className={`p-1 rounded transition-colors ${editorMode === 'split' ? 'bg-purple-600/30 text-purple-300' : 'text-neutral-400 hover:text-white hover:bg-neutral-700'}`}
+              title="Split Editor + Live KaTeX Preview"
+              aria-label="Split mode"
+            >
+              <Columns2 className="w-3.5 h-3.5" />
+            </button>
+            <button
+              onClick={() => setEditorMode('preview')}
+              className={`p-1 rounded transition-colors ${editorMode === 'preview' ? 'bg-purple-600/30 text-purple-300' : 'text-neutral-400 hover:text-white hover:bg-neutral-700'}`}
+              title="Live KaTeX Preview"
+              aria-label="Preview mode"
+            >
+              <Eye className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
 
         {/* Auto-save & Word Count Status */}
@@ -286,18 +323,39 @@ export const AcademicEditor: React.FC = () => {
         </div>
       )}
 
-      {/* Main Canvas Page Canvas */}
-      <div className="flex-1 overflow-y-auto px-6 py-8 flex justify-center bg-neutral-950/80">
-        <div className="w-full max-w-3xl bg-neutral-900/40 border border-neutral-800/80 rounded-2xl shadow-xl p-8 min-h-[750px] flex flex-col focus-within:border-purple-500/40 transition-colors">
-          <textarea
-            ref={textareaRef}
-            value={content}
-            onChange={handleContentChange}
-            onMouseUp={handleMouseUp}
-            placeholder="Type '/' for academic commands (Math formulation, comparison table, grounded citation)..."
-            className="w-full flex-1 bg-transparent text-neutral-200 placeholder:text-neutral-600 font-sans text-sm md:text-base leading-relaxed resize-none focus:outline-none"
-            spellCheck={false}
-          />
+      {/* Main Canvas Page (Write / Split / Live KaTeX Preview) */}
+      <div className="flex-1 overflow-y-auto px-6 py-6 flex justify-center bg-neutral-950/80">
+        <div
+          className={`w-full ${editorMode === 'split' ? 'max-w-6xl grid grid-cols-1 lg:grid-cols-2 gap-4' : 'max-w-3xl flex flex-col'} min-h-[750px]`}
+        >
+          {editorMode !== 'preview' && (
+            <div className="bg-neutral-900/40 border border-neutral-800/80 rounded-2xl shadow-xl p-6 flex flex-col focus-within:border-purple-500/40 transition-colors">
+              <textarea
+                ref={textareaRef}
+                value={content}
+                onChange={handleContentChange}
+                onMouseUp={handleMouseUp}
+                aria-label="Academic manuscript Markdown and LaTeX editor"
+                placeholder="Type '/' for academic commands (Math formulation, comparison table, grounded citation)..."
+                className="w-full flex-1 bg-transparent text-neutral-200 placeholder:text-neutral-600 font-mono text-sm leading-relaxed resize-none focus:outline-none min-h-[680px]"
+                spellCheck={false}
+              />
+            </div>
+          )}
+
+          {editorMode !== 'write' && (
+            <div
+              className="bg-neutral-900/30 border border-neutral-800/80 rounded-2xl shadow-xl p-6 overflow-y-auto prose prose-invert prose-sm max-w-none"
+              aria-label="Live rendered KaTeX and Markdown preview"
+            >
+              <div className="text-[10px] uppercase tracking-wider text-purple-400 font-mono mb-3 pb-2 border-b border-neutral-800">
+                Live KaTeX &amp; Academic Preview
+              </div>
+              <ReactMarkdown remarkPlugins={[remarkGfm, remarkMath]} rehypePlugins={[rehypeKatex]}>
+                {content || '*Start writing to see live KaTeX math and table preview...*'}
+              </ReactMarkdown>
+            </div>
+          )}
         </div>
       </div>
 
