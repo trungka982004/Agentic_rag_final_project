@@ -33,6 +33,24 @@ class ProfileUpdate(BaseModel):
     org: Optional[str] = None
     avatar_url: Optional[str] = None
 
+
+class SystemConfigResponse(BaseModel):
+    ollama_model: str = "qwen2.5:7b"
+    temperature: float = 0.2
+    max_tokens: int = 2048
+    gpu_boost: bool = True
+    auto_analyze: bool = True
+    strict_offline_mode: bool = False
+
+
+class SystemConfigUpdate(BaseModel):
+    ollama_model: Optional[str] = None
+    temperature: Optional[float] = Field(None, ge=0.0, le=1.0)
+    max_tokens: Optional[int] = Field(None, ge=256, le=8192)
+    gpu_boost: Optional[bool] = None
+    auto_analyze: Optional[bool] = None
+    strict_offline_mode: Optional[bool] = None
+
 class UserResponse(BaseModel):
     id: UUID
     email: EmailStr

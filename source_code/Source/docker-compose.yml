@@ -16,9 +16,9 @@ services:
     container_name: agentic-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_DB: agentic_rag
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: mysecretpassword
+      POSTGRES_DB: ${POSTGRES_DB:-agentic_rag}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_INITDB_ARGS: "--encoding=UTF8 --lc-collate=C --lc-ctype=C"
     ports:
       - "5433:5432"
@@ -53,9 +53,12 @@ services:
     container_name: agentic-backend
     restart: unless-stopped
     environment:
-      DATABASE_URL: "postgresql://postgres:mysecretpassword@postgres:5432/agentic_rag"
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-agentic_rag}"
       OLLAMA_BASE_URL: "http://host.docker.internal:11434"
-      JWT_SECRET: "agentic_rag_super_secret_jwt_key_2026"
+      JWT_SECRET: "${JWT_SECRET:?Set JWT_SECRET in .env}"
+      ALLOWED_ORIGINS: "${ALLOWED_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}"
+      ENABLE_PYTHON_REPL: "${ENABLE_PYTHON_REPL:-false}"
+      STRICT_OFFLINE_MODE: "${STRICT_OFFLINE_MODE:-false}"
       PYTHONUNBUFFERED: 1
     ports:
       - "8000:8000"

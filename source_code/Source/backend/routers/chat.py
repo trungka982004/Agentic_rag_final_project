@@ -152,20 +152,24 @@ async def websocket_chat(websocket: WebSocket, session_id: UUID, token: str, db:
                     chat_history.append({"user": current_user_msg, "agent": msg.content})
                     current_user_msg = None
 
+            user_prefs = (user.profile.preferences or {}) if (user and user.profile) else {}
+            strict_offline = bool(user_prefs.get("strict_offline_mode", False))
+
             inputs = {
                 "question": question,
                 "original_question": None,
                 "chat_history": chat_history,
                 "preferred_domain": preferred_domain,
-                "use_tavily": True,
-                "export_to_workspace": True,
-                "expert_required": True,
+                "use_tavily": not strict_offline,
+                "export_to_workspace": not strict_offline,
+                "expert_required": not strict_offline,
                 "python_repl": True,
-                "web_fallback": True,
+                "web_fallback": not strict_offline,
                 "documents": [],           
                 "generation": "",          
                 "structured_data": None,
-                "selected_doc": selected_doc
+                "selected_doc": selected_doc,
+                "strict_offline_mode": strict_offline
             }
 
             config = {"configurable": {"thread_id": str(session.id)}, "recursion_limit": 10}
