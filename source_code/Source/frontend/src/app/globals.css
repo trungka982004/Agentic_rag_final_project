@@ -648,3 +648,31 @@ body {
 .sidebar-bookcase-item:active {
   cursor: grabbing !important;
 }
+
+/* === SciStudio Unified Theme Tokens (Light / Dark) === */
+:root {
+  --studio-bg:    #f5f4ef;
+  --studio-card:  #ffffff;
+  --studio-line:  #e2dfd7;
+  --studio-fg:    #1f1e1d;
+  --studio-muted: #6b6a68;
+  --studio-accent:#1a56db;
+}
+
+.studio-theme-dark {
+  --studio-bg:    #0f1115;
+  --studio-card:  #161920;
+  --studio-line:  #262a34;
+  --studio-fg:    #e6edf3;
+  --studio-muted: #8b949e;
+  --studio-accent:#388bfd;
+}
+
+.studio-theme-light {
+  --studio-bg:    #f5f4ef;
+  --studio-card:  #ffffff;
+  --studio-line:  #e2dfd7;
+  --studio-fg:    #1f1e1d;
+  --studio-muted: #6b6a68;
+  --studio-accent:#1a56db;
+}

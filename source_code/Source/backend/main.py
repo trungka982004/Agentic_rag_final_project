@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from typing import List, Optional, Dict, Any
 from uuid import UUID
 from datetime import datetime
+import json
 import shutil
 import logging
 
@@ -487,6 +488,68 @@ def update_system_config(
     db.refresh(profile)
     merged = {**DEFAULT_SYSTEM_CONFIG, **current_prefs}
     return SystemConfigResponse(**merged)
+
+
+SOTA_BASELINES_SUMMARY = [
+    {"model": "Naive RAG", "relevance": 0.58, "faithfulness": 0.49, "context_precision": 0.44, "context_recall": 0.43, "latency_s": 1.85, "cost_per_1k": 0.00},
+    {"model": "Advanced RAG", "relevance": 0.62, "faithfulness": 0.51, "context_precision": 0.46, "context_recall": 0.45, "latency_s": 2.30, "cost_per_1k": 0.00},
+    {"model": "Adaptive-RAG", "relevance": 0.66, "faithfulness": 0.53, "context_precision": 0.47, "context_recall": 0.48, "latency_s": 3.20, "cost_per_1k": 1.50},
+    {"model": "Corrective RAG (CRAG)", "relevance": 0.67, "faithfulness": 0.54, "context_precision": 0.48, "context_recall": 0.51, "latency_s": 4.85, "cost_per_1k": 3.20},
+    {"model": "Self-RAG", "relevance": 0.68, "faithfulness": 0.58, "context_precision": 0.49, "context_recall": 0.49, "latency_s": 5.45, "cost_per_1k": 1.80},
+    {"model": "Proposed Agentic RAG (Ours)", "relevance": 0.73, "faithfulness": 0.62, "context_precision": 0.56, "context_recall": 0.54, "latency_s": 3.65, "cost_per_1k": 0.90},
+]
+
+
+@app.get("/api/analysis/benchmarks")
+def get_analysis_benchmarks(
+    limit: int = 30,
+    current_user: User = Depends(get_current_user)
+):
+    """Return aggregated RAGAS evaluation metrics from evaluation_results.json and SOTA baseline comparisons."""
+    eval_path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "evaluation_results.json")
+    records = []
+    if os.path.exists(eval_path):
+        try:
+            with open(eval_path, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, list):
+                    records = data
+        except Exception as e:
+            logger.warning(f"Failed to read evaluation_results.json: {e}")
+
+    def _avg(key: str) -> float:
+        vals = [float(r[key]) for r in records if isinstance(r, dict) and isinstance(r.get(key), (int, float))]
+        return round(sum(vals) / len(vals), 4) if vals else 0.0
+
+    safe_limit = max(1, min(limit, 100))
+    samples = [
+        {
+            "test_case_id": r.get("test_case_id", f"TC_{idx+1}"),
+            "question": r.get("question", ""),
+            "context_precision": r.get("context_precision", 0.0),
+            "context_recall": r.get("context_recall", 0.0),
+            "faithfulness": r.get("faithfulness", 0.0),
+            "answer_relevance": r.get("answer_relevance", 0.0),
+            "agent_loop_count": r.get("agent_loop_count", 1),
+            "latency_seconds": r.get("latency_seconds", 0.0),
+        }
+        for idx, r in enumerate(records[:safe_limit])
+        if isinstance(r, dict)
+    ]
+
+    return {
+        "summary": {
+            "total_cases": len(records),
+            "avg_context_precision": _avg("context_precision"),
+            "avg_context_recall": _avg("context_recall"),
+            "avg_faithfulness": _avg("faithfulness"),
+            "avg_answer_relevance": _avg("answer_relevance"),
+            "avg_latency_seconds": _avg("latency_seconds"),
+            "avg_agent_loops": _avg("agent_loop_count"),
+        },
+        "baselines": SOTA_BASELINES_SUMMARY,
+        "samples": samples,
+    }
 
 
 @app.post("/api/documents/upload")

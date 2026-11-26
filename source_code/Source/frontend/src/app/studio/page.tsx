@@ -7,7 +7,7 @@ import { ProjectSidebar } from '@/components/studio/Zone1_Outline/ProjectSidebar
 import { AcademicEditor } from '@/components/studio/Zone2_Canvas/AcademicEditor';
 import { Zone3Pane } from '@/components/studio/Zone3_Verifier/Zone3Pane';
 import { ExportModal } from '@/components/studio/ExportModal';
-import { Loader2, Download, PanelsTopLeft } from 'lucide-react';
+import { Loader2, Download, PanelsTopLeft, Sun, Moon, BarChart3 } from 'lucide-react';
 import Link from 'next/link';
 
 export default function StudioPage() {
@@ -22,6 +22,7 @@ export default function StudioPage() {
   } = useStudioStore();
   const [loading, setLoading] = useState(true);
   const [isExportOpen, setIsExportOpen] = useState(false);
+  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
 
   // Drag-to-resize states
   const [isDraggingLeft, setIsDraggingLeft] = useState(false);
@@ -207,31 +208,55 @@ export default function StudioPage() {
   }
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-neutral-950 overflow-hidden font-sans select-none">
+    <div
+      className={`h-screen w-screen flex flex-col overflow-hidden font-sans select-none ${theme === 'dark' ? 'studio-theme-dark' : 'studio-theme-light'}`}
+      style={{ backgroundColor: 'var(--studio-bg)', color: 'var(--studio-fg)' }}
+    >
       {/* Studio Global Navigation Bar */}
-      <header className="h-12 bg-neutral-900 border-b border-neutral-800 flex items-center justify-between px-4 z-20 flex-shrink-0">
+      <header
+        className="h-12 flex items-center justify-between px-4 z-20 flex-shrink-0"
+        style={{ backgroundColor: 'var(--studio-card)', borderBottom: '1px solid var(--studio-line)' }}
+      >
         <div className="flex items-center gap-3">
           <Link href="/chat" className="flex items-center gap-2 hover:opacity-80 transition-opacity">
-            <span className="font-bold text-sm tracking-tight text-white flex items-center gap-1.5">
+            <span className="font-bold text-sm tracking-tight flex items-center gap-1.5" style={{ color: 'var(--studio-fg)' }}>
               <span className="p-1 rounded bg-purple-600/20 text-purple-400 border border-purple-500/30">
                 <PanelsTopLeft className="w-4 h-4" />
               </span>
               SciStudio <span className="text-[10px] uppercase text-purple-400 font-mono px-1 rounded bg-purple-500/10 border border-purple-500/20">v2.0 IDE</span>
             </span>
           </Link>
-          <div className="w-[1px] h-4 bg-neutral-800" />
-          <div className="text-xs text-neutral-400 truncate max-w-sm font-medium">
+          <div className="w-[1px] h-4" style={{ backgroundColor: 'var(--studio-line)' }} />
+          <div className="text-xs truncate max-w-sm font-medium" style={{ color: 'var(--studio-muted)' }}>
             {currentProject?.title}
           </div>
         </div>
 
         <div className="flex items-center gap-2">
           <Link
+            href="/analysis"
+            className="flex items-center gap-1 text-xs px-2.5 py-1 rounded-md hover:opacity-80 transition-opacity"
+            style={{ color: 'var(--studio-muted)' }}
+          >
+            <BarChart3 className="w-3.5 h-3.5" />
+            <span>Benchmarks</span>
+          </Link>
+          <Link
             href="/chat"
-            className="text-xs text-neutral-400 hover:text-white px-2.5 py-1 rounded-md hover:bg-neutral-800 transition-colors"
+            className="text-xs px-2.5 py-1 rounded-md hover:opacity-80 transition-opacity"
+            style={{ color: 'var(--studio-muted)' }}
           >
             Chat View
           </Link>
+          <button
+            onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+            aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+            title={`Switch to ${theme === 'dark' ? 'Light' : 'Dark'} Mode`}
+            className="p-1.5 rounded-md border transition-colors"
+            style={{ borderColor: 'var(--studio-line)', color: 'var(--studio-fg)' }}
+          >
+            {theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+          </button>
           <button
             onClick={() => setIsExportOpen(true)}
             className="flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium bg-purple-600 hover:bg-purple-500 text-white transition-colors shadow-sm"
@@ -249,6 +274,10 @@ export default function StudioPage() {
 
         {/* Resizer Handle: Zone 1 <-> Zone 2 */}
         <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize Outline Pane"
+          tabIndex={0}
           onMouseDown={handleMouseDownLeft}
           className={`w-1 hover:w-1.5 bg-neutral-800 hover:bg-purple-500 cursor-col-resize transition-all z-10 flex-shrink-0 ${
             isDraggingLeft ? 'bg-purple-500 w-1.5' : ''
@@ -264,6 +293,10 @@ export default function StudioPage() {
         {/* Resizer Handle: Zone 2 <-> Zone 3 */}
         {isZone3Open && (
           <div
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize PDF Verifier Pane"
+            tabIndex={0}
             onMouseDown={handleMouseDownRight}
             className={`w-1 hover:w-1.5 bg-neutral-800 hover:bg-purple-500 cursor-col-resize transition-all z-10 flex-shrink-0 ${
               isDraggingRight ? 'bg-purple-500 w-1.5' : ''
