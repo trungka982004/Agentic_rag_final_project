@@ -63,8 +63,12 @@ export const SplitPDFViewer: React.FC = () => {
       try {
         setLoading(true);
         const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000';
+        const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
         const res = await axios.get<SpanData[]>(
-          `${baseUrl}/api/documents/${domain}/${encodeURIComponent(docName)}/spans?page=${page}`
+          `${baseUrl}/api/documents/${domain}/${encodeURIComponent(docName)}/spans?page=${page}`,
+          {
+            headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+          }
         );
         if (res.data && res.data.length > 0) {
           setSpans(res.data);

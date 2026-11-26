@@ -376,7 +376,7 @@ def run_ingestion_background(domain: str):
         logger.error(f"Ingestion Background Error: {e}")
 
 @app.get("/api/documents")
-def list_documents():
+def list_documents(current_user: User = Depends(get_current_user)):
     try:
         return get_all_documents()
     except Exception as e:
@@ -384,39 +384,59 @@ def list_documents():
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.get("/api/documents/{domain}/{doc_name:path}/pdf")
-def stream_document_pdf(domain: str, doc_name: str):
+def stream_document_pdf(
+    domain: str,
+    doc_name: str,
+    current_user: User = Depends(get_current_user)
+):
     """Serve raw PDF binary file with Range header support for interactive PDF viewer."""
     clean_domain = "".join(c for c in domain.lower() if c.isalnum() or c in ["-", "_"])
-    doc_path = os.path.join(RAW_DATA_PATH, clean_domain, doc_name)
+    base_dir = os.path.realpath(os.path.join(RAW_DATA_PATH, clean_domain))
+    doc_path = os.path.realpath(os.path.join(base_dir, doc_name))
+    if not doc_path.startswith(base_dir + os.sep):
+        raise HTTPException(status_code=400, detail="Invalid document path")
     if not os.path.exists(doc_path):
         if not doc_name.endswith(".pdf"):
-            doc_path = os.path.join(RAW_DATA_PATH, clean_domain, f"{doc_name}.pdf")
+            candidate = os.path.realpath(os.path.join(base_dir, f"{doc_name}.pdf"))
+            if candidate.startswith(base_dir + os.sep):
+                doc_path = candidate
     if not os.path.exists(doc_path):
         raise HTTPException(status_code=404, detail=f"PDF document '{doc_name}' not found in domain '{domain}'")
     return FileResponse(doc_path, media_type="application/pdf", filename=os.path.basename(doc_path))
 
 @app.get("/api/documents/{domain}/{doc_name:path}/spans")
-def get_document_spans(domain: str, doc_name: str, page: Optional[int] = None, db: Session = Depends(get_db)):
+def get_document_spans(
+    domain: str,
+    doc_name: str,
+    page: Optional[int] = None,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
     """Retrieve indexed bounding boxes and ground truth text spans for PDF viewer highlighting."""
     clean_domain = "".join(c for c in domain.lower() if c.isalnum() or c in ["-", "_"])
     clean_name = doc_name.replace(".pdf", "")
     query = db.query(DocumentSpan).filter(
         DocumentSpan.domain == clean_domain,
-        DocumentSpan.doc_name.ilike(f"%{clean_name}%")
+        DocumentSpan.document_name.ilike(f"%{clean_name}%")
     )
     if page is not None:
         query = query.filter(DocumentSpan.page_number == page)
-    spans = query.order_by(DocumentSpan.page_number, DocumentSpan.span_index).limit(200).all()
+    spans = (
+        query.order_by(DocumentSpan.page_number, DocumentSpan.bbox_y0, DocumentSpan.bbox_x0)
+        .limit(200)
+        .all()
+    )
     return [
         {
             "id": str(s.id),
-            "doc_name": s.doc_name,
+            "doc_name": s.document_name,
             "page_number": s.page_number,
             "bbox": [s.bbox_x0, s.bbox_y0, s.bbox_x1, s.bbox_y1],
-            "raw_text": s.raw_text,
-            "span_index": s.span_index
+            "raw_text": s.text_content,
+            "chunk_id": s.chunk_id,
+            "span_index": idx
         }
-        for s in spans
+        for idx, s in enumerate(spans)
     ]
 
 @app.post("/api/documents/upload")

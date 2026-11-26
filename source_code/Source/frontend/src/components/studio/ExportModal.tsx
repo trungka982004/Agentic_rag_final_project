@@ -22,47 +22,78 @@ interface ExportModalProps {
 export const ExportModal: React.FC<ExportModalProps> = ({ isOpen, onClose }) => {
   const { currentProject } = useStudioStore();
   const [downloadingType, setDownloadingType] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
   const projectId = currentProject?.id || 'demo-proj-001';
   const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000';
 
-  const handleDownloadPdf = async () => {
+  const downloadWithAuth = async (
+    type: 'pdf' | 'overleaf' | 'bibtex',
+    endpoint: string,
+    method: 'GET' | 'POST',
+    filename: string,
+    fallbackError: string
+  ) => {
     try {
-      setDownloadingType('pdf');
+      setDownloadError(null);
+      setDownloadingType(type);
       const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : '';
-      const response = await fetch(`${baseUrl}/api/projects/${projectId}/compile`, {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
+      const headers: Record<string, string> = {};
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+      const response = await fetch(`${baseUrl}${endpoint}`, {
+        method,
+        headers,
       });
-      if (!response.ok) throw new Error('Compilation failed');
+      if (!response.ok) {
+        throw new Error(`${fallbackError} (HTTP ${response.status})`);
+      }
       const blob = await response.blob();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `paper_${projectId}.pdf`;
+      a.download = filename;
       document.body.appendChild(a);
       a.click();
+      a.remove();
       window.URL.revokeObjectURL(url);
     } catch (err) {
-      console.error('PDF download error:', err);
-      alert('Could not compile PDF preprint. Check backend connection.');
+      console.error(`${type} download error:`, err);
+      setDownloadError(err instanceof Error ? err.message : fallbackError);
     } finally {
       setDownloadingType(null);
     }
   };
 
-  const handleDownloadOverleaf = () => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : '';
-    window.open(`${baseUrl}/api/projects/${projectId}/export/overleaf`, '_blank');
-  };
+  const handleDownloadPdf = () =>
+    downloadWithAuth(
+      'pdf',
+      `/api/projects/${projectId}/compile`,
+      'POST',
+      `paper_${projectId}.pdf`,
+      'Could not compile PDF preprint. Check backend connection or login status.'
+    );
 
-  const handleDownloadBibtex = () => {
-    window.open(`${baseUrl}/api/projects/${projectId}/export/bibtex`, '_blank');
-  };
+  const handleDownloadOverleaf = () =>
+    downloadWithAuth(
+      'overleaf',
+      `/api/projects/${projectId}/export/overleaf`,
+      'GET',
+      `overleaf_project_${projectId}.zip`,
+      'Could not export Overleaf ZIP package. Please verify you are signed in.'
+    );
+
+  const handleDownloadBibtex = () =>
+    downloadWithAuth(
+      'bibtex',
+      `/api/projects/${projectId}/export/bibtex`,
+      'GET',
+      `references_${projectId}.bib`,
+      'Could not export BibTeX bibliography. Please verify you are signed in.'
+    );
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in duration-200">
@@ -85,10 +116,15 @@ export const ExportModal: React.FC<ExportModalProps> = ({ isOpen, onClose }) => 
 
         {/* Export Options */}
         <div className="p-6 space-y-3">
+          {downloadError && (
+            <div className="p-3 rounded-lg bg-red-950/60 border border-red-800/70 text-xs text-red-200">
+              {downloadError}
+            </div>
+          )}
           <button
             onClick={handleDownloadPdf}
-            disabled={downloadingType === 'pdf'}
-            className="w-full flex items-center gap-3 p-3.5 rounded-xl bg-purple-600/10 hover:bg-purple-600/20 border border-purple-500/30 text-left transition-colors group"
+            disabled={downloadingType !== null}
+            className="w-full flex items-center gap-3 p-3.5 rounded-xl bg-purple-600/10 hover:bg-purple-600/20 border border-purple-500/30 text-left transition-colors group disabled:opacity-60"
           >
             <div className="p-2 rounded-lg bg-purple-600 text-white">
               {downloadingType === 'pdf' ? (
@@ -109,10 +145,15 @@ export const ExportModal: React.FC<ExportModalProps> = ({ isOpen, onClose }) => 
 
           <button
             onClick={handleDownloadOverleaf}
-            className="w-full flex items-center gap-3 p-3.5 rounded-xl bg-neutral-950/80 hover:bg-neutral-800 border border-neutral-800 text-left transition-colors group"
+            disabled={downloadingType !== null}
+            className="w-full flex items-center gap-3 p-3.5 rounded-xl bg-neutral-950/80 hover:bg-neutral-800 border border-neutral-800 text-left transition-colors group disabled:opacity-60"
           >
             <div className="p-2 rounded-lg bg-emerald-600 text-white">
-              <Archive className="w-5 h-5" />
+              {downloadingType === 'overleaf' ? (
+                <Loader2 className="w-5 h-5 animate-spin" />
+              ) : (
+                <Archive className="w-5 h-5" />
+              )}
             </div>
             <div className="flex-1">
               <div className="text-xs font-semibold text-white group-hover:text-emerald-300 transition-colors">
@@ -126,10 +167,15 @@ export const ExportModal: React.FC<ExportModalProps> = ({ isOpen, onClose }) => 
 
           <button
             onClick={handleDownloadBibtex}
-            className="w-full flex items-center gap-3 p-3.5 rounded-xl bg-neutral-950/80 hover:bg-neutral-800 border border-neutral-800 text-left transition-colors group"
+            disabled={downloadingType !== null}
+            className="w-full flex items-center gap-3 p-3.5 rounded-xl bg-neutral-950/80 hover:bg-neutral-800 border border-neutral-800 text-left transition-colors group disabled:opacity-60"
           >
             <div className="p-2 rounded-lg bg-amber-600 text-white">
-              <BookOpen className="w-5 h-5" />
+              {downloadingType === 'bibtex' ? (
+                <Loader2 className="w-5 h-5 animate-spin" />
+              ) : (
+                <BookOpen className="w-5 h-5" />
+              )}
             </div>
             <div className="flex-1">
               <div className="text-xs font-semibold text-white group-hover:text-amber-300 transition-colors">
