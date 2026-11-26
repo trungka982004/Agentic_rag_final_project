@@ -13,7 +13,8 @@ from backend.models import User, Project, PaperSection, ProjectReference, Docume
 from backend.schemas import (
     ProjectCreate, ProjectUpdate, ProjectResponse, ProjectDetailResponse,
     PaperSectionCreate, PaperSectionUpdate, PaperSectionResponse,
-    ProjectReferenceCreate, ProjectReferenceResponse
+    ProjectReferenceCreate, ProjectReferenceResponse,
+    InlineCitationCreate, InlineCitationUpdate, InlineCitationResponse
 )
 from backend.auth import get_current_user
 from backend.export_service import build_project_latex_source, compile_pdf_in_app, generate_overleaf_zip_bundle
@@ -350,3 +351,79 @@ def export_bibtex_source(
     references = db.query(ProjectReference).filter(ProjectReference.project_id == project_id).all()
     _, bib_src = build_project_latex_source(None, [], references)
     return Response(content=bib_src, media_type="text/plain")
+
+
+# --- INLINE CITATIONS GROUNDING API ---
+
+@router.get("/{project_id}/sections/{section_id}/citations", response_model=List[InlineCitationResponse])
+def list_inline_citations(
+    project_id: UUID,
+    section_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """List all inline citations and verification statuses for a section."""
+    _get_owned_project(db, project_id, current_user)
+    section = db.query(PaperSection).filter(
+        PaperSection.id == section_id,
+        PaperSection.project_id == project_id
+    ).first()
+    if not section:
+        raise HTTPException(status_code=404, detail="Section not found")
+    return db.query(InlineCitation).filter(InlineCitation.section_id == section_id).order_by(InlineCitation.created_at).all()
+
+
+@router.post("/{project_id}/sections/{section_id}/citations", response_model=InlineCitationResponse, status_code=status.HTTP_201_CREATED)
+def create_inline_citation(
+    project_id: UUID,
+    section_id: UUID,
+    payload: InlineCitationCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Create a grounded inline citation linking a claim to a project reference and optional PDF span."""
+    _get_owned_project(db, project_id, current_user)
+    section = db.query(PaperSection).filter(
+        PaperSection.id == section_id,
+        PaperSection.project_id == project_id
+    ).first()
+    if not section:
+        raise HTTPException(status_code=404, detail="Section not found")
+
+    citation = InlineCitation(
+        section_id=section_id,
+        reference_id=payload.reference_id,
+        span_id=payload.span_id,
+        claim_text=payload.claim_text,
+        similarity_score=payload.similarity_score,
+        verification_status=payload.verification_status or "unverified",
+    )
+    db.add(citation)
+    db.commit()
+    db.refresh(citation)
+    return citation
+
+
+@router.put("/{project_id}/sections/{section_id}/citations/{citation_id}", response_model=InlineCitationResponse)
+def update_inline_citation(
+    project_id: UUID,
+    section_id: UUID,
+    citation_id: UUID,
+    payload: InlineCitationUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """Update verification status or linked span for an inline citation."""
+    _get_owned_project(db, project_id, current_user)
+    citation = db.query(InlineCitation).filter(
+        InlineCitation.id == citation_id,
+        InlineCitation.section_id == section_id
+    ).first()
+    if not citation:
+        raise HTTPException(status_code=404, detail="Inline citation not found")
+
+    for key, value in payload.dict(exclude_unset=True).items():
+        setattr(citation, key, value)
+    db.commit()
+    db.refresh(citation)
+    return citation

@@ -4,22 +4,28 @@
 // Table: # | Author | Title | Journal | Year | Cited by | Actions
 // Search + filter chips + pagination
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import api from '@/services/api';
 
-const CITATIONS = [
-  { id: 1, authors: 'Vaswani, A. et al.', title: 'Attention Is All You Need', journal: 'NeurIPS', year: 2017, cited: 72849 },
-  { id: 2, authors: 'Devlin, J. et al.', title: 'BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding', journal: 'NAACL', year: 2019, cited: 52341 },
-  { id: 3, authors: 'Lewis, P. et al.', title: 'Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks', journal: 'NeurIPS', year: 2020, cited: 8512 },
-  { id: 4, authors: 'Brown, T. et al.', title: 'Language Models are Few-Shot Learners (GPT-3)', journal: 'NeurIPS', year: 2020, cited: 24890 },
-  { id: 5, authors: 'OpenAI', title: 'GPT-4 Technical Report', journal: 'ArXiv', year: 2023, cited: 11203 },
-];
+interface CitationRow {
+  id: string;
+  bibtex_key: string;
+  authors: string;
+  title: string;
+  journal: string;
+  year: number;
+  cited: number;
+  bibtex_raw?: string;
+}
 
 const CITE_FORMATS = ['APA', 'MLA', 'Chicago', 'BibTeX'];
 
 export default function ScientificCitationsPage() {
+  const [citations, setCitations] = useState<CitationRow[]>([]);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [format, setFormat] = useState('APA');
-  const [selected, setSelected] = useState<number[]>([]);
+  const [selected, setSelected] = useState<string[]>([]);
   
   const [showToast, setShowToast] = useState('');
 
@@ -28,10 +34,49 @@ export default function ScientificCitationsPage() {
     setTimeout(() => setShowToast(''), 3000);
   };
 
-  const toggleSelect = (id: number) =>
+  useEffect(() => {
+    let active = true;
+    async function loadReferences() {
+      try {
+        setLoading(true);
+        const projRes = await api.get('/api/projects');
+        const projects = Array.isArray(projRes.data) ? projRes.data : [];
+        const allRows: CitationRow[] = [];
+        for (const p of projects) {
+          try {
+            const refRes = await api.get(`/api/projects/${p.id}/references`);
+            const refs = Array.isArray(refRes.data) ? refRes.data : [];
+            for (const r of refs) {
+              allRows.push({
+                id: String(r.id),
+                bibtex_key: r.bibtex_key || 'ref',
+                authors: r.authors || 'Unknown Authors',
+                title: r.title || 'Untitled Reference',
+                journal: r.venue || 'Preprint',
+                year: r.year || new Date().getFullYear(),
+                cited: 1,
+                bibtex_raw: r.bibtex_raw,
+              });
+            }
+          } catch {
+            // Skip inaccessible project references
+          }
+        }
+        if (active) setCitations(allRows);
+      } catch (err) {
+        console.warn('Could not load project citations:', err);
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    loadReferences();
+    return () => { active = false; };
+  }, []);
+
+  const toggleSelect = (id: string) =>
     setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
 
-  const filtered = CITATIONS.filter(c =>
+  const filtered = citations.filter(c =>
     !search ||
     c.title.toLowerCase().includes(search.toLowerCase()) ||
     c.authors.toLowerCase().includes(search.toLowerCase())
@@ -170,8 +215,8 @@ export default function ScientificCitationsPage() {
             <tr style={{ background: 'var(--surface-container-low)' }}>
               <th style={{ width: '36px', padding: '10px 12px', textAlign: 'center' }}>
                 <input type="checkbox"
-                  onChange={e => setSelected(e.target.checked ? CITATIONS.map(c => c.id) : [])}
-                  checked={selected.length === CITATIONS.length && CITATIONS.length > 0}
+                  onChange={e => setSelected(e.target.checked ? citations.map(c => c.id) : [])}
+                  checked={selected.length === citations.length && citations.length > 0}
                 />
               </th>
               {['#', 'AUTHOR', 'TITLE', 'JOURNAL', 'YEAR', 'CITED BY', ''].map((h, i) => (
@@ -275,8 +320,8 @@ export default function ScientificCitationsPage() {
               className="btn btn-secondary" 
               style={{ fontSize: '12px', padding: '5px 12px' }}
               onClick={() => {
-                const selectedItems = CITATIONS.filter(c => selected.includes(c.id));
-                const text = selectedItems.map(c => `[${c.id}] ${c.authors} (${c.year}). ${c.title}. ${c.journal}.`).join('\n');
+                const selectedItems = citations.filter(c => selected.includes(c.id));
+                const text = selectedItems.map(c => `[${c.bibtex_key}] ${c.authors} (${c.year}). ${c.title}. ${c.journal}.`).join('\n');
                 navigator.clipboard?.writeText(text);
                 showNotification(`Copied ${selected.length} citations in ${format} format`);
               }}
@@ -287,7 +332,7 @@ export default function ScientificCitationsPage() {
               className="btn btn-primary" 
               style={{ fontSize: '12px', padding: '5px 12px' }}
               onClick={() => {
-                const selectedItems = CITATIONS.filter(c => selected.includes(c.id));
+                const selectedItems = citations.filter(c => selected.includes(c.id));
                 handleExport(format, selectedItems);
               }}
             >

@@ -55,6 +55,83 @@ IEEE_FOOTER_TEMPLATE = r"""
 \end{document}
 """
 
+SPRINGER_HEADER_TEMPLATE = r"""\documentclass[sn-mathphys-num]{sn-jnl}
+\usepackage{graphicx}
+\usepackage{multirow}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{amsthm}
+\usepackage{mathrsfs}
+\usepackage{booktabs}
+\usepackage{algorithm}
+\usepackage{algorithmicx}
+\usepackage{algpseudocode}
+\usepackage{hyperref}
+
+\begin{document}
+
+\title[__TITLE__]{__TITLE__}
+
+\author*{\fnm{Academic} \sur{Research Studio}}\email{support@scistudio.ai}
+\affil{\orgdiv{Autonomous Scientific Discovery Agent}, \orgname{Scholar Intelligence Framework}}
+
+\abstract{__ABSTRACT__}
+
+\keywords{__KEYWORDS__}
+
+\maketitle
+
+"""
+
+SPRINGER_FOOTER_TEMPLATE = r"""
+\bibliography{references}
+
+\end{document}
+"""
+
+ELSEVIER_HEADER_TEMPLATE = r"""\documentclass[preprint,12pt]{elsarticle}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+
+\begin{document}
+
+\begin{frontmatter}
+
+\title{__TITLE__}
+
+\author{Academic Research Studio}
+\affiliation{organization={Scholar Intelligence Framework}, country={Local-First Research Lab}}
+
+\begin{abstract}
+__ABSTRACT__
+\end{abstract}
+
+\begin{keyword}
+__KEYWORDS__
+\end{keyword}
+
+\end{frontmatter}
+
+"""
+
+ELSEVIER_FOOTER_TEMPLATE = r"""
+\bibliographystyle{elsarticle-num}
+\bibliography{references}
+
+\end{document}
+"""
+
+TEMPLATE_REGISTRY = {
+    "ieee": (IEEE_HEADER_TEMPLATE, IEEE_FOOTER_TEMPLATE),
+    "ieee_conference": (IEEE_HEADER_TEMPLATE, IEEE_FOOTER_TEMPLATE),
+    "springer": (SPRINGER_HEADER_TEMPLATE, SPRINGER_FOOTER_TEMPLATE),
+    "springer_nature": (SPRINGER_HEADER_TEMPLATE, SPRINGER_FOOTER_TEMPLATE),
+    "sn-jnl": (SPRINGER_HEADER_TEMPLATE, SPRINGER_FOOTER_TEMPLATE),
+    "elsevier": (ELSEVIER_HEADER_TEMPLATE, ELSEVIER_FOOTER_TEMPLATE),
+    "elsarticle": (ELSEVIER_HEADER_TEMPLATE, ELSEVIER_FOOTER_TEMPLATE),
+}
+
 def markdown_to_latex(md_content: str) -> str:
     """Converts common Markdown academic syntax to clean LaTeX."""
     text = md_content
@@ -77,13 +154,27 @@ def markdown_to_latex(md_content: str) -> str:
 
 def build_project_latex_source(project: Any, sections: List[Any], references: List[Any]) -> Tuple[str, str]:
     """Generates complete main.tex and references.bib strings for an academic paper."""
-    title = project.title if hasattr(project, 'title') else project.get('title', 'Academic Research Paper')
-    abstract = project.abstract_text if hasattr(project, 'abstract_text') else project.get('abstract_text', '')
-    keywords = project.keywords if hasattr(project, 'keywords') else project.get('keywords', ['Agentic RAG'])
+    if project is None:
+        title = "Academic Research Paper"
+        abstract = ""
+        keywords = ["Agentic RAG"]
+        template_key = "ieee_conference"
+    else:
+        title = project.title if hasattr(project, 'title') else project.get('title', 'Academic Research Paper')
+        abstract = project.abstract_text if hasattr(project, 'abstract_text') else project.get('abstract_text', '')
+        keywords = project.keywords if hasattr(project, 'keywords') else project.get('keywords', ['Agentic RAG'])
+        raw_tpl = project.template_type if hasattr(project, 'template_type') else project.get('template_type', 'ieee_conference')
+        template_key = (raw_tpl or "ieee_conference").strip().lower()
+
     if isinstance(keywords, list):
-        keywords_str = ", ".join(keywords)
+        sep = r" \sep " if template_key in ("elsevier", "elsarticle") else ", "
+        keywords_str = sep.join(str(k) for k in keywords)
     else:
         keywords_str = str(keywords)
+
+    header_tpl, footer_tpl = TEMPLATE_REGISTRY.get(
+        template_key, (IEEE_HEADER_TEMPLATE, IEEE_FOOTER_TEMPLATE)
+    )
 
     body_parts = []
     # Sort sections by order_index
@@ -97,11 +188,11 @@ def build_project_latex_source(project: Any, sections: List[Any], references: Li
 
     full_body = "\n\n".join(body_parts)
 
-    latex_code = IEEE_HEADER_TEMPLATE.replace("__TITLE__", title)
-    latex_code = latex_code.replace("__ABSTRACT__", abstract)
+    latex_code = header_tpl.replace("__TITLE__", title or "Academic Research Paper")
+    latex_code = latex_code.replace("__ABSTRACT__", abstract or "")
     latex_code = latex_code.replace("__KEYWORDS__", keywords_str)
     latex_code += full_body
-    latex_code += IEEE_FOOTER_TEMPLATE
+    latex_code += footer_tpl
 
     # Generate references.bib
     bib_entries = []

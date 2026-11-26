@@ -29,14 +29,12 @@ const SETTINGS_NAV = [
     group: 'Your Profile',
     items: [
       { label: 'Personal Information',   icon: ICONS.user,    href: '/settings/profile' },
-      { label: 'Academic Integration',   icon: ICONS.school,  href: '/settings/academic' },
     ],
   },
   {
     group: 'Project Data',
     items: [
       { label: 'Document Library',   icon: ICONS.library,  href: '/settings/library' },
-      { label: 'Saved Snippets',   icon: ICONS.bookmark, href: '/settings/snippets' },
       { label: 'Scientific Citations',  icon: ICONS.quote,    href: '/settings/citations' },
     ],
   },
@@ -45,7 +43,6 @@ const SETTINGS_NAV = [
     items: [
       { label: 'General Settings',       icon: ICONS.general,  href: '/settings' },
       { label: 'System Config',    icon: ICONS.config,   href: '/settings/config' },
-      { label: 'Help & Support',   icon: ICONS.support,  href: '/settings/support' },
     ],
   },
 ];
