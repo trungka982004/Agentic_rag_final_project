@@ -31,10 +31,12 @@ def evaluate_retrieval_confidence(question: str, context_text: str) -> str:
     """
     try:
         res = llm.invoke(prompt).content.strip().upper()
-        if "CORRECT" in res:
-            return "CORRECT"
+        if "INCORRECT" in res:
+            return "INCORRECT"
         elif "AMBIGUOUS" in res:
             return "AMBIGUOUS"
+        elif "CORRECT" in res:
+            return "CORRECT"
         else:
             return "INCORRECT"
     except Exception:

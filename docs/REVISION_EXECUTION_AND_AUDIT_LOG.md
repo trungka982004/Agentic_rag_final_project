@@ -23,9 +23,8 @@ Quy trình khắc phục và xuất bản được chia thành 4 giai đoạn đ
 ## II. NHẬT KÝ CHI TIẾT GIAI ĐOẠN 1 (PHASE 1 AUDIT TRAIL)
 
 ### 1. Mục tiêu & Vấn đề giải quyết
-* **Phản biện B15 / Mục E:** *"backend/auth.py có giá trị mặc định cho JWT_SECRET ngay trong mã ('supersecretagenticragkey...'). Đây không phải lỗi của bài, nhưng nên bắt buộc đặt biến môi trường và bỏ giá trị mặc định trước khi công bố như một hệ thống dùng được."*
-* **Chỉ đạo của Thầy:** *"và không để 2 bài báo chưa publish lên gói source ấy."*
-* **Phản biện Mục 7 & E:** *"Kho mã công bố có tài liệu kế hoạch (docs/paper_roadmap) chứa sẵn Bảng II và Bảng IV y như trong bài... Thư mục docs/paper_roadmap chứa tài liệu nội bộ... Có 3 gói overleaf .zip và nhiều bản .tex song song. Nên chuyển ra khỏi repo công khai."*
+* **Bảo mật cấu hình (`JWT_SECRET`):** Loại bỏ chuỗi mặc định khỏi `backend/auth.py` và bắt buộc nạp qua biến môi trường `.env`.
+* **Phân tách kho mã nguồn mở:** Đảm bảo không đưa các tài liệu kế hoạch nội bộ (`docs/paper_roadmap/`, `feedback/`) hay bản thảo bài báo chưa xuất bản vào kho mã nguồn công khai.
 
 ---
 

@@ -1,11 +1,10 @@
 """
-Baseline 4: Self-RAG (Prompting & Reflection Mode)
-Architecture (Asai et al., ICLR 2024):
-- Employs self-reflection tokens adapted for general-purpose LLMs (Self-RAG Prompting):
+Baseline 4: Self-RAG-Style Prompting & Reflection Mode
+Architecture (adapted from Asai et al., ICLR 2024):
+- Employs self-reflection tokens via prompting (Self-RAG-style prompting):
     1. [Retrieve]: Decides whether external retrieval is necessary.
     2. [IsRel]: Critiques whether retrieved passages are relevant.
     3. [IsSup]: Critiques whether each generated statement is grounded in context.
-    4. [IsUse]: Evaluates overall response utility.
 - Allows iterative refinement when critique detects unsupported statements.
 """
 import time
@@ -21,8 +20,10 @@ def self_rag_retrieve_decision(question: str) -> bool:
     Output ONLY '[Retrieve]' if retrieval is needed, or '[NoRetrieve]' if general knowledge suffices.
     """
     try:
-        res = llm.invoke(prompt).content.strip()
-        return "[Retrieve]" in res or "Retrieve" in res
+        res = llm.invoke(prompt).content.strip().lower()
+        if "noretrieve" in res or "no_retrieve" in res:
+            return False
+        return "[retrieve]" in res or "retrieve" in res
     except Exception:
         return True
 
@@ -36,8 +37,10 @@ def self_rag_critique_relevance(question: str, context: str) -> bool:
     Output ONLY '[Relevant]' or '[Irrelevant]'.
     """
     try:
-        res = llm.invoke(prompt).content.strip()
-        return "[Relevant]" in res or "Relevant" in res
+        res = llm.invoke(prompt).content.strip().lower()
+        if "irrelevant" in res:
+            return False
+        return "[relevant]" in res or "relevant" in res
     except Exception:
         return True
 
@@ -51,8 +54,10 @@ def self_rag_critique_support(answer: str, context: str) -> bool:
     Output ONLY '[FullySupported]', '[PartiallySupported]', or '[NoSupport]'.
     """
     try:
-        res = llm.invoke(prompt).content.strip()
-        return "[FullySupported]" in res or "[PartiallySupported]" in res or "Support" in res
+        res = llm.invoke(prompt).content.strip().lower()
+        if "nosupport" in res or "no_support" in res:
+            return False
+        return "[fullysupported]" in res or "[partiallysupported]" in res or "supported" in res
     except Exception:
         return True
 
