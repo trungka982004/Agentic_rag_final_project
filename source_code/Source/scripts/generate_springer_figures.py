@@ -82,79 +82,79 @@ def draw_label(ax, x, y, text, color=C_TEXT, bd="#94A3B8", fs=10.5):
     )
 
 # =============================================================================
-# FIGURE 1 (Paper 1): Overall System Architecture (2x Scale)
+# FIGURE 1 (Paper 1): Overall System Architecture (2x Scale, Generous Spacing)
 # =============================================================================
-fig1, ax1 = plt.subplots(figsize=(15.4 * SCALE, 6.8 * SCALE), dpi=300)
+fig1, ax1 = plt.subplots(figsize=(22.0 * SCALE, 9.2 * SCALE), dpi=300)
 ax1.axis('off')
-ax1.set_xlim(0.0, 15.4)
-ax1.set_ylim(0.0, 6.8)
+ax1.set_xlim(0.0, 22.0)
+ax1.set_ylim(0.0, 9.2)
 
 # Left Container: Offline Data & Indexing Layer
 indexing_box = patches.FancyBboxPatch(
-    (0.15, 2.35), 3.35, 4.25,
+    (0.20, 2.90), 4.30, 5.95,
     boxstyle="round,pad=0.08,rounding_size=0.18",
-    facecolor="#F8FAFC", edgecolor="#64748B", linewidth=1.6 * SCALE, linestyle="--", zorder=1
+    facecolor="#F8FAFC", edgecolor="#64748B", linewidth=1.8 * SCALE, linestyle="--", zorder=1
 )
 ax1.add_patch(indexing_box)
-ax1.text(1.825, 6.40, "Offline Indexing Layer", color="#334155", weight="bold", fontsize=12 * SCALE, ha="center", va="center", zorder=2)
+ax1.text(2.35, 8.55, "Offline Indexing Layer", color="#334155", weight="bold", fontsize=16 * SCALE, ha="center", va="center", zorder=2)
 
-draw_card(ax1, 0.35, 5.25, 2.95, 0.85, "Multi-Domain Corpus", "618 Papers | 8 Disciplines", C_DATA_BG, C_DATA_BD, title_fs=12.5, sub_fs=10.5)
-draw_card(ax1, 0.35, 4.00, 2.95, 0.85, "Chunking Pipeline", "1,000 Chars (200 Overlap)\n144,318 Text Chunks", C_DATA_BG, C_DATA_BD, title_fs=12.5, sub_fs=10.0)
-draw_card(ax1, 0.35, 2.55, 1.40, 0.95, "BM25\nIndex", "Inverted\nSparse", C_RETR_BG, C_RETR_BD, title_fs=11.5, sub_fs=9.5)
-draw_card(ax1, 1.90, 2.55, 1.40, 0.95, "ChromaDB\nIndex", "BGE-M3\nDense", C_RETR_BG, C_RETR_BD, title_fs=11.5, sub_fs=9.5)
+draw_card(ax1, 0.45, 7.05, 3.80, 1.10, "Multi-Domain Corpus", "618 Papers | 8 Disciplines", C_DATA_BG, C_DATA_BD, title_fs=17, sub_fs=14)
+draw_card(ax1, 0.45, 5.20, 3.80, 1.15, "Chunking Pipeline", "1,000 Chars (200 Overlap)\n144,318 Text Chunks", C_DATA_BG, C_DATA_BD, title_fs=17, sub_fs=13.5)
+draw_card(ax1, 0.45, 3.15, 1.75, 1.25, "BM25\nIndex", "Inverted\nSparse", C_RETR_BG, C_RETR_BD, title_fs=16, sub_fs=13)
+draw_card(ax1, 2.50, 3.15, 1.75, 1.25, "ChromaDB\nIndex", "BGE-M3\nDense", C_RETR_BG, C_RETR_BD, title_fs=16, sub_fs=13)
 
-draw_ortho(ax1, [(1.825, 5.20), (1.825, 4.90)], color=C_DATA_BD)
-draw_ortho(ax1, [(1.825, 3.95), (1.825, 3.72), (1.05, 3.72), (1.05, 3.55)], color=C_DATA_BD)
-draw_ortho(ax1, [(1.825, 3.95), (1.825, 3.72), (2.60, 3.72), (2.60, 3.55)], color=C_DATA_BD)
+draw_ortho(ax1, [(2.35, 7.00), (2.35, 6.40)], color=C_DATA_BD)
+draw_ortho(ax1, [(2.35, 5.15), (2.35, 4.78), (1.325, 4.78), (1.325, 4.45)], color=C_DATA_BD)
+draw_ortho(ax1, [(2.35, 5.15), (2.35, 4.78), (3.375, 4.78), (3.375, 4.45)], color=C_DATA_BD)
 
 # Input Pill & Query Router
-draw_pill(ax1, 0.35, 0.60, 2.25, 0.95, "Scientific Query", "User Input", bg="#E0E7FF", bd="#3730A3", title_fs=13, sub_fs=10.5)
-draw_card(ax1, 3.95, 2.75, 1.85, 1.05, "Query Router", "Intent Classifier", C_ORCH_BG, C_ORCH_BD, title_fs=13.5, sub_fs=11)
+draw_pill(ax1, 0.45, 0.45, 3.10, 1.20, "Scientific Query", "User Input", bg="#E0E7FF", bd="#3730A3", title_fs=17.5, sub_fs=14)
+draw_card(ax1, 5.30, 3.30, 2.50, 1.35, "Query Router", "Intent Classifier", C_ORCH_BG, C_ORCH_BD, title_fs=18, sub_fs=14.5)
 
-draw_ortho(ax1, [(2.65, 1.075), (4.875, 1.075), (4.875, 2.70)], color=C_EDGE)
+draw_ortho(ax1, [(3.60, 1.05), (6.55, 1.05), (6.55, 3.25)], color=C_EDGE)
 
 # Strict Top-to-Bottom Tier Hierarchy: Tier 1 -> Tier 2 -> Tier 3 -> Tool Node
-draw_card(ax1, 7.15, 5.35, 3.15, 1.05, "Tier 1: Local Hybrid Retrieval", "Weighted RRF (k = 60, top-5)\nBM25 + BGE-M3 Embeddings", C_RETR_BG, C_RETR_BD, title_fs=12.5, sub_fs=10.5)
-draw_card(ax1, 7.15, 3.75, 3.15, 0.95, "Tier 2: Web Fallback", "DuckDuckGo Search\n(max_results = 3)", C_TOOL_BG, C_TOOL_BD, title_fs=12.5, sub_fs=10.5)
-draw_card(ax1, 7.15, 2.20, 3.15, 0.95, "Tier 3: Expert Search", "Tavily Search API (Optional)", C_TOOL_BG, C_TOOL_BD, title_fs=12.5, sub_fs=10.5)
-draw_card(ax1, 7.15, 0.60, 3.15, 0.95, "Tool Node: Code Execution", "Sandboxed Python REPL", C_TOOL_BG, C_TOOL_BD, title_fs=12.5, sub_fs=10.5)
+draw_card(ax1, 10.30, 7.20, 3.90, 1.30, "Tier 1: Local Hybrid Retrieval", "Weighted RRF (k = 60, top-5)\nBM25 + BGE-M3 Embeddings", C_RETR_BG, C_RETR_BD, title_fs=16.5, sub_fs=13.5)
+draw_card(ax1, 10.30, 5.05, 3.90, 1.20, "Tier 2: Web Fallback", "DuckDuckGo Search\n(max_results = 3)", C_TOOL_BG, C_TOOL_BD, title_fs=17, sub_fs=14)
+draw_card(ax1, 10.30, 2.90, 3.90, 1.20, "Tier 3: Expert Search", "Tavily Search API (Optional)", C_TOOL_BG, C_TOOL_BD, title_fs=17, sub_fs=14)
+draw_card(ax1, 10.30, 0.55, 3.90, 1.20, "Tool Node: Code Execution", "Sandboxed Python REPL", C_TOOL_BG, C_TOOL_BD, title_fs=17, sub_fs=14)
 
-# Feed Offline Indexes into Tier 1 cleanly along top corridor
-draw_ortho(ax1, [(2.60, 2.50), (2.60, 2.15), (3.70, 2.15), (3.70, 6.15), (7.10, 6.15)], color=C_RETR_BD, dashed=True, lw=1.6)
-draw_ortho(ax1, [(1.05, 2.50), (1.05, 2.15), (2.60, 2.15)], color=C_RETR_BD, dashed=True, lw=1.6, arrow=False)
+# Feed Offline Indexes into Tier 1 cleanly along corridor
+draw_ortho(ax1, [(3.375, 3.10), (3.375, 2.35), (4.90, 2.35), (4.90, 8.15), (10.25, 8.15)], color=C_RETR_BD, dashed=True, lw=1.8)
+draw_ortho(ax1, [(1.325, 3.10), (1.325, 2.35), (3.375, 2.35)], color=C_RETR_BD, dashed=True, lw=1.8, arrow=False)
 
 # Router -> Tier 1 / Tier 3 / REPL
-draw_ortho(ax1, [(5.85, 3.50), (6.35, 3.50), (6.35, 5.75), (7.10, 5.75)])
-draw_label(ax1, 6.35, 4.90, "Standard", C_RETR_BD, C_RETR_BD, fs=10)
+draw_ortho(ax1, [(7.85, 4.30), (9.05, 4.30), (9.05, 7.60), (10.25, 7.60)])
+draw_label(ax1, 9.05, 6.20, "Standard", C_RETR_BD, C_RETR_BD, fs=13)
 
-draw_ortho(ax1, [(5.85, 3.25), (6.35, 3.25), (6.35, 2.675), (7.10, 2.675)])
-draw_label(ax1, 6.35, 2.95, "Comparison", C_TOOL_BD, C_TOOL_BD, fs=10)
+draw_ortho(ax1, [(7.85, 3.975), (9.05, 3.975), (9.05, 3.50), (10.25, 3.50)])
+draw_label(ax1, 9.05, 3.85, "Comparison", C_TOOL_BD, C_TOOL_BD, fs=13)
 
-draw_ortho(ax1, [(5.85, 3.00), (6.35, 3.00), (6.35, 1.075), (7.10, 1.075)])
-draw_label(ax1, 6.35, 1.85, "Calc / Code", C_TOOL_BD, C_TOOL_BD, fs=10)
+draw_ortho(ax1, [(7.85, 3.65), (9.05, 3.65), (9.05, 1.15), (10.25, 1.15)])
+draw_label(ax1, 9.05, 2.25, "Calc / Code", C_TOOL_BD, C_TOOL_BD, fs=13)
 
 # Relevance Gate & Tier 2 Fail
-draw_card(ax1, 10.95, 5.35, 2.15, 1.05, "Relevance Gate", "Lexical Overlap ≥ 0.25", C_ORCH_BG, C_ORCH_BD, title_fs=12.5, sub_fs=10.5)
-draw_ortho(ax1, [(10.35, 5.875), (10.90, 5.875)])
+draw_card(ax1, 15.50, 7.20, 2.75, 1.30, "Relevance Gate", "Lexical Overlap ≥ 0.25", C_ORCH_BG, C_ORCH_BD, title_fs=17, sub_fs=14)
+draw_ortho(ax1, [(14.25, 7.85), (15.45, 7.85)])
 
-draw_ortho(ax1, [(12.025, 5.30), (12.025, 4.225), (10.35, 4.225)], color=C_WARN, dashed=True)
-draw_label(ax1, 11.20, 4.225, "Fail (S_rel < 0.25)", C_WARN, C_WARN, fs=10)
+draw_ortho(ax1, [(16.875, 7.15), (16.875, 5.65), (14.25, 5.65)], color=C_WARN, dashed=True)
+draw_label(ax1, 15.65, 5.65, "Fail (S_rel < 0.25)", C_WARN, C_WARN, fs=12.5)
 
 # Grounded Generation & Verification
-draw_card(ax1, 11.15, 2.15, 2.35, 1.25, "Grounded Generation\n& Verification", "Qwen2.5-7B (iter < 2)", C_GEN_BG, C_GEN_BD, title_fs=12.5, sub_fs=10.5)
+draw_card(ax1, 15.70, 2.65, 3.20, 1.55, "Grounded Generation\n& Verification", "Qwen2.5-7B (iter < 2)", C_GEN_BG, C_GEN_BD, title_fs=16.5, sub_fs=13.5)
 
-draw_ortho(ax1, [(13.15, 5.875), (13.35, 5.875), (13.35, 3.45)], color=C_PASS)
-draw_label(ax1, 13.35, 4.75, "Pass\n(S_rel ≥ 0.25)", C_PASS, C_PASS, fs=10)
+draw_ortho(ax1, [(18.30, 7.85), (18.60, 7.85), (18.60, 4.25)], color=C_PASS)
+draw_label(ax1, 18.60, 6.10, "Pass\n(S_rel ≥ 0.25)", C_PASS, C_PASS, fs=12.5)
 
-draw_ortho(ax1, [(10.35, 3.95), (10.75, 3.95), (10.75, 3.05), (11.10, 3.05)])
-draw_ortho(ax1, [(10.35, 2.675), (11.10, 2.675)])
-draw_ortho(ax1, [(10.35, 1.075), (10.75, 1.075), (10.75, 2.35), (11.10, 2.35)])
+draw_ortho(ax1, [(14.25, 5.30), (14.95, 5.30), (14.95, 3.85), (15.65, 3.85)])
+draw_ortho(ax1, [(14.25, 3.50), (15.65, 3.50)])
+draw_ortho(ax1, [(14.25, 1.15), (14.95, 1.15), (14.95, 2.95), (15.65, 2.95)])
 
-draw_ortho(ax1, [(11.75, 2.10), (11.75, 1.35), (12.90, 1.35), (12.90, 2.10)], color=C_WARN, dashed=True)
-draw_label(ax1, 12.325, 1.05, "Unsupported & iter < 2", C_WARN, C_WARN, fs=10)
+draw_ortho(ax1, [(16.60, 2.60), (16.60, 1.50), (18.00, 1.50), (18.00, 2.60)], color=C_WARN, dashed=True)
+draw_label(ax1, 17.30, 1.05, "Unsupported & iter < 2", C_WARN, C_WARN, fs=13)
 
-draw_pill(ax1, 13.90, 2.30, 1.35, 0.95, "Grounded\nResponse", "Output", bg="#E0E7FF", bd="#3730A3", title_fs=12.5, sub_fs=10)
-draw_ortho(ax1, [(13.55, 2.775), (13.85, 2.775)], color=C_PASS)
+draw_pill(ax1, 19.90, 2.825, 1.75, 1.20, "Grounded\nResponse", "Output", bg="#E0E7FF", bd="#3730A3", title_fs=16.5, sub_fs=13.5)
+draw_ortho(ax1, [(18.95, 3.425), (19.85, 3.425)], color=C_PASS)
 
 plt.tight_layout(pad=0.1)
 fig1.savefig(os.path.join(P1_FIG_DIR, "fig1_overall_architecture.png"), dpi=300, bbox_inches='tight', pad_inches=0.05)
@@ -164,54 +164,54 @@ print("Saved Figure 1 (2x scale).")
 
 
 # =============================================================================
-# FIGURE 2 (Paper 1): LangGraph State Machine G=(V,E) (2x Scale)
+# FIGURE 2 (Paper 1): LangGraph State Machine G=(V,E) (2x Scale, Generous Spacing)
 # =============================================================================
-fig2, ax2 = plt.subplots(figsize=(15.2 * SCALE, 5.8 * SCALE), dpi=300)
+fig2, ax2 = plt.subplots(figsize=(22.5 * SCALE, 8.4 * SCALE), dpi=300)
 ax2.axis('off')
-ax2.set_xlim(0.0, 15.2)
-ax2.set_ylim(0.0, 5.8)
+ax2.set_xlim(0.0, 22.5)
+ax2.set_ylim(0.0, 8.4)
 
-draw_pill(ax2, 0.15, 2.40, 0.95, 0.75, "START", "", bg=C_ORCH_BG, bd=C_ORCH_BD, title_fs=13)
-draw_card(ax2, 1.50, 2.30, 1.95, 0.95, "Query Router", "Vertex: v_router", C_ORCH_BG, C_ORCH_BD, title_fs=13.5, sub_fs=11)
+draw_pill(ax2, 0.20, 3.45, 1.25, 1.00, "START", "", bg=C_ORCH_BG, bd=C_ORCH_BD, title_fs=17.5)
+draw_card(ax2, 2.30, 3.30, 2.55, 1.30, "Query Router", "Vertex: v_router", C_ORCH_BG, C_ORCH_BD, title_fs=18, sub_fs=14.5)
 
-draw_card(ax2, 4.65, 4.45, 2.40, 0.95, "Local Retrieval", "v_retrieve (Weighted RRF)", C_RETR_BG, C_RETR_BD, title_fs=13.5, sub_fs=10.8)
-draw_card(ax2, 4.65, 2.30, 2.40, 0.95, "Expert Search", "v_expert (Tavily API)", C_TOOL_BG, C_TOOL_BD, title_fs=13.5, sub_fs=10.8)
-draw_card(ax2, 4.65, 0.30, 2.40, 0.95, "Code Execution", "v_repl (Python REPL)", C_TOOL_BG, C_TOOL_BD, title_fs=13.5, sub_fs=10.8)
+draw_card(ax2, 7.45, 6.50, 3.20, 1.25, "Local Retrieval", "v_retrieve (Weighted RRF)", C_RETR_BG, C_RETR_BD, title_fs=17.5, sub_fs=14)
+draw_card(ax2, 7.45, 3.325, 3.20, 1.25, "Expert Search", "v_expert (Tavily API)", C_TOOL_BG, C_TOOL_BD, title_fs=17.5, sub_fs=14)
+draw_card(ax2, 7.45, 0.35, 3.20, 1.25, "Code Execution", "v_repl (Python REPL)", C_TOOL_BG, C_TOOL_BD, title_fs=17.5, sub_fs=14)
 
-draw_card(ax2, 7.65, 4.45, 2.25, 0.95, "Relevance Gate", "v_grade (S_rel ≥ 0.25)", C_ORCH_BG, C_ORCH_BD, title_fs=13.5, sub_fs=10.8)
-draw_card(ax2, 7.65, 2.85, 2.25, 0.90, "Web Fallback", "v_web (DuckDuckGo)", C_TOOL_BG, C_TOOL_BD, title_fs=13.5, sub_fs=10.8)
+draw_card(ax2, 11.95, 6.50, 3.00, 1.25, "Relevance Gate", "v_grade (S_rel ≥ 0.25)", C_ORCH_BG, C_ORCH_BD, title_fs=17.5, sub_fs=14)
+draw_card(ax2, 11.95, 3.95, 3.00, 1.25, "Web Fallback", "v_web (DuckDuckGo)", C_TOOL_BG, C_TOOL_BD, title_fs=17.5, sub_fs=14)
 
-draw_card(ax2, 10.65, 2.30, 2.45, 1.15, "Grounded Generation", "v_generate (Qwen2.5-7B)", C_GEN_BG, C_GEN_BD, title_fs=13, sub_fs=10.8)
-draw_pill(ax2, 14.25, 2.45, 0.80, 0.75, "END", "", bg=C_ORCH_BG, bd=C_ORCH_BD, title_fs=13)
+draw_card(ax2, 16.35, 3.15, 3.20, 1.55, "Grounded Generation", "v_generate (Qwen2.5-7B)", C_GEN_BG, C_GEN_BD, title_fs=16.5, sub_fs=13.5)
+draw_pill(ax2, 21.15, 3.425, 1.10, 1.00, "END", "", bg=C_ORCH_BG, bd=C_ORCH_BD, title_fs=17.5)
 
-draw_ortho(ax2, [(1.15, 2.775), (1.45, 2.775)])
+draw_ortho(ax2, [(1.50, 3.95), (2.25, 3.95)])
 
-draw_ortho(ax2, [(3.50, 3.00), (4.05, 3.00), (4.05, 4.925), (4.60, 4.925)])
-draw_label(ax2, 4.05, 4.10, "Standard", C_RETR_BD, C_RETR_BD, fs=10.5)
+draw_ortho(ax2, [(4.90, 4.25), (6.15, 4.25), (6.15, 7.125), (7.40, 7.125)])
+draw_label(ax2, 6.15, 5.85, "Standard", C_RETR_BD, C_RETR_BD, fs=13.5)
 
-draw_ortho(ax2, [(3.50, 2.775), (4.60, 2.775)])
-draw_label(ax2, 4.05, 2.775, "Comparison", C_TOOL_BD, C_TOOL_BD, fs=10.5)
+draw_ortho(ax2, [(4.90, 3.95), (7.40, 3.95)])
+draw_label(ax2, 6.15, 3.95, "Comparison", C_TOOL_BD, C_TOOL_BD, fs=13.5)
 
-draw_ortho(ax2, [(3.50, 2.55), (4.05, 2.55), (4.05, 0.775), (4.60, 0.775)])
-draw_label(ax2, 4.05, 1.55, "Calc / Code", C_TOOL_BD, C_TOOL_BD, fs=10.5)
+draw_ortho(ax2, [(4.90, 3.65), (6.15, 3.65), (6.15, 0.975), (7.40, 0.975)])
+draw_label(ax2, 6.15, 2.20, "Calc / Code", C_TOOL_BD, C_TOOL_BD, fs=13.5)
 
-draw_ortho(ax2, [(7.10, 4.925), (7.60, 4.925)])
+draw_ortho(ax2, [(10.70, 7.125), (11.90, 7.125)])
 
-draw_ortho(ax2, [(8.775, 4.40), (8.775, 3.80)], color=C_WARN, dashed=True)
-draw_label(ax2, 8.775, 4.10, "S_rel < 0.25", C_WARN, C_WARN, fs=10)
+draw_ortho(ax2, [(13.45, 6.45), (13.45, 5.25)], color=C_WARN, dashed=True)
+draw_label(ax2, 13.45, 5.85, "S_rel < 0.25", C_WARN, C_WARN, fs=13)
 
-draw_ortho(ax2, [(9.95, 4.925), (11.875, 4.925), (11.875, 3.50)], color=C_PASS)
-draw_label(ax2, 10.95, 4.925, "S_rel ≥ 0.25", C_PASS, C_PASS, fs=10.5)
+draw_ortho(ax2, [(15.00, 7.125), (17.95, 7.125), (17.95, 4.75)], color=C_PASS)
+draw_label(ax2, 16.50, 7.125, "S_rel ≥ 0.25", C_PASS, C_PASS, fs=13.5)
 
-draw_ortho(ax2, [(9.95, 3.30), (10.30, 3.30), (10.30, 3.05), (10.60, 3.05)])
-draw_ortho(ax2, [(7.10, 2.775), (7.35, 2.775), (7.35, 2.10), (10.30, 2.10), (10.30, 2.70), (10.60, 2.70)])
-draw_ortho(ax2, [(7.10, 0.775), (10.45, 0.775), (10.45, 2.45), (10.60, 2.45)])
+draw_ortho(ax2, [(15.00, 4.575), (15.65, 4.575), (15.65, 4.30), (16.30, 4.30)])
+draw_ortho(ax2, [(10.70, 3.95), (11.20, 3.95), (11.20, 2.75), (15.65, 2.75), (15.65, 3.85), (16.30, 3.85)])
+draw_ortho(ax2, [(10.70, 0.975), (15.85, 0.975), (15.85, 3.45), (16.30, 3.45)])
 
-draw_ortho(ax2, [(11.35, 2.25), (11.35, 1.40), (12.40, 1.40), (12.40, 2.25)], color=C_WARN, dashed=True)
-draw_label(ax2, 11.875, 1.05, "Unsupported & r < 2", C_WARN, C_WARN, fs=10.5)
+draw_ortho(ax2, [(17.15, 3.10), (17.15, 1.85), (18.75, 1.85), (18.75, 3.10)], color=C_WARN, dashed=True)
+draw_label(ax2, 17.95, 1.35, "Unsupported & r < 2", C_WARN, C_WARN, fs=13.5)
 
-draw_ortho(ax2, [(13.15, 2.825), (14.20, 2.825)], color=C_PASS)
-draw_label(ax2, 13.68, 3.32, "Verified\nOR r ≥ 2", C_PASS, C_PASS, fs=10)
+draw_ortho(ax2, [(19.60, 3.925), (21.10, 3.925)], color=C_PASS)
+draw_label(ax2, 20.35, 4.75, "Verified\nOR r ≥ 2", C_PASS, C_PASS, fs=13)
 
 plt.tight_layout(pad=0.1)
 fig2.savefig(os.path.join(P1_FIG_DIR, "fig2_langgraph_state_machine.png"), dpi=300, bbox_inches='tight', pad_inches=0.05)
@@ -221,26 +221,26 @@ print("Saved Figure 2 (2x scale).")
 
 
 # =============================================================================
-# FIGURE 3 (Paper 2): SciStudio Four-Layer Architecture (2x Scale, Pastel, Zero-Title)
+# FIGURE 3 (Paper 2): SciStudio Four-Layer Architecture (2x Scale, Generous Vertical Spacing)
 # =============================================================================
-fig3, ax3 = plt.subplots(figsize=(15.0 * SCALE, 8.6 * SCALE), dpi=300)
+fig3, ax3 = plt.subplots(figsize=(15.0 * SCALE, 9.8 * SCALE), dpi=300)
 ax3.axis('off')
 ax3.set_xlim(0.0, 15.0)
-ax3.set_ylim(0.0, 8.6)
+ax3.set_ylim(0.0, 9.8)
 
-draw_card(ax3, 0.4, 6.7, 14.2, 1.5, "Presentation Layer (Next.js + React SPA)", "3-Zone Academic Workspace | Slash Commands | Split-Screen PDF Verifier | WebSocket Client", C_ORCH_BG, C_ORCH_BD, title_fs=13.5, sub_fs=11)
-draw_card(ax3, 0.4, 4.6, 14.2, 1.5, "API Gateway & Services (FastAPI)", "REST Endpoints (/api/projects, /api/documents) | WebSocket Gateway (/api/ws/studio) | JWT Auth | Tectonic Export", C_TOOL_BG, C_TOOL_BD, title_fs=13.5, sub_fs=11)
-draw_card(ax3, 0.4, 2.5, 14.2, 1.5, "Core Agentic Engine (LangGraph Studio Graph)", "Literature Matrix | Citation Suggester | Tone Polisher | Reviewer-2 Auditor | Weighted RRF Retriever", C_RETR_BG, C_RETR_BD, title_fs=13.5, sub_fs=11)
-draw_card(ax3, 0.4, 0.4, 14.2, 1.5, "Storage & Persistence Layer", "ChromaDB Vector Store (144,318 Chunks) | BM25 Pickle Cache (0.84 s) | PostgreSQL | Sandboxed REPL", C_GEN_BG, C_GEN_BD, title_fs=13.5, sub_fs=11)
+draw_card(ax3, 0.4, 7.9, 14.2, 1.5, "Presentation Layer (Next.js + React SPA)", "3-Zone Academic Workspace | Slash Commands | Split-Screen PDF Verifier | WebSocket Client", C_ORCH_BG, C_ORCH_BD, title_fs=21.0, sub_fs=15.5)
+draw_card(ax3, 0.4, 5.4, 14.2, 1.5, "API Gateway & Services (FastAPI)", "REST Endpoints (/api/projects, /api/documents) | WebSocket Gateway (/api/ws/studio) | JWT Auth | Tectonic Export", C_TOOL_BG, C_TOOL_BD, title_fs=21.0, sub_fs=15.5)
+draw_card(ax3, 0.4, 2.9, 14.2, 1.5, "Core Agentic Engine (LangGraph Studio Graph)", "Literature Matrix | Citation Suggester | Tone Polisher | Reviewer-2 Auditor | Weighted RRF Retriever", C_RETR_BG, C_RETR_BD, title_fs=21.0, sub_fs=15.5)
+draw_card(ax3, 0.4, 0.4, 14.2, 1.5, "Storage & Persistence Layer", "ChromaDB Vector Store (144,318 Chunks) | BM25 Pickle Cache (0.84 s) | PostgreSQL | Sandboxed REPL", C_GEN_BG, C_GEN_BD, title_fs=21.0, sub_fs=15.5)
 
-draw_ortho(ax3, [(7.5, 6.65), (7.5, 6.15)], color=C_EDGE)
-draw_label(ax3, 7.5, 6.40, "User Events & Real-Time Streaming State", C_TEXT, C_ORCH_BD, fs=11)
+draw_ortho(ax3, [(7.5, 7.85), (7.5, 6.95)], color=C_EDGE)
+draw_label(ax3, 7.5, 7.40, "User Events & Real-Time Streaming State", C_TEXT, C_ORCH_BD, fs=14.5)
 
-draw_ortho(ax3, [(7.5, 4.55), (7.5, 4.05)], color=C_EDGE)
-draw_label(ax3, 7.5, 4.30, "REST API & LangGraph Workflow Invocations", C_TEXT, C_TOOL_BD, fs=11)
+draw_ortho(ax3, [(7.5, 5.35), (7.5, 4.45)], color=C_EDGE)
+draw_label(ax3, 7.5, 4.90, "REST API & LangGraph Workflow Invocations", C_TEXT, C_TOOL_BD, fs=14.5)
 
-draw_ortho(ax3, [(7.5, 2.45), (7.5, 1.95)], color=C_EDGE)
-draw_label(ax3, 7.5, 2.20, "ChromaDB Vector & BM25 Cache Lookups", C_TEXT, C_RETR_BD, fs=11)
+draw_ortho(ax3, [(7.5, 2.85), (7.5, 1.95)], color=C_EDGE)
+draw_label(ax3, 7.5, 2.40, "ChromaDB Vector & BM25 Cache Lookups", C_TEXT, C_RETR_BD, fs=14.5)
 
 plt.tight_layout(pad=0.1)
 fig3.savefig(os.path.join(P2_FIG_DIR, "fig3_scistudio_software_architecture.png"), dpi=300, bbox_inches='tight', pad_inches=0.05)
