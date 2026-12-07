@@ -163,7 +163,7 @@ def build_project_latex_source(project: Any, sections: List[Any], references: Li
         title = project.title if hasattr(project, 'title') else project.get('title', 'Academic Research Paper')
         abstract = project.abstract_text if hasattr(project, 'abstract_text') else project.get('abstract_text', '')
         keywords = project.keywords if hasattr(project, 'keywords') else project.get('keywords', ['Agentic RAG'])
-        raw_tpl = project.template_type if hasattr(project, 'template_type') else project.get('template_type', 'ieee_conference')
+        raw_tpl = project.get('template_type', 'ieee_conference') if isinstance(project, dict) else getattr(project, 'template_type', 'ieee_conference')
         template_key = (raw_tpl or "ieee_conference").strip().lower()
 
     if isinstance(keywords, list):
