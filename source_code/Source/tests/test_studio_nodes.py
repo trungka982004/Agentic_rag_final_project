@@ -1,3 +1,4 @@
+import os
 import unittest
 import os
 import sys
@@ -21,6 +22,7 @@ class TestAcademicStudioNodes(unittest.TestCase):
         self.assertEqual(route_studio_task({"question": "suggest citations for ResNet"}), "citation_suggest")
         self.assertEqual(route_studio_task({"question": "compare transformers in CV"}), "literature_matrix")
 
+    @unittest.skipUnless(os.getenv("OLLAMA_LIVE") == "1", "Integration test requiring live Ollama server")
     def test_tone_polish_execution(self):
         """Verify tone polish node elevates draft text into formal scientific prose."""
         state = {

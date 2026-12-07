@@ -395,6 +395,43 @@ def stream_document_pdf(domain: str, doc_name: str):
         raise HTTPException(status_code=404, detail=f"PDF document '{doc_name}' not found in domain '{domain}'")
     return FileResponse(doc_path, media_type="application/pdf", filename=os.path.basename(doc_path))
 
+def run_ingestion_and_spans_background(domain: str, pdf_path: str):
+    """Ingest uploaded PDF into ChromaDB and extract normalized PyMuPDF bounding-box spans."""
+    run_ingestion_background(domain)
+    try:
+        from scripts.extract_pdf_spans import extract_spans_from_pdf
+        from backend.database import SessionLocal
+        db = SessionLocal()
+        try:
+            extract_spans_from_pdf(pdf_path, domain, db)
+        finally:
+            db.close()
+    except Exception as e:
+        logger.warning(f"Background span extraction skipped for {pdf_path}: {e}")
+
+@app.get("/api/documents/{domain}/{doc_name:path}/page-image")
+def get_document_page_image(domain: str, doc_name: str, page: int = 1, dpi: int = 150):
+    """Render a real PDF page to PNG via PyMuPDF for pixel-accurate bounding-box overlay."""
+    import fitz
+    from fastapi.responses import Response
+    clean_domain = "".join(c for c in domain.lower() if c.isalnum() or c in ["-", "_"])
+    safe_name = os.path.basename(doc_name)
+    doc_path = os.path.join(RAW_DATA_PATH, clean_domain, safe_name)
+    if not os.path.exists(doc_path):
+        raise HTTPException(status_code=404, detail=f"PDF document '{doc_name}' not found in domain '{domain}'")
+    doc = fitz.open(doc_path)
+    try:
+        total_pages = len(doc)
+        page_idx = max(0, min(page - 1, total_pages - 1))
+        pix = doc[page_idx].get_pixmap(dpi=max(72, min(dpi, 300)))
+        return Response(
+            content=pix.tobytes("png"),
+            media_type="image/png",
+            headers={"X-Total-Pages": str(total_pages), "Cache-Control": "public, max-age=300"}
+        )
+    finally:
+        doc.close()
+
 @app.get("/api/documents/{domain}/{doc_name:path}/spans")
 def get_document_spans(domain: str, doc_name: str, page: Optional[int] = None, db: Session = Depends(get_db)):
     """Retrieve indexed bounding boxes and ground truth text spans for PDF viewer highlighting."""
@@ -402,21 +439,21 @@ def get_document_spans(domain: str, doc_name: str, page: Optional[int] = None, d
     clean_name = doc_name.replace(".pdf", "")
     query = db.query(DocumentSpan).filter(
         DocumentSpan.domain == clean_domain,
-        DocumentSpan.doc_name.ilike(f"%{clean_name}%")
+        DocumentSpan.document_name.ilike(f"%{clean_name}%")
     )
     if page is not None:
         query = query.filter(DocumentSpan.page_number == page)
-    spans = query.order_by(DocumentSpan.page_number, DocumentSpan.span_index).limit(200).all()
+    spans = query.order_by(DocumentSpan.page_number, DocumentSpan.id).limit(200).all()
     return [
         {
             "id": str(s.id),
-            "doc_name": s.doc_name,
+            "doc_name": s.document_name,
             "page_number": s.page_number,
             "bbox": [s.bbox_x0, s.bbox_y0, s.bbox_x1, s.bbox_y1],
-            "raw_text": s.raw_text,
-            "span_index": s.span_index
+            "raw_text": s.text_content,
+            "span_index": idx
         }
-        for s in spans
+        for idx, s in enumerate(spans)
     ]
 
 @app.post("/api/documents/upload")
@@ -443,8 +480,8 @@ def upload_document(
         with open(file_path, "wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
             
-        # Trigger background ingestion
-        background_tasks.add_task(run_ingestion_background, clean_domain)
+        # Trigger background ingestion and bounding-box span extraction
+        background_tasks.add_task(run_ingestion_and_spans_background, clean_domain, file_path)
         
         return {"message": f"Successfully uploaded {file.filename}. AI analysis started in background."}
     except Exception as e:

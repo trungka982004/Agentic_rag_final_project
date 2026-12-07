@@ -19,8 +19,12 @@ except Exception:
 # Add parent directory to sys.path to allow importing local_rag & agent
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from local_rag import classify_domain, retrieve_context, generate_answer, llm
+from langchain_ollama import ChatOllama
+from local_rag import classify_domain, retrieve_context, generate_answer
 from agent.graph import create_agent_graph
+
+JUDGE_MODEL = os.getenv("JUDGE_MODEL", "llama3.1:8b")
+judge_llm = ChatOllama(model=JUDGE_MODEL, temperature=0.0, num_ctx=3072)
 
 def parse_json_from_llm(raw_output: str) -> dict:
     cleaned = raw_output.strip()
@@ -97,7 +101,7 @@ def compute_ragas_metrics(question, contexts, answer, ground_truth):
     }}
     """
     try:
-        response = llm.invoke(prompt)
+        response = judge_llm.invoke(prompt)
         raw_output = response.content.strip()
         metrics = parse_json_from_llm(raw_output)
         

@@ -99,7 +99,7 @@ ax1.add_patch(indexing_box)
 ax1.text(2.35, 8.55, "Offline Indexing Layer", color="#334155", weight="bold", fontsize=16 * SCALE, ha="center", va="center", zorder=2)
 
 draw_card(ax1, 0.45, 7.05, 3.80, 1.10, "Multi-Domain Corpus", "618 Papers | 8 Disciplines", C_DATA_BG, C_DATA_BD, title_fs=17, sub_fs=14)
-draw_card(ax1, 0.45, 5.20, 3.80, 1.15, "Chunking Pipeline", "1,000 Chars (200 Overlap)\n144,318 Text Chunks", C_DATA_BG, C_DATA_BD, title_fs=17, sub_fs=13.5)
+draw_card(ax1, 0.45, 5.20, 3.80, 1.15, "Chunking Pipeline", "512 Chars (50 Overlap)\n144,318 Text Chunks", C_DATA_BG, C_DATA_BD, title_fs=17, sub_fs=13.5)
 draw_card(ax1, 0.45, 3.15, 1.75, 1.25, "BM25\nIndex", "Inverted\nSparse", C_RETR_BG, C_RETR_BD, title_fs=16, sub_fs=13)
 draw_card(ax1, 2.50, 3.15, 1.75, 1.25, "ChromaDB\nIndex", "BGE-M3\nDense", C_RETR_BG, C_RETR_BD, title_fs=16, sub_fs=13)
 
@@ -109,7 +109,7 @@ draw_ortho(ax1, [(2.35, 5.15), (2.35, 4.78), (3.375, 4.78), (3.375, 4.45)], colo
 
 # Input Pill & Query Router
 draw_pill(ax1, 0.45, 0.45, 3.10, 1.20, "Scientific Query", "User Input", bg="#E0E7FF", bd="#3730A3", title_fs=17.5, sub_fs=14)
-draw_card(ax1, 5.30, 3.30, 2.50, 1.35, "Query Router", "Intent Classifier", C_ORCH_BG, C_ORCH_BD, title_fs=18, sub_fs=14.5)
+draw_card(ax1, 5.30, 3.30, 2.50, 1.35, "Query Router", "Heuristic Router", C_ORCH_BG, C_ORCH_BD, title_fs=18, sub_fs=14.5)
 
 draw_ortho(ax1, [(3.60, 1.05), (6.55, 1.05), (6.55, 3.25)], color=C_EDGE)
 
@@ -141,7 +141,7 @@ draw_ortho(ax1, [(16.875, 7.15), (16.875, 5.65), (14.25, 5.65)], color=C_WARN, d
 draw_label(ax1, 15.65, 5.65, "Fail (S_rel < 0.25)", C_WARN, C_WARN, fs=12.5)
 
 # Grounded Generation & Verification
-draw_card(ax1, 15.70, 2.65, 3.20, 1.55, "Grounded Generation\n& Verification", "Qwen2.5-7B (iter < 2)", C_GEN_BG, C_GEN_BD, title_fs=16.5, sub_fs=13.5)
+draw_card(ax1, 15.70, 2.65, 3.20, 1.55, "Grounded Generation\n& Verification", "Qwen2.5-7B (max 1 retry)", C_GEN_BG, C_GEN_BD, title_fs=16.5, sub_fs=13.5)
 
 draw_ortho(ax1, [(18.30, 7.85), (18.60, 7.85), (18.60, 4.25)], color=C_PASS)
 draw_label(ax1, 18.60, 6.10, "Pass\n(S_rel ≥ 0.25)", C_PASS, C_PASS, fs=12.5)
@@ -151,7 +151,7 @@ draw_ortho(ax1, [(14.25, 3.50), (15.65, 3.50)])
 draw_ortho(ax1, [(14.25, 1.15), (14.95, 1.15), (14.95, 2.95), (15.65, 2.95)])
 
 draw_ortho(ax1, [(16.60, 2.60), (16.60, 1.50), (18.00, 1.50), (18.00, 2.60)], color=C_WARN, dashed=True)
-draw_label(ax1, 17.30, 1.05, "Unsupported & iter < 2", C_WARN, C_WARN, fs=13)
+draw_label(ax1, 17.30, 1.05, "Unsupported (1 retry)", C_WARN, C_WARN, fs=13)
 
 draw_pill(ax1, 19.90, 2.825, 1.75, 1.20, "Grounded\nResponse", "Output", bg="#E0E7FF", bd="#3730A3", title_fs=16.5, sub_fs=13.5)
 draw_ortho(ax1, [(18.95, 3.425), (19.85, 3.425)], color=C_PASS)
@@ -208,10 +208,13 @@ draw_ortho(ax2, [(10.70, 3.95), (11.20, 3.95), (11.20, 2.75), (15.65, 2.75), (15
 draw_ortho(ax2, [(10.70, 0.975), (15.85, 0.975), (15.85, 3.45), (16.30, 3.45)])
 
 draw_ortho(ax2, [(17.15, 3.10), (17.15, 1.85), (18.75, 1.85), (18.75, 3.10)], color=C_WARN, dashed=True)
-draw_label(ax2, 17.95, 1.35, "Unsupported & r < 2", C_WARN, C_WARN, fs=13.5)
+draw_label(ax2, 17.95, 1.35, "not supported (r=1)", C_WARN, C_WARN, fs=13.5)
+
+draw_ortho(ax2, [(16.30, 4.45), (15.00, 4.45)], color=C_WARN, dashed=True)
+draw_label(ax2, 15.65, 5.05, "not useful", C_WARN, C_WARN, fs=12.5)
 
 draw_ortho(ax2, [(19.60, 3.925), (21.10, 3.925)], color=C_PASS)
-draw_label(ax2, 20.35, 4.75, "Verified\nOR r ≥ 2", C_PASS, C_PASS, fs=13)
+draw_label(ax2, 20.35, 4.75, "useful\nOR r ≥ 2", C_PASS, C_PASS, fs=13)
 
 plt.tight_layout(pad=0.1)
 fig2.savefig(os.path.join(P1_FIG_DIR, "fig2_langgraph_state_machine.png"), dpi=300, bbox_inches='tight', pad_inches=0.05)
@@ -231,7 +234,7 @@ ax3.set_ylim(0.0, 9.8)
 draw_card(ax3, 0.4, 7.9, 14.2, 1.5, "Presentation Layer (Next.js + React SPA)", "3-Zone Academic Workspace | Slash Commands | Split-Screen PDF Verifier | WebSocket Client", C_ORCH_BG, C_ORCH_BD, title_fs=21.0, sub_fs=15.5)
 draw_card(ax3, 0.4, 5.4, 14.2, 1.5, "API Gateway & Services (FastAPI)", "REST Endpoints (/api/projects, /api/documents) | WebSocket Gateway (/api/ws/studio) | JWT Auth | Tectonic Export", C_TOOL_BG, C_TOOL_BD, title_fs=21.0, sub_fs=15.5)
 draw_card(ax3, 0.4, 2.9, 14.2, 1.5, "Core Agentic Engine (LangGraph Studio Graph)", "Literature Matrix | Citation Suggester | Tone Polisher | Reviewer-2 Auditor | Weighted RRF Retriever", C_RETR_BG, C_RETR_BD, title_fs=21.0, sub_fs=15.5)
-draw_card(ax3, 0.4, 0.4, 14.2, 1.5, "Storage & Persistence Layer", "ChromaDB Vector Store (144,318 Chunks) | BM25 Pickle Cache (0.84 s) | PostgreSQL | Sandboxed REPL", C_GEN_BG, C_GEN_BD, title_fs=21.0, sub_fs=15.5)
+draw_card(ax3, 0.4, 0.4, 14.2, 1.5, "Storage & Persistence Layer", "ChromaDB Vector Store (144,318 Chunks) | BM25 Pickle Cache (0.93 s) | PostgreSQL | Sandboxed REPL", C_GEN_BG, C_GEN_BD, title_fs=21.0, sub_fs=15.5)
 
 draw_ortho(ax3, [(7.5, 7.85), (7.5, 6.95)], color=C_EDGE)
 draw_label(ax3, 7.5, 7.40, "User Events & Real-Time Streaming State", C_TEXT, C_ORCH_BD, fs=14.5)
