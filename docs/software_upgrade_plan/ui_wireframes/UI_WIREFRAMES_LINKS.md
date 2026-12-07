@@ -1,16 +1,6 @@
-# SciStudio UI Structure Wireframes & Interactive Mockups Suite
+# SciStudio UI Structure Wireframes - Draw.io Diagrams
 
-Generated & Refactored on: 2026-11-22
-
----
-
-## 🌟 Interactive Canonical 10-Board Mockups Suite (HTML)
-- **Local File:** [`SciStudio – Wireframes & Mockups.html`](./SciStudio%20%E2%80%93%20Wireframes%20%26%20Mockups.html)
-- **Description:** Complete, self-contained interactive wireframe suite covering all 10 canonical boards (Authentication 01a/01b, Workspace Hub, Document Library with Attach button, Research Chat with Python REPL/Mermaid, SciStudio Core 3-Zone with PDF controls and grounding match confidence, Citation Inspector Popover, Export IEEE PDF Modal, Command Palette Ctrl+K, Project Settings with Strict Offline and Danger Zone, System States Sheet). Open directly in any web browser.
-
----
-
-## 📐 Draw.io Architectural Diagram Wireframes
+Generated on: 2026-11-12T16:32:06.201Z
 
 Click on the interactive links below to inspect, view, or customize the exact screen and container wireframes in your browser via draw.io (diagrams.net):
 

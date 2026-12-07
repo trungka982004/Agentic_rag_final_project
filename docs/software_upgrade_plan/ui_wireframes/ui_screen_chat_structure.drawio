@@ -1,0 +1,132 @@
+<mxGraphModel dx="1600" dy="1100" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1500" pageHeight="1050" background="#FFFFFF" math="0" shadow="0">
+  <root>
+    <mxCell id="0"/>
+    <mxCell id="1" parent="0"/>
+
+    <!-- Master Viewport Container -->
+    <mxCell id="vp_chat" value="&lt;b&gt;VIEWPORT: ACADEMIC CHAT WORKSPACE (/chat) — [100vw × 100vh, overflow: hidden]&lt;/b&gt;" style="swimlane;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#475569;strokeWidth=2;startSize=28;fontSize=13;fontFamily=Helvetica;fontColor=#0F172A;" vertex="1" parent="1">
+      <mxGeometry x="40" y="30" width="1420" height="980" as="geometry"/>
+    </mxCell>
+
+    <!-- TopBar -->
+    <mxCell id="bar_top" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#CBD5E1;strokeWidth=1.5;" vertex="1" parent="vp_chat">
+      <mxGeometry x="0" y="28" width="1420" height="52" as="geometry"/>
+    </mxCell>
+    <mxCell id="t_logo" value="&lt;b&gt;☰ SciStudio&lt;/b&gt; &lt;font color=&quot;#64748B&quot;&gt;| Paper Synthesis Session #104&lt;/font&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=13;fontFamily=Helvetica;fontColor=#0F172A;" vertex="1" parent="vp_chat">
+      <mxGeometry x="16" y="36" width="360" height="36" as="geometry"/>
+    </mxCell>
+    <mxCell id="t_mode_pill" value="&lt;b style=&quot;color:#003FA3;&quot;&gt;● Chat Research (v1)&lt;/b&gt;  |  SciStudio IDE (v2)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEF2FF;strokeColor=#C7D2FE;strokeWidth=1;fontSize=12;fontFamily=Helvetica;fontColor=#475569;" vertex="1" parent="vp_chat">
+      <mxGeometry x="570" y="36" width="280" height="34" as="geometry"/>
+    </mxCell>
+    <mxCell id="t_telemetry" value="&lt;font color=&quot;#059669&quot;&gt;●&lt;/font&gt; Qwen2.5-7B (8 GPU Layers) | ChromaDB: 144k Ready" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#E2E8F0;fontSize=11;fontFamily=Helvetica;fontColor=#334155;" vertex="1" parent="vp_chat">
+      <mxGeometry x="1050" y="38" width="350" height="30" as="geometry"/>
+    </mxCell>
+
+    <!-- Sidebar -->
+    <mxCell id="sb_container" value="&lt;b&gt;SIDEBAR (w: 260px, fixed top: 52px, bottom: 0, z: 10)&lt;/b&gt;" style="swimlane;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#CBD5E1;strokeWidth=1.5;startSize=24;fontSize=11;fontFamily=Helvetica;fontColor=#334155;" vertex="1" parent="vp_chat">
+      <mxGeometry x="0" y="80" width="260" height="900" as="geometry"/>
+    </mxCell>
+    <mxCell id="sb_btn_new" value="+ Cuộc hội thoại mới" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#003FA3;strokeColor=#002D7A;fontSize=13;fontStyle=1;fontColor=#FFFFFF;" vertex="1" parent="sb_container">
+      <mxGeometry x="12" y="36" width="236" height="38" as="geometry"/>
+    </mxCell>
+    <mxCell id="sb_domain_pill" value="📚 Chuyên ngành: All (8 Domains) ▾" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#CBD5E1;fontSize=12;fontColor=#1E293B;" vertex="1" parent="sb_container">
+      <mxGeometry x="12" y="86" width="236" height="32" as="geometry"/>
+    </mxCell>
+    <mxCell id="sb_history_title" value="LỊCH SỬ HỘI THOẠI" style="text;html=1;strokeColor=none;fillColor=none;fontSize=10;fontStyle=1;fontColor=#64748B;" vertex="1" parent="sb_container">
+      <mxGeometry x="12" y="130" width="200" height="20" as="geometry"/>
+    </mxCell>
+    <mxCell id="sb_item_1" value="▎ Weighted RRF Math Check" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#E0E7FF;strokeColor=#818CF8;strokeWidth=1;fontSize=12;fontStyle=1;fontColor=#1E1B4B;align=left;" vertex="1" parent="sb_container">
+      <mxGeometry x="8" y="156" width="244" height="34" as="geometry"/>
+    </mxCell>
+    <mxCell id="sb_item_2" value="  Benchmark 5 Baselines KLTN" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=none;fontSize=12;fontColor=#334155;align=left;" vertex="1" parent="sb_container">
+      <mxGeometry x="8" y="196" width="244" height="32" as="geometry"/>
+    </mxCell>
+    <mxCell id="sb_item_3" value="  Springer sn-jnl Template Format" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=none;fontSize=12;fontColor=#334155;align=left;" vertex="1" parent="sb_container">
+      <mxGeometry x="8" y="232" width="244" height="32" as="geometry"/>
+    </mxCell>
+    <mxCell id="sb_user_footer" value="👤 Phan Thiết Trung (Author) ⚙" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#CBD5E1;fontSize=12;fontStyle=1;fontColor=#1E293B;" vertex="1" parent="sb_container">
+      <mxGeometry x="0" y="844" width="260" height="56" as="geometry"/>
+    </mxCell>
+
+    <!-- ChatWindow Area -->
+    <mxCell id="cw_area" value="&lt;b&gt;CHATWINDOW AREA (flex: 1, margin-left: 260px, overflow-y: auto)&lt;/b&gt;" style="swimlane;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#E2E8F0;strokeWidth=1;startSize=24;fontSize=11;fontFamily=Helvetica;fontColor=#64748B;" vertex="1" parent="vp_chat">
+      <mxGeometry x="260" y="80" width="1160" height="900" as="geometry"/>
+    </mxCell>
+
+    <!-- Stream Column: max-width: 820px, margin: 0 auto -->
+    <mxCell id="cw_stream_box" value="&lt;b&gt;STREAM COLUMN (max-width: 820px, centered, padding-bottom: 180px)&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#CBD5E1;strokeDashArray=3 3;verticalAlign=top;padding=12;fontSize=11;fontColor=#64748B;" vertex="1" parent="cw_area">
+      <mxGeometry x="170" y="35" width="820" height="665" as="geometry"/>
+    </mxCell>
+
+    <!-- User Bubble -->
+    <mxCell id="bubble_user" value="&lt;b&gt;User:&lt;/b&gt; Hãy giải thích thuật toán Weighted Reciprocal Rank Fusion (Eq. 1) và so sánh ưu thế so với Naive RAG trên kho 618 bài báo." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DAE2FF;strokeColor=#3B82F6;strokeWidth=1.5;fontSize=13;fontFamily=Helvetica;fontColor=#0F172A;align=left;" vertex="1" parent="cw_stream_box">
+      <mxGeometry x="240" y="30" width="550" height="55" as="geometry"/>
+    </mxCell>
+
+    <!-- Agent Bubble with AgentThoughtBar -->
+    <mxCell id="bubble_agent" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#CBD5E1;strokeWidth=1.5;align=left;verticalAlign=top;" vertex="1" parent="cw_stream_box">
+      <mxGeometry x="30" y="105" width="760" height="520" as="geometry"/>
+    </mxCell>
+
+    <!-- AgentThoughtBar Inside Agent Bubble -->
+    <mxCell id="atb_header" value="&lt;b&gt;🧠 LangGraph Execution Trace (Click to Collapse)&lt;/b&gt; &lt;font color=&quot;#059669&quot;&gt;• Latency: 420ms&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#CBD5E1;fontSize=11;fontColor=#334155;align=left;spacingLeft=12;" vertex="1" parent="bubble_agent">
+      <mxGeometry x="15" y="15" width="730" height="34" as="geometry"/>
+    </mxCell>
+    <mxCell id="atb_stepper" value="[v_router: local] ➔ [v_retrieve: Hybrid RRF k=60] ➔ [v_grade: Overlap 0.78 (Pass)] ➔ [v_generate: Qwen2.5-7B]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ECFDF5;strokeColor=#A7F3D0;fontSize=11;fontFamily=monospace;fontColor=#065F46;" vertex="1" parent="bubble_agent">
+      <mxGeometry x="15" y="55" width="730" height="32" as="geometry"/>
+    </mxCell>
+
+    <!-- Markdown Content inside Bubble -->
+    <mxCell id="md_text" value="&lt;b&gt;Thuật toán Weighted Reciprocal Rank Fusion (Weighted RRF)&lt;/b&gt;&lt;br&gt;&lt;br&gt;Công thức kết hợp điểm số của Dense Retriever (BGE-M3) và Sparse Lexical (BM25 Okapi) được biểu diễn qua:&lt;br&gt;&lt;br&gt;&lt;b style=&quot;font-family:monospace; color:#003FA3;&quot;&gt;S_RRF(d) = (0.7 / (60 + rank_dense(d))) + (0.3 / (60 + rank_sparse(d)))&lt;/b&gt;&lt;br&gt;&lt;br&gt;Nhờ đó, hệ thống đồng thời nắm bắt được cả ngữ nghĩa trừu tượng và các từ khóa chuyên ngành chính xác cao &lt;span style=&quot;background:#E0E7FF; color:#3730A3; padding:2px 6px; border-radius:4px; font-weight:bold; font-size:11px;&quot;&gt;[Yan et al., 2024]&lt;/span&gt; &lt;span style=&quot;background:#E0E7FF; color:#3730A3; padding:2px 6px; border-radius:4px; font-weight:bold; font-size:11px;&quot;&gt;[Robertson, 2009]&lt;/span&gt;.&lt;br&gt;&lt;br&gt;Thực nghiệm trên 618 bài báo cho thấy độ chính xác đạt 94.8% vượt trội so với 78.4% của Naive RAG." style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=top;fontSize=13;fontFamily=Helvetica;fontColor=#1E293B;" vertex="1" parent="bubble_agent">
+      <mxGeometry x="20" y="100" width="720" height="400" as="geometry"/>
+    </mxCell>
+
+    <!-- ScientificConsole Dock -->
+    <mxCell id="dock_console" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#94A3B8;strokeWidth=1.5;shadow=1;" vertex="1" parent="cw_area">
+      <mxGeometry x="170" y="720" width="820" height="150" as="geometry"/>
+    </mxCell>
+    <mxCell id="dock_title" value="&lt;b&gt;SCIENTIFIC CONSOLE (Sticky bottom: 16px, max-width: 820px, z: 15)&lt;/b&gt;" style="text;html=1;strokeColor=none;fillColor=none;fontSize=10;fontColor=#64748B;fontStyle=1;" vertex="1" parent="dock_console">
+      <mxGeometry x="12" y="4" width="400" height="18" as="geometry"/>
+    </mxCell>
+    <mxCell id="chip_auto" value="● Auto Router" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#003FA3;strokeColor=#002D7A;fontSize=11;fontStyle=1;fontColor=#FFFFFF;" vertex="1" parent="dock_console">
+      <mxGeometry x="12" y="24" width="95" height="24" as="geometry"/>
+    </mxCell>
+    <mxCell id="chip_local" value="Local Corpus" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#CBD5E1;fontSize=11;fontColor=#475569;" vertex="1" parent="dock_console">
+      <mxGeometry x="115" y="24" width="90" height="24" as="geometry"/>
+    </mxCell>
+    <mxCell id="chip_expert" value="Tavily Expert" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#CBD5E1;fontSize=11;fontColor=#475569;" vertex="1" parent="dock_console">
+      <mxGeometry x="212" y="24" width="90" height="24" as="geometry"/>
+    </mxCell>
+    <mxCell id="chip_repl" value="Python REPL" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F1F5F9;strokeColor=#CBD5E1;fontSize=11;fontColor=#475569;" vertex="1" parent="dock_console">
+      <mxGeometry x="309" y="24" width="90" height="24" as="geometry"/>
+    </mxCell>
+    <mxCell id="dock_input" value="Đặt câu hỏi nghiên cứu hoặc trích xuất bằng chứng (Enter để gửi, Shift+Enter để xuống dòng)..." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F8FAFC;strokeColor=#CBD5E1;fontSize=13;fontFamily=Helvetica;fontColor=#94A3B8;align=left;spacingLeft=12;verticalAlign=top;paddingTop=8;" vertex="1" parent="dock_console">
+      <mxGeometry x="12" y="56" width="796" height="80" as="geometry"/>
+    </mxCell>
+    <mxCell id="btn_attach" value="📎 PDF" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#CBD5E1;fontSize=12;fontColor=#334155;" vertex="1" parent="dock_console">
+      <mxGeometry x="640" y="96" width="70" height="32" as="geometry"/>
+    </mxCell>
+    <mxCell id="btn_send" value="Gửi ➤" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#003FA3;strokeColor=#002D7A;fontSize=12;fontStyle=1;fontColor=#FFFFFF;" vertex="1" parent="dock_console">
+      <mxGeometry x="720" y="96" width="76" height="32" as="geometry"/>
+    </mxCell>
+
+    <!-- INTERACTION FLOW ARROWS WITH WHITE BADGE NOTES -->
+    <mxCell id="edge_chat_submit" value="&lt;b&gt;1. Submit Query via WebSocket (/ws/chat)&lt;/b&gt;" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#2563EB;strokeWidth=2;dashed=1;labelBackgroundColor=#FFFFFF;labelBorderColor=#CBD5E1;fontSize=11;fontColor=#1E40AF;" edge="1" parent="cw_area" source="btn_send" target="bubble_user">
+      <mxGeometry relative="1" as="geometry">
+        <Array as="points">
+          <mxPoint x="930" y="770"/>
+          <mxPoint x="930" y="58"/>
+        </Array>
+      </mxGeometry>
+    </mxCell>
+
+    <mxCell id="edge_chat_trigger" value="&lt;b&gt;2. Agent Reasoning &amp;amp; Retrieval Pipeline (420ms)&lt;/b&gt;" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#059669;strokeWidth=2;labelBackgroundColor=#FFFFFF;labelBorderColor=#CBD5E1;fontSize=11;fontColor=#065F46;" edge="1" parent="cw_stream_box" source="bubble_user" target="atb_header">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+
+    <mxCell id="edge_chat_stream" value="&lt;b&gt;3. Markdown Stream + Click-to-Verify Citations&lt;/b&gt;" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;strokeColor=#7C3AED;strokeWidth=2;labelBackgroundColor=#FFFFFF;labelBorderColor=#CBD5E1;fontSize=11;fontColor=#5B21B6;" edge="1" parent="bubble_agent" source="atb_stepper" target="md_text">
+      <mxGeometry relative="1" as="geometry"/>
+    </mxCell>
+
+  </root>
+</mxGraphModel>

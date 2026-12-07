@@ -409,6 +409,43 @@ def stream_document_pdf(
         raise HTTPException(status_code=404, detail=f"PDF document '{doc_name}' not found in domain '{domain}'")
     return FileResponse(doc_path, media_type="application/pdf", filename=os.path.basename(doc_path))
 
+def run_ingestion_and_spans_background(domain: str, pdf_path: str):
+    """Ingest uploaded PDF into ChromaDB and extract normalized PyMuPDF bounding-box spans."""
+    run_ingestion_background(domain)
+    try:
+        from scripts.extract_pdf_spans import extract_spans_from_pdf
+        from backend.database import SessionLocal
+        db = SessionLocal()
+        try:
+            extract_spans_from_pdf(pdf_path, domain, db)
+        finally:
+            db.close()
+    except Exception as e:
+        logger.warning(f"Background span extraction skipped for {pdf_path}: {e}")
+
+@app.get("/api/documents/{domain}/{doc_name:path}/page-image")
+def get_document_page_image(domain: str, doc_name: str, page: int = 1, dpi: int = 150):
+    """Render a real PDF page to PNG via PyMuPDF for pixel-accurate bounding-box overlay."""
+    import fitz
+    from fastapi.responses import Response
+    clean_domain = "".join(c for c in domain.lower() if c.isalnum() or c in ["-", "_"])
+    safe_name = os.path.basename(doc_name)
+    doc_path = os.path.join(RAW_DATA_PATH, clean_domain, safe_name)
+    if not os.path.exists(doc_path):
+        raise HTTPException(status_code=404, detail=f"PDF document '{doc_name}' not found in domain '{domain}'")
+    doc = fitz.open(doc_path)
+    try:
+        total_pages = len(doc)
+        page_idx = max(0, min(page - 1, total_pages - 1))
+        pix = doc[page_idx].get_pixmap(dpi=max(72, min(dpi, 300)))
+        return Response(
+            content=pix.tobytes("png"),
+            media_type="image/png",
+            headers={"X-Total-Pages": str(total_pages), "Cache-Control": "public, max-age=300"}
+        )
+    finally:
+        doc.close()
+
 @app.get("/api/documents/{domain}/{doc_name:path}/spans")
 def get_document_spans(
     domain: str,
@@ -596,8 +633,8 @@ def upload_document(
                     )
                 buffer.write(chunk)
 
-        # Trigger background ingestion
-        background_tasks.add_task(run_ingestion_background, clean_domain)
+        # Trigger background ingestion and bounding-box span extraction
+        background_tasks.add_task(run_ingestion_and_spans_background, clean_domain, file_path)
 
         return {"message": f"Successfully uploaded {safe_filename}. AI analysis started in background."}
     except HTTPException:

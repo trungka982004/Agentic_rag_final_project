@@ -18,10 +18,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
-# Download and install Tectonic standalone LaTeX compiler
+# Download and install Tectonic standalone LaTeX compiler, and pre-warm offline TeX bundle cache
 RUN curl --proto '=https' --tlsv1.2 -fsSL https://drop-sh.tectonic-typesetting.net | sh \
     && mv tectonic /usr/local/bin/ \
-    && tectonic --version
+    && tectonic --version \
+    && printf '\\documentclass{article}\n\\usepackage{amsmath,amssymb,booktabs,graphicx}\n\\begin{document}OK\\end{document}\n' > /tmp/warm.tex \
+    && tectonic /tmp/warm.tex -o /tmp \
+    && rm -f /tmp/warm.tex /tmp/warm.pdf
 
 # Copy dependency requirements
 COPY requirements.txt .

@@ -35,6 +35,7 @@ export const AcademicEditor: React.FC = () => {
     currentProject,
     activeSectionId,
     sections,
+    references,
     isSaving,
     lastSavedAt,
     saveError,
@@ -308,9 +309,13 @@ export const AcademicEditor: React.FC = () => {
               <button
                 key={`${key}-${i}`}
                 onClick={() => {
+                  const matchedRef = references.find((r) => r.bibtex_key === key);
                   setActiveCitation({
                     bibtexKey: key,
+                    paperTitle: matchedRef?.title,
+                    pdfName: matchedRef?.pdf_source_path,
                     domain: currentProject?.primary_domain || 'it',
+                    page: 1,
                   });
                 }}
                 className="px-2 py-0.5 rounded-full bg-purple-900/40 hover:bg-purple-800/60 text-purple-300 border border-purple-600/40 transition-colors font-mono hover:underline cursor-pointer"

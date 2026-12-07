@@ -37,21 +37,38 @@ export const SplitPDFViewer: React.FC = () => {
   const [zoom, setZoom] = useState<number>(100);
   const [spans, setSpans] = useState<SpanData[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
   const [highlightBbox, setHighlightBbox] = useState<[number, number, number, number] | null>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
+  const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000';
+  const pageImageUrl = `${baseUrl}/api/documents/${domain}/${encodeURIComponent(docName)}/page-image?page=${page}&dpi=150`;
+
+  // Synchronize default PDF from project references when no citation is active
+  useEffect(() => {
+    if (!activeCitation && currentProject?.references && currentProject.references.length > 0) {
+      const refWithPdf = currentProject.references.find((r) => r.pdf_source_path);
+      if (refWithPdf?.pdf_source_path) {
+        setDomain(currentProject.primary_domain || 'it');
+        setDocName(refWithPdf.pdf_source_path);
+        setPdfError(null);
+      }
+    }
+  }, [currentProject, activeCitation]);
 
   // Synchronize when activeCitation updates
   useEffect(() => {
     if (activeCitation) {
       if (activeCitation.domain) setDomain(activeCitation.domain);
-      if (activeCitation.pdfName) setDocName(activeCitation.pdfName);
+      if (activeCitation.pdfName) {
+        setDocName(activeCitation.pdfName);
+        setPdfError(null);
+      }
       if (activeCitation.page) setPage(activeCitation.page);
       if (activeCitation.bbox) {
         setHighlightBbox(activeCitation.bbox);
       } else {
-        // Default grounded sample bounding box
-        setHighlightBbox([0.15, 0.22, 0.85, 0.29]);
+        setHighlightBbox(null);
       }
     }
   }, [activeCitation]);
@@ -72,9 +89,15 @@ export const SplitPDFViewer: React.FC = () => {
         );
         if (res.data && res.data.length > 0) {
           setSpans(res.data);
-          // If no explicit citation bbox, use first span
-          if (!activeCitation?.bbox && res.data[0]) {
-            setHighlightBbox(res.data[0].bbox);
+          // If no explicit citation bbox, prefer a substantive body/abstract span over page headers/footers
+          if (!activeCitation?.bbox) {
+            const preferred =
+              res.data.find(
+                (s) => s.bbox[1] >= 0.22 && s.bbox[1] <= 0.75 && s.raw_text.length >= 120
+              ) || res.data[0];
+            if (preferred) {
+              setHighlightBbox(preferred.bbox);
+            }
           }
         }
       } catch (err) {
@@ -158,60 +181,50 @@ export const SplitPDFViewer: React.FC = () => {
         className="flex-1 overflow-auto p-4 flex justify-center items-start bg-neutral-950/90"
       >
         <div
-          className="relative bg-white text-neutral-900 shadow-2xl rounded-sm transition-all duration-200 min-h-[560px] w-full max-w-[480px] p-6 border border-neutral-700 font-serif"
+          className="relative bg-white text-neutral-900 shadow-2xl rounded-sm transition-all duration-200 w-full max-w-[560px] border border-neutral-700 overflow-hidden"
           style={{ transform: `scale(${zoom / 100})`, transformOrigin: 'top center' }}
         >
-          {/* Simulated Academic PDF Content Layout */}
-          <div className="text-center border-b border-neutral-300 pb-3 mb-4">
-            <h1 className="text-sm font-bold tracking-tight text-neutral-900 leading-snug">
-              {activeCitation?.paperTitle || 'Attention Is All You Need'}
-            </h1>
-            <p className="text-[10px] text-neutral-600 mt-1 font-sans">
-              Ashish Vaswani, Noam Shazeer, Niki Parmar, Jakob Uszkoreit, Llion Jones
-            </p>
-            <p className="text-[9px] text-neutral-500 font-sans italic">Google Brain · Google Research</p>
-          </div>
-
-          <div className="text-[10px] leading-relaxed space-y-2 text-justify relative">
-            <p className="font-bold text-[11px] font-sans uppercase tracking-wider text-neutral-800">
-              Abstract
-            </p>
-            <p className="text-neutral-800">
-              The dominant sequence transduction models are based on complex recurrent or convolutional
-              neural networks that include an encoder and a decoder. The best performing models also connect
-              the encoder and decoder through an attention mechanism. We propose a new simple network
-              architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence
-              and convolutions entirely.
-            </p>
-
-            <p className="font-bold text-[11px] font-sans uppercase tracking-wider text-neutral-800 pt-2">
-              1. Introduction
-            </p>
-            <p className="text-neutral-700">
-              Recurrent models typically factor computation along the symbol positions of the input and
-              output sequences. Aligning the positions to steps in computation time, they generate a
-              sequence of hidden states h_t, as a function of the previous hidden state h_(t-1) and the
-              input for position t.
-            </p>
-            <p className="text-neutral-700">
-              This inherently sequential nature precludes parallelization within training examples, which
-              becomes critical at longer sequence lengths, as memory constraints limit batching across
-              examples.
-            </p>
-
-            {/* Bounding Box Highlight Overlay */}
-            {highlightBbox && (
-              <BoundingBoxHighlighter
-                bbox={highlightBbox}
-                label={activeCitation?.bibtexKey ? `\\cite{${activeCitation.bibtexKey}}` : 'GROUNDED SPAN'}
-                color="purple"
+          {pdfError ? (
+            <div className="p-8 text-center text-xs text-neutral-600 space-y-2">
+              <AlertCircle className="w-6 h-6 text-amber-500 mx-auto" />
+              <p className="font-semibold text-neutral-800">Source PDF not loaded in local corpus</p>
+              <p>{pdfError}</p>
+              <a
+                href={`${pdfUrl}#page=${page}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-block text-purple-600 underline"
+              >
+                Open raw PDF endpoint
+              </a>
+            </div>
+          ) : (
+            <div className="relative w-full">
+              <img
+                src={pageImageUrl}
+                alt={`${docName} page ${page}`}
+                className="w-full h-auto block"
+                onLoad={() => setPdfError(null)}
+                onError={() =>
+                  setPdfError(`Could not load ${docName} (domain: ${domain}, page ${page}) from backend.`)
+                }
               />
-            )}
-          </div>
+              {highlightBbox && (
+                <BoundingBoxHighlighter
+                  bbox={highlightBbox}
+                  label={activeCitation?.bibtexKey ? `\\cite{${activeCitation.bibtexKey}}` : 'GROUNDED SPAN'}
+                  color="purple"
+                />
+              )}
+            </div>
+          )}
 
           {/* Page footer */}
-          <div className="absolute bottom-3 left-0 right-0 text-center text-[9px] font-sans text-neutral-400">
-            Page {page} of {totalPages}
+          <div className="py-1.5 text-center text-[9px] font-sans text-neutral-500 bg-neutral-100 border-t border-neutral-200">
+            Page {page} of {totalPages} ·{' '}
+            <a href={`${pdfUrl}#page=${page}`} target="_blank" rel="noreferrer" className="text-purple-700 underline">
+              Open PDF
+            </a>
           </div>
         </div>
       </div>

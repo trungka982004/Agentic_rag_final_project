@@ -164,7 +164,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ isOpen, onClose }) => 
             </div>
             <div className="flex-1">
               <div className="text-xs font-semibold text-white group-hover:text-purple-300 transition-colors">
-                Compile Camera-Ready PDF
+                Compile PDF (Tectonic / Draft)
               </div>
               <div className="text-[11px] text-neutral-400">
                 In-app autonomous compilation with two-column layout & citations
@@ -241,7 +241,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({ isOpen, onClose }) => 
 
         {/* Footer */}
         <div className="px-6 py-3 bg-neutral-950/60 border-t border-neutral-800 flex items-center justify-between text-[11px] text-neutral-500">
-          <span>Zero external third-party dependencies required</span>
+          <span>Local-first export (pre-warmed Tectonic / PyMuPDF draft)</span>
           <button
             onClick={onClose}
             className="px-3 py-1 rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-300 font-medium transition-colors"
