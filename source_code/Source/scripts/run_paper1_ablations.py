@@ -23,6 +23,8 @@ sys.path.insert(0, str(SOURCE_ROOT))
 import local_rag
 import agent.nodes as agent_nodes
 import agent.edges as agent_edges
+import agent.graph as agent_graph
+import baselines.baseline_advanced_rag as baseline_adv
 from agent.graph import create_agent_graph
 from baselines.baseline_advanced_rag import run_advanced_rag
 from evaluate import compute_ragas_metrics
@@ -123,19 +125,31 @@ def run_mode_generate(mode: str, cases: list, raw_jsonl: Path) -> list:
     orig_grade_docs = agent_nodes.grade_documents_node
     orig_grade_gen = agent_edges.grade_generation_v_documents_and_question
     orig_gen_ans = local_rag.generate_answer
+    orig_graph_gen = agent_graph.generate_node
+    orig_graph_grade_docs = agent_graph.grade_documents_node
+    orig_graph_grade_gen = agent_graph.grade_generation_v_documents_and_question
+    orig_adv_gen_ans = baseline_adv.generate_answer
 
     try:
         if mode == "proposed_abstain_prompt":
-            agent_nodes.generate_node = make_abstain_generate_node()
+            fn = make_abstain_generate_node()
+            agent_nodes.generate_node = fn
+            agent_graph.generate_node = fn
             graph = create_agent_graph()
         elif mode == "proposed_no_phase2":
-            agent_edges.grade_generation_v_documents_and_question = lambda state: "useful"
+            fn = lambda state: "useful"
+            agent_edges.grade_generation_v_documents_and_question = fn
+            agent_graph.grade_generation_v_documents_and_question = fn
             graph = create_agent_graph()
         elif mode == "proposed_no_gate":
-            agent_nodes.grade_documents_node = lambda state: {"web_fallback": False}
+            fn = lambda state: {"web_fallback": False}
+            agent_nodes.grade_documents_node = fn
+            agent_graph.grade_documents_node = fn
             graph = create_agent_graph()
         elif mode == "advanced_no_abstain_prompt":
-            local_rag.generate_answer = make_non_abstain_generate_answer()
+            fn = make_non_abstain_generate_answer()
+            local_rag.generate_answer = fn
+            baseline_adv.generate_answer = fn
             graph = None
         else:
             raise ValueError(f"Unknown mode: {mode}")
@@ -177,6 +191,10 @@ def run_mode_generate(mode: str, cases: list, raw_jsonl: Path) -> list:
         agent_nodes.grade_documents_node = orig_grade_docs
         agent_edges.grade_generation_v_documents_and_question = orig_grade_gen
         local_rag.generate_answer = orig_gen_ans
+        agent_graph.generate_node = orig_graph_gen
+        agent_graph.grade_documents_node = orig_graph_grade_docs
+        agent_graph.grade_generation_v_documents_and_question = orig_graph_grade_gen
+        baseline_adv.generate_answer = orig_adv_gen_ans
 
 
 def run_mode_judge(mode: str, records: list, csv_path: Path) -> dict:
