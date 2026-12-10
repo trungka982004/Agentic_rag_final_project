@@ -48,7 +48,7 @@ def eval_tone_polisher_katex(n_samples: int = 30) -> dict:
 
 
 def eval_citation_recall_at_5(n_samples: int = 50) -> dict:
-    from local_rag import get_vector_db, hybrid_retrieve_with_rrf
+    from local_rag import retrieve_context
 
     cases = json.loads((SOURCE_ROOT / "test_cases.json").read_text(encoding="utf-8"))[:n_samples]
     hits = 0
@@ -57,17 +57,10 @@ def eval_citation_recall_at_5(n_samples: int = 50) -> dict:
         domain = tc.get("domain", "it")
         gt_tokens = set(re.findall(r"\b[a-zA-Z0-9]{4,}\b", tc.get("ground_truth", "").lower()))
         t0 = time.perf_counter()
-        db = get_vector_db(domain)
-        docs = hybrid_retrieve_with_rrf(db, tc["question"], domain=domain, k=5)
+        ctx_str = retrieve_context(tc["question"], domain=domain, k=5)
         latencies.append(time.perf_counter() - t0)
-        # Count hit if any top-5 retrieved chunk shares >= 30% of GT tokens
-        matched = False
-        for d in docs[:5]:
-            doc_tokens = set(re.findall(r"\b[a-zA-Z0-9]{4,}\b", d.page_content.lower()))
-            if gt_tokens and (len(gt_tokens & doc_tokens) / len(gt_tokens)) >= 0.30:
-                matched = True
-                break
-        if matched:
+        doc_tokens = set(re.findall(r"\b[a-zA-Z0-9]{4,}\b", (ctx_str or "").lower()))
+        if gt_tokens and (len(gt_tokens & doc_tokens) / len(gt_tokens)) >= 0.30:
             hits += 1
     return {
         "n": n_samples,
