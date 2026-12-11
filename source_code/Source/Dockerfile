@@ -13,16 +13,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libfontconfig1 \
     libgraphite2-3 \
     libharfbuzz0b \
-    libicu72 \
+    libicu-dev \
     openssl \
     ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
 # Download and install Tectonic standalone LaTeX compiler, and pre-warm offline TeX bundle cache
-RUN curl --proto '=https' --tlsv1.2 -fsSL https://drop-sh.tectonic-typesetting.net | sh \
+RUN curl --proto '=https' --tlsv1.2 -fsSL https://drop-sh.fullyjustified.net | sh \
     && mv tectonic /usr/local/bin/ \
     && tectonic --version \
-    && printf '\\documentclass{article}\n\\usepackage{amsmath,amssymb,booktabs,graphicx}\n\\begin{document}OK\\end{document}\n' > /tmp/warm.tex \
+    && printf '\\documentclass{article}\n\\usepackage{amsmath,amssymb,booktabs,graphicx,hyperref}\n\\begin{document}\n\\section{Warm}\\subsection{Sub}\\textbf{B} \\textit{I} $\\mathrm{RRF}(d) = \\sum_i \\frac{w_i}{k+r_i} + \\mathcal{L}$\n\\begin{table}[h]\\centering\\begin{tabular}{lc}\\toprule A & B \\\\ \\midrule 1 & 2 \\\\ \\bottomrule\\end{tabular}\\end{table}\n\\cite{k}\\begin{thebibliography}{1}\\bibitem{k}Ref.\\end{thebibliography}\n\\end{document}\n' > /tmp/warm.tex \
     && tectonic /tmp/warm.tex -o /tmp \
     && rm -f /tmp/warm.tex /tmp/warm.pdf
 
