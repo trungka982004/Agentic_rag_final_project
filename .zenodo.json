@@ -1,0 +1,25 @@
+{
+  "title": "SciStudio & Empirical Evaluation of Local 7B Hybrid/Agentic RAG Pipelines",
+  "description": "Open-source codebase, 500-query multi-domain scientific QA benchmark, paired bootstrap ablation logs, and the SciStudio 3-zone academic writing IDE with PyMuPDF bounding-box citation verification and offline Tectonic export.",
+  "upload_type": "software",
+  "license": "Apache-2.0",
+  "creators": [
+    {
+      "name": "Phan, Thiet Trung",
+      "affiliation": "Faculty of Software Engineering, Ton Duc Thang University, Ho Chi Minh City, Vietnam"
+    },
+    {
+      "name": "Vu, Dinh Hong",
+      "affiliation": "Faculty of Software Engineering, Ton Duc Thang University, Ho Chi Minh City, Vietnam"
+    }
+  ],
+  "keywords": [
+    "Retrieval-Augmented Generation",
+    "Hybrid RAG",
+    "LangGraph",
+    "Academic Writing IDE",
+    "Bounding-Box Verification",
+    "Reproducibility"
+  ],
+  "access_right": "open"
+}
