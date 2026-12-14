@@ -119,7 +119,13 @@ Rules:
 
 import re as _re
 
-_KATEX_PATTERN = _re.compile(r"\$\$[\s\S]+?\$\$|\$[^$\n]+?\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)")
+_KATEX_PATTERN = _re.compile(
+    r"\\begin\{(?:equation|align)\*?\}[\s\S]+?\\end\{(?:equation|align)\*?\}"
+    r"|\$\$[\s\S]+?\$\$"
+    r"|\$[^$\n]+?\$"
+    r"|\\\[[\s\S]+?\\\]"
+    r"|\\\([\s\S]+?\\\)"
+)
 
 
 def _mask_katex_formulas(text: str):

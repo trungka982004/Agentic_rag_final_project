@@ -45,12 +45,15 @@ class TestAcademicStudioNodes(unittest.TestCase):
         self.assertTrue(hasattr(graph, "invoke"))
 
     def test_katex_placeholder_masking_and_restoration(self):
-        """Verify deterministic KaTeX masking preserves inline and display equations."""
-        sample = "Using $S_{0}(q,d) = \\alpha \\cdot \\text{RRF}(d)$ and $$E = mc^2$$ yields gains."
+        """Verify deterministic KaTeX masking preserves inline, display, and equation/align environments."""
+        sample = (
+            "Using $S_{0}(q,d) = \\alpha \\cdot \\text{RRF}(d)$, $$E = mc^2$$, "
+            "\\(a+b\\), \\[c=d\\], \\begin{equation}x=1\\end{equation}, and \\begin{align}y&=2\\end{align}."
+        )
         masked, formulas = _mask_katex_formulas(sample)
-        self.assertEqual(len(formulas), 2)
-        self.assertIn("[[KATEX_0]]", masked)
-        self.assertIn("[[KATEX_1]]", masked)
+        self.assertEqual(len(formulas), 6)
+        for idx in range(6):
+            self.assertIn(f"[[KATEX_{idx}]]", masked)
         self.assertNotIn("$S_{0}", masked)
         restored = _restore_katex_formulas(masked, formulas)
         self.assertEqual(restored, sample)
