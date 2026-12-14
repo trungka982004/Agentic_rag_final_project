@@ -94,9 +94,12 @@ function Find-OllamaExe {
     if ($cmd) { return $cmd.Source }
     $candidates = @(
         "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe",
-        "$env:ProgramFiles\Ollama\ollama.exe"
+        "$env:ProgramFiles\Ollama\ollama.exe",
+        "${env:ProgramFiles(x86)}\Ollama\ollama.exe"
     )
     foreach ($c in $candidates) { if (Test-Path $c) { return $c } }
+    $userMatch = Get-ChildItem -Path "C:\Users\*\AppData\Local\Programs\Ollama\ollama.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($userMatch) { return $userMatch.FullName }
     return $null
 }
 
@@ -105,15 +108,20 @@ if (-not $OllamaExe) {
     Write-Host "Installing Ollama via official installer..." -ForegroundColor Yellow
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     $setupExe = Join-Path $env:TEMP "OllamaSetup.exe"
-    if (Get-Command curl.exe -ErrorAction SilentlyContinue) {
-        curl.exe -fL --retry 3 -o $setupExe "https://ollama.com/download/OllamaSetup.exe"
-        if ($LASTEXITCODE -ne 0) {
-            curl.exe -fL --retry 3 -o $setupExe "https://github.com/ollama/ollama/releases/latest/download/OllamaSetup.exe"
+    if (-not (Test-Path $setupExe) -or ((Get-Item $setupExe).Length -lt 500MB)) {
+        if (Get-Command curl.exe -ErrorAction SilentlyContinue) {
+            curl.exe -fL --retry 3 -o $setupExe "https://ollama.com/download/OllamaSetup.exe"
+            if ($LASTEXITCODE -ne 0) {
+                curl.exe -fL --retry 3 -o $setupExe "https://github.com/ollama/ollama/releases/latest/download/OllamaSetup.exe"
+            }
+        } else {
+            Invoke-WebRequest -Uri "https://github.com/ollama/ollama/releases/latest/download/OllamaSetup.exe" -OutFile $setupExe
         }
     } else {
-        Invoke-WebRequest -Uri "https://github.com/ollama/ollama/releases/latest/download/OllamaSetup.exe" -OutFile $setupExe
+        Write-Host "Using already downloaded $setupExe" -ForegroundColor Green
     }
-    Start-Process -FilePath $setupExe -ArgumentList "/VERYSILENT", "/NORESTART" -Wait
+    Start-Process -FilePath $setupExe -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CURRENTUSER" -Wait
+    Start-Sleep -Seconds 3
     Refresh-Path
     $OllamaExe = Find-OllamaExe
 }
