@@ -89,17 +89,37 @@ $VenvPip = Join-Path $SourceDir "venv\Scripts\pip.exe"
 & $VenvPip install psutil
 
 Write-Host "=== [5/7] Checking Ollama Server & Models ===" -ForegroundColor Cyan
-if (-not (Get-Command ollama -ErrorAction SilentlyContinue)) {
-    Write-Host "Installing Ollama..." -ForegroundColor Yellow
-    winget install --id Ollama.Ollama -e --accept-package-agreements --accept-source-agreements
-    Refresh-Path
+function Find-OllamaExe {
+    $cmd = Get-Command ollama -ErrorAction SilentlyContinue
+    if ($cmd) { return $cmd.Source }
+    $candidates = @(
+        "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe",
+        "$env:ProgramFiles\Ollama\ollama.exe"
+    )
+    foreach ($c in $candidates) { if (Test-Path $c) { return $c } }
+    return $null
 }
+
+$OllamaExe = Find-OllamaExe
+if (-not $OllamaExe) {
+    Write-Host "Installing Ollama via official installer..." -ForegroundColor Yellow
+    $setupExe = Join-Path $env:TEMP "OllamaSetup.exe"
+    Invoke-WebRequest -Uri "https://ollama.com/download/OllamaSetup.exe" -OutFile $setupExe
+    Start-Process -FilePath $setupExe -ArgumentList "/VERYSILENT", "/NORESTART" -Wait
+    Refresh-Path
+    $OllamaExe = Find-OllamaExe
+}
+if (-not $OllamaExe) {
+    throw "Ollama installation failed. Please install from https://ollama.com/download and re-run."
+}
+$env:Path = "$(Split-Path -Parent $OllamaExe);" + $env:Path
+
 try {
     Invoke-RestMethod -Uri "http://127.0.0.1:11434/api/tags" -Method Get -TimeoutSec 2 | Out-Null
     Write-Host "Ollama already listening on 127.0.0.1:11434 (skipping ollama serve)." -ForegroundColor Green
 } catch {
     Write-Host "Starting ollama serve in background..." -ForegroundColor Yellow
-    Start-Process -FilePath "ollama" -ArgumentList "serve" -WindowStyle Hidden
+    Start-Process -FilePath $OllamaExe -ArgumentList "serve" -WindowStyle Hidden
     Start-Sleep -Seconds 6
 }
 
