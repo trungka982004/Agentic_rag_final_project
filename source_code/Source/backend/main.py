@@ -451,12 +451,51 @@ def get_document_spans(
     domain: str,
     doc_name: str,
     page: Optional[int] = None,
+    q: Optional[str] = None,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)
 ):
-    """Retrieve indexed bounding boxes and ground truth text spans for PDF viewer highlighting."""
+    """Retrieve indexed bounding boxes or match a passage snippet via PyMuPDF page.search_for()."""
     clean_domain = "".join(c for c in domain.lower() if c.isalnum() or c in ["-", "_"])
     clean_name = doc_name.replace(".pdf", "")
+
+    if q and page is not None:
+        pdf_path = os.path.join(BASE_DIR, "data", "raw", clean_domain, doc_name)
+        if os.path.exists(pdf_path):
+            try:
+                import fitz
+                doc = fitz.open(pdf_path)
+                p_idx = max(0, min(page - 1, len(doc) - 1))
+                pdf_page = doc[p_idx]
+                pw, ph = pdf_page.rect.width, pdf_page.rect.height
+                clean_q = re.sub(r"\s+", " ", q).strip()
+                mid = max(0, len(clean_q) // 4)
+                needle = clean_q[mid : mid + 45].strip()
+                rects = pdf_page.search_for(needle) if len(needle) >= 15 else []
+                if not rects and len(clean_q) >= 15:
+                    rects = pdf_page.search_for(clean_q[:28].strip())
+                if rects:
+                    rect = rects[0]
+                    for r in rects[1:]:
+                        if abs(r.y0 - rect.y0) < 40:
+                            rect |= r
+                    matched_bbox = [round(rect.x0 / pw, 4), round(rect.y0 / ph, 4), round(rect.x1 / pw, 4), round(rect.y1 / ph, 4)]
+                    matched_text = pdf_page.get_text("text", clip=rect).strip()
+                    doc.close()
+                    return [{
+                        "id": "search-match-0",
+                        "doc_name": doc_name,
+                        "page_number": page,
+                        "bbox": matched_bbox,
+                        "raw_text": matched_text or clean_q,
+                        "chunk_id": None,
+                        "span_index": 0,
+                        "match_method": "search_for",
+                    }]
+                doc.close()
+            except Exception as match_err:
+                logger.warning(f"search_for fallback to DB spans: {match_err}")
+
     query = db.query(DocumentSpan).filter(
         DocumentSpan.domain == clean_domain,
         DocumentSpan.document_name.ilike(f"%{clean_name}%")
