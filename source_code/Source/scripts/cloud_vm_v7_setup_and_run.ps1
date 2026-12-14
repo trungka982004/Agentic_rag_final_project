@@ -103,8 +103,16 @@ function Find-OllamaExe {
 $OllamaExe = Find-OllamaExe
 if (-not $OllamaExe) {
     Write-Host "Installing Ollama via official installer..." -ForegroundColor Yellow
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     $setupExe = Join-Path $env:TEMP "OllamaSetup.exe"
-    Invoke-WebRequest -Uri "https://ollama.com/download/OllamaSetup.exe" -OutFile $setupExe
+    if (Get-Command curl.exe -ErrorAction SilentlyContinue) {
+        curl.exe -fL --retry 3 -o $setupExe "https://ollama.com/download/OllamaSetup.exe"
+        if ($LASTEXITCODE -ne 0) {
+            curl.exe -fL --retry 3 -o $setupExe "https://github.com/ollama/ollama/releases/latest/download/OllamaSetup.exe"
+        }
+    } else {
+        Invoke-WebRequest -Uri "https://github.com/ollama/ollama/releases/latest/download/OllamaSetup.exe" -OutFile $setupExe
+    }
     Start-Process -FilePath $setupExe -ArgumentList "/VERYSILENT", "/NORESTART" -Wait
     Refresh-Path
     $OllamaExe = Find-OllamaExe
