@@ -1,0 +1,16 @@
+{
+  "n": 30,
+  "random_expected_pct": 4.8,
+  "bm25_only_hits": 11,
+  "bm25_only_pct": 36.67,
+  "bm25_wilson": [
+    21.9,
+    54.5
+  ],
+  "dense_only_hits": 25,
+  "dense_only_pct": 83.33,
+  "dense_wilson": [
+    66.4,
+    92.7
+  ]
+}

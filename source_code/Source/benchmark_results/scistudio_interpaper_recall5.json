@@ -1,0 +1,103 @@
+{
+  "n_pairs_found": 40,
+  "n_evaluated": 30,
+  "hits_at_5": 14,
+  "recall_at_5_pct": 46.67,
+  "wilson_95_ci_pct": [
+    30.2,
+    63.9
+  ],
+  "mean_retrieval_sec": 2.529,
+  "sample_pairs": [
+    {
+      "citing_pdf": "Reinforcement learning based agents for improving layouts of automotive crash structures.pdf",
+      "citing_domain": "it",
+      "cited_pdf": "Continuous_Control_with_Deep_Reinforcement_Learning.pdf",
+      "cited_domain": "it",
+      "query": "Prior work on Continuous_Control_with_Deep_Reinforcement_Learning investigates methods and empirical findings in it.",
+      "hit_at_5": false,
+      "latency_sec": 22.207
+    },
+    {
+      "citing_pdf": "Finite_Expression_Method_for_Solving_High-Dimensional_Partial_Differential_Equations.pdf",
+      "citing_domain": "math",
+      "cited_pdf": "Deep_Residual_Learning_for_Image_Recognition.pdf",
+      "cited_domain": "it",
+      "query": "Prior work on Deep_Residual_Learning_for_Image_Recognition investigates methods and empirical findings in it.",
+      "hit_at_5": false,
+      "latency_sec": 1.778
+    },
+    {
+      "citing_pdf": "Using machine learning to find exact analytic solutions to analytically posed physics problems.pdf",
+      "citing_domain": "physics",
+      "cited_pdf": "Searching for exotic particles in high-energy physics with deep learning.pdf",
+      "cited_domain": "physics",
+      "query": "Prior work on Searching for exotic particles in high-energy physics with deep learning investigates methods and empirical findings in physics.",
+      "hit_at_5": true,
+      "latency_sec": 7.393
+    },
+    {
+      "citing_pdf": "Neural network learning and Quantum Gravity.pdf",
+      "citing_domain": "physics",
+      "cited_pdf": "Machine learning the breakdown of tame effective theories.pdf",
+      "cited_domain": "physics",
+      "query": "Prior work on Machine learning the breakdown of tame effective theories investigates methods and empirical findings in physics.",
+      "hit_at_5": true,
+      "latency_sec": 0.924
+    },
+    {
+      "citing_pdf": "Optimized evaluation of the quality of sensor video internet of things (VIOT) by the integration of big data and artificial intelligence.pdf",
+      "citing_domain": "electronics",
+      "cited_pdf": "Integration of IoT-Enabled Technologies and Artificial Intelligence (AI) for Smart City Scenario Recent Advancements and Future Trends.pdf",
+      "cited_domain": "electronics",
+      "query": "Prior work on Integration of IoT-Enabled Technologies and Artificial Intelligence (AI) for Smart City Scenario Recent Advancements and Future Trends investigates methods and empirical findings in electronics.",
+      "hit_at_5": true,
+      "latency_sec": 6.515
+    },
+    {
+      "citing_pdf": "Parallel_Attention_Mechanisms_in_Neural_Machine.pdf",
+      "citing_domain": "it",
+      "cited_pdf": "Deep_Residual_Learning_for_Image_Recognition.pdf",
+      "cited_domain": "it",
+      "query": "Prior work on Deep_Residual_Learning_for_Image_Recognition investigates methods and empirical findings in it.",
+      "hit_at_5": false,
+      "latency_sec": 0.97
+    },
+    {
+      "citing_pdf": "Stochastic gradient descent with momentum for non-convex machine learning optimization.pdf",
+      "citing_domain": "math",
+      "cited_pdf": "Exact Matrix Completion via Convex Optimization.pdf",
+      "cited_domain": "math",
+      "query": "Prior work on Exact Matrix Completion via Convex Optimization investigates methods and empirical findings in math.",
+      "hit_at_5": true,
+      "latency_sec": 5.641
+    },
+    {
+      "citing_pdf": "High-energy nuclear physics meets machine learning.pdf",
+      "citing_domain": "physics",
+      "cited_pdf": "Deep Learning and Its Application to LHC Physics.pdf",
+      "cited_domain": "physics",
+      "query": "Prior work on Deep Learning and Its Application to LHC Physics investigates methods and empirical findings in physics.",
+      "hit_at_5": true,
+      "latency_sec": 1.238
+    },
+    {
+      "citing_pdf": "Recommendations of the International Medical Informatics Association (IMIA) on Education in Biomedical and Health Informatics.pdf",
+      "citing_domain": "law",
+      "cited_pdf": "A stimulus to define informatics and health information technology.pdf",
+      "cited_domain": "law",
+      "query": "Prior work on A stimulus to define informatics and health information technology investigates methods and empirical findings in law.",
+      "hit_at_5": true,
+      "latency_sec": 4.793
+    },
+    {
+      "citing_pdf": "Automated machine learning past, present and future.pdf",
+      "citing_domain": "it",
+      "cited_pdf": "Deep_Residual_Learning_for_Image_Recognition.pdf",
+      "cited_domain": "it",
+      "query": "Prior work on Deep_Residual_Learning_for_Image_Recognition investigates methods and empirical findings in it.",
+      "hit_at_5": false,
+      "latency_sec": 1.431
+    }
+  ]
+}

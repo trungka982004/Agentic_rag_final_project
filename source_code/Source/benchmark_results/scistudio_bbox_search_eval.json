@@ -1,0 +1,463 @@
+{
+  "n": 30,
+  "matched_count": 26,
+  "matched_pct": 86.67,
+  "wilson_95_ci_pct": [
+    70.3,
+    94.7
+  ],
+  "search_for_count": 25,
+  "fuzzy_block_count": 1,
+  "records": [
+    {
+      "idx": 1,
+      "domain": "agriculture",
+      "pdf": "A mini-review on data science approaches in crop yield and disease detection.pdf",
+      "page": 4,
+      "method": "search_for",
+      "matched": true,
+      "overlap": 1.0,
+      "bbox": [
+        0.6012,
+        0.094,
+        0.7655,
+        0.1088
+      ]
+    },
+    {
+      "idx": 2,
+      "domain": "agriculture",
+      "pdf": "3D LiDAR point cloud reconstruction of vineyard canopy structure for selective spraying.pdf",
+      "page": 5,
+      "method": "search_for",
+      "matched": true,
+      "overlap": 1.0,
+      "bbox": [
+        0.0835,
+        0.5405,
+        0.3313,
+        0.5563
+      ]
+    },
+    {
+      "idx": 3,
+      "domain": "agriculture",
+      "pdf": "3D LiDAR point cloud reconstruction of vineyard canopy structure for selective spraying.pdf",
+      "page": 2,
+      "method": "search_for",
+      "matched": true,
+      "overlap": 1.0,
+      "bbox": [
+        0.0835,
+        0.2305,
+        0.471,
+        0.2463
+      ]
+    },
+    {
+      "idx": 4,
+      "domain": "agriculture",
+      "pdf": "A mini-review on data science approaches in crop yield and disease detection.pdf",
+      "page": 6,
+      "method": "search_for",
+      "matched": true,
+      "overlap": 1.0,
+      "bbox": [
+        0.6012,
+        0.7986,
+        0.9459,
+        0.8276
+      ]
+    },
+    {
+      "idx": 5,
+      "domain": "economics",
+      "pdf": "Agent-based macroeconomic models Systemic financial risk and policy simulation.pdf",
+      "page": 11,
+      "method": "search_for",
+      "matched": true,
+      "overlap": 1.0,
+      "bbox": [
+        0.1176,
+        0.7421,
+        0.3425,
+        0.756
+      ]
+    },
+    {
+      "idx": 6,
+      "domain": "economics",
+      "pdf": "Agent-based macroeconomic models Systemic financial risk and policy simulation.pdf",
+      "page": 10,
+      "method": "fuzzy_block",
+      "matched": true,
+      "overlap": 1.0,
+      "bbox": [
+        0.4969,
+        0.5196,
+        0.8824,
+        0.5463
+      ]
+    },
+    {
+      "idx": 7,
+      "domain": "economics",
+      "pdf": "Agent-based macroeconomic models Systemic financial risk and policy simulation.pdf",
+      "page": 9,
+      "method": "search_for",
+      "matched": true,
+      "overlap": 0.9524,
+      "bbox": [
+        0.1176,
+        0.7896,
+        0.8825,
+        0.8147
+      ]
+    },
+    {
+      "idx": 8,
+      "domain": "economics",
+      "pdf": "Agent-based macroeconomic models Systemic financial risk and policy simulation.pdf",
+      "page": 6,
+      "method": "search_for",
+      "matched": true,
+      "overlap": 1.0,
+      "bbox": [
+        0.1176,
+        0.2305,
+        0.475,
+        0.2445
+      ]
+    },
+    {
+      "idx": 9,
+      "domain": "electronics",
+      "pdf": "Analysis_and_Application_of_Analog_Electronic.pdf",
+      "page": 17,
+      "method": "search_for",
+      "matched": true,
+      "overlap": 1.0,
+      "bbox": [
+        0.1333,
+        0.085,
+        0.9243,
+        0.1191
+      ]
+    },
+    {
+      "idx": 10,
+      "domain": "electronics",
+      "pdf": "Analog_Front-End_ASIC_for_Compact_Silicon_Photomultiplier_Sensor_Interfaces_in_Mixed-Signal_Systems.pdf",
+      "page": 4,
+      "method": "search_for",
+      "matched": false,
+      "overlap": 0.6667,
+      "bbox": [
+        0.4979,
+        0.2108,
+        0.8461,
+        0.2227
+      ]
+    },
+    {
+      "idx": 11,
+      "domain": "electronics",
+      "pdf": "Analysis_and_Application_of_Analog_Electronic.pdf",
+      "page": 15,
+      "method": "search_for",
+      "matched": true,
+      "overlap": 1.0,
+      "bbox": [
+        0.0758,
+        0.3885,
+        0.9243,
+        0.4226
+      ]
+    },
+    {
+      "idx": 12,
+      "domain": "electronics",
+      "pdf": "Analysis_and_Application_of_Analog_Electronic.pdf",
+      "page": 17,
+      "method": "search_for",
+      "matched": true,
+      "overlap": 1.0,
+      "bbox": [
+        0.2121,
+        0.1961,
+        0.9243,
+        0.2302
+      ]
+    },
+    {
+      "idx": 13,
+      "domain": "it",
+      "pdf": "A_Comprehensive_Survey_on_Word_Representation_Models_From_Classical_to_State-Of-The-Art_Word_Representation_Language_Models.pdf",
+      "page": 2,
+      "method": "search_for",
+      "matched": true,
+      "overlap": 0.75,
+      "bbox": [
+        0.4626,
+        0.1469,
+        0.7956,
+        0.1608
+      ]
+    },
+    {
+      "idx": 14,
+      "domain": "it",
+      "pdf": "An_Analysis_of_Attention_Mechanisms_The_Case_of.pdf",
+      "page": 3,
+      "method": "search_for",
+      "matched": true,
+      "overlap": 1.0,
+      "bbox": [
+        0.121,
+        0.6542,
+        0.4876,
+        0.6832
+      ]
+    },
+    {
+      "idx": 15,
+      "domain": "it",
+      "pdf": "A_Comprehensive_Survey_on_Word_Representation_Models_From_Classical_to_State-Of-The-Art_Word_Representation_Language_Models.pdf",
+      "page": 4,
+      "method": "search_for",
+      "matched": false,
+      "overlap": 0.6,
+      "bbox": [
+        0.5278,
+        0.1223,
+        0.8385,
+        0.136
+      ]
+    },
+    {
+      "idx": 16,
+      "domain": "it",
+      "pdf": "Applications_of_Natural_Language_Processing_in_Software_Engineering_A_Systematic_Mapping_Study.pdf",
+      "page": 3,
+      "method": "search_for",
+      "matched": true,
+      "overlap": 1.0,
+      "bbox": [
+        0.5147,
+        0.5715,
+        0.8862,
+        0.6017
+      ]
+    },
+    {
+      "idx": 17,
+      "domain": "law",
+      "pdf": "A stimulus to define informatics and health information technology.pdf",
+      "page": 2,
+      "method": "search_for",
+      "matched": false,
+      "overlap": 0.6667,
+      "bbox": [
+        0.3295,
+        0.4223,
+        0.6813,
+        0.439
+      ]
+    },
+    {
+      "idx": 18,
+      "domain": "law",
+      "pdf": "A stimulus to define informatics and health information technology.pdf",
+      "page": 2,
+      "method": "search_for",
+      "matched": true,
+      "overlap": 1.0,
+      "bbox": [
+        0.1569,
+        0.3004,
+        0.8593,
+        0.3345
+      ]
+    },
+    {
+      "idx": 19,
+      "domain": "law",
+      "pdf": "A stimulus to define informatics and health information technology.pdf",
+      "page": 8,
+      "method": "search_for",
+      "matched": true,
+      "overlap": 1.0,
+      "bbox": [
+        0.6867,
+        0.4003,
+        0.8023,
+        0.4175
+      ]
+    },
+    {
+      "idx": 20,
+      "domain": "law",
+      "pdf": "A Survey on Challenges and Advances in Natural Language Processing with a Focus on Legal Informatics and Low-Resource Languages.pdf",
+      "page": 1,
+      "method": "search_for",
+      "matched": true,
+      "overlap": 1.0,
+      "bbox": [
+        0.12,
+        0.2305,
+        0.82,
+        0.2564
+      ]
+    },
+    {
+      "idx": 21,
+      "domain": "math",
+      "pdf": "(Deep)_Learning_about_Elliptic_Curve.pdf",
+      "page": 14,
+      "method": "search_for",
+      "matched": true,
+      "overlap": 1.0,
+      "bbox": [
+        0.2202,
+        0.5511,
+        0.7874,
+        0.5901
+      ]
+    },
+    {
+      "idx": 22,
+      "domain": "math",
+      "pdf": "Abstract_Sheaf_Theory.pdf",
+      "page": 9,
+      "method": "search_for",
+      "matched": true,
+      "overlap": 1.0,
+      "bbox": [
+        0.5353,
+        0.2326,
+        0.7769,
+        0.2626
+      ]
+    },
+    {
+      "idx": 23,
+      "domain": "math",
+      "pdf": "Abstract_Sheaf_Theory.pdf",
+      "page": 13,
+      "method": "search_for",
+      "matched": true,
+      "overlap": 1.0,
+      "bbox": [
+        0.2071,
+        0.4854,
+        0.426,
+        0.5063
+      ]
+    },
+    {
+      "idx": 24,
+      "domain": "math",
+      "pdf": "(Deep)_Learning_about_Elliptic_Curve.pdf",
+      "page": 2,
+      "method": "search_for",
+      "matched": true,
+      "overlap": 1.0,
+      "bbox": [
+        0.2202,
+        0.2683,
+        0.7857,
+        0.2973
+      ]
+    },
+    {
+      "idx": 25,
+      "domain": "medicine",
+      "pdf": "AI in Medical Imaging Informatics Current Challenges and Future Directions.pdf",
+      "page": 6,
+      "method": "search_for",
+      "matched": true,
+      "overlap": 1.0,
+      "bbox": [
+        0.0709,
+        0.6938,
+        0.4935,
+        0.7215
+      ]
+    },
+    {
+      "idx": 26,
+      "domain": "medicine",
+      "pdf": "A Systematic Review and Meta-Analysis of Artificial Intelligence Tools in Medicine and Healthcare Applications, Considerations, Limitations, Motivatio.pdf",
+      "page": 5,
+      "method": "search_for",
+      "matched": true,
+      "overlap": 1.0,
+      "bbox": [
+        0.5119,
+        0.5073,
+        0.92,
+        0.536
+      ]
+    },
+    {
+      "idx": 27,
+      "domain": "medicine",
+      "pdf": "AI in Medical Imaging Informatics Current Challenges and Future Directions.pdf",
+      "page": 10,
+      "method": "search_for",
+      "matched": true,
+      "overlap": 1.0,
+      "bbox": [
+        0.0709,
+        0.6712,
+        0.4936,
+        0.6988
+      ]
+    },
+    {
+      "idx": 28,
+      "domain": "physics",
+      "pdf": "A critical moment in machine learning in medicine on reproducible and interpretable learning.pdf",
+      "page": 1,
+      "method": "search_for",
+      "matched": true,
+      "overlap": 0.9474,
+      "bbox": [
+        0.1177,
+        0.563,
+        0.886,
+        0.5913
+      ]
+    },
+    {
+      "idx": 29,
+      "domain": "physics",
+      "pdf": "A critical moment in machine learning in medicine on reproducible and interpretable learning.pdf",
+      "page": 2,
+      "method": "search_for",
+      "matched": false,
+      "overlap": 0.6667,
+      "bbox": [
+        0.2353,
+        0.8432,
+        0.4245,
+        0.8571
+      ]
+    },
+    {
+      "idx": 30,
+      "domain": "physics",
+      "pdf": "Observation_of_Gravitational_Waves_from_a_Binary_Black_Hole_Merger.pdf",
+      "page": 13,
+      "method": "search_for",
+      "matched": true,
+      "overlap": 1.0,
+      "bbox": [
+        0.1084,
+        0.6078,
+        0.4089,
+        0.6273
+      ]
+    }
+  ]
+}

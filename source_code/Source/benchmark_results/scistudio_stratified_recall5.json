@@ -1,0 +1,31 @@
+{
+  "n": 50,
+  "seed": 42,
+  "allocation": {
+    "agriculture": 8,
+    "economics": 8,
+    "electronics": 4,
+    "it": 4,
+    "law": 9,
+    "math": 4,
+    "medicine": 9,
+    "physics": 4
+  },
+  "hits_at_5": 30,
+  "recall_at_5_pct": 60.0,
+  "wilson_95_ci_pct": [
+    46.2,
+    72.4
+  ],
+  "mean_retrieval_sec": 5.92,
+  "per_domain": {
+    "agriculture": "5/8",
+    "economics": "6/8",
+    "electronics": "2/4",
+    "it": "4/4",
+    "law": "4/9",
+    "math": "4/4",
+    "medicine": "4/9",
+    "physics": "1/4"
+  }
+}
