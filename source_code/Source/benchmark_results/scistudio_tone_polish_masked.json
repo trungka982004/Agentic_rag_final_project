@@ -1,0 +1,193 @@
+{
+  "n": 30,
+  "exact_preserved": 30,
+  "exact_preservation_pct": 100.0,
+  "wilson_95_ci_pct": [
+    88.6,
+    100.0
+  ],
+  "any_katex_preserved": 30,
+  "mean_latency_sec": 38.49,
+  "samples": [
+    {
+      "idx": 0,
+      "exact": true,
+      "any_katex": true,
+      "latency_sec": 153.59
+    },
+    {
+      "idx": 1,
+      "exact": true,
+      "any_katex": true,
+      "latency_sec": 47.62
+    },
+    {
+      "idx": 2,
+      "exact": true,
+      "any_katex": true,
+      "latency_sec": 38.83
+    },
+    {
+      "idx": 3,
+      "exact": true,
+      "any_katex": true,
+      "latency_sec": 38.47
+    },
+    {
+      "idx": 4,
+      "exact": true,
+      "any_katex": true,
+      "latency_sec": 35.46
+    },
+    {
+      "idx": 5,
+      "exact": true,
+      "any_katex": true,
+      "latency_sec": 39.83
+    },
+    {
+      "idx": 6,
+      "exact": true,
+      "any_katex": true,
+      "latency_sec": 53.71
+    },
+    {
+      "idx": 7,
+      "exact": true,
+      "any_katex": true,
+      "latency_sec": 34.79
+    },
+    {
+      "idx": 8,
+      "exact": true,
+      "any_katex": true,
+      "latency_sec": 36.55
+    },
+    {
+      "idx": 9,
+      "exact": true,
+      "any_katex": true,
+      "latency_sec": 37.16
+    },
+    {
+      "idx": 10,
+      "exact": true,
+      "any_katex": true,
+      "latency_sec": 51.79
+    },
+    {
+      "idx": 11,
+      "exact": true,
+      "any_katex": true,
+      "latency_sec": 43.88
+    },
+    {
+      "idx": 12,
+      "exact": true,
+      "any_katex": true,
+      "latency_sec": 43.27
+    },
+    {
+      "idx": 13,
+      "exact": true,
+      "any_katex": true,
+      "latency_sec": 44.97
+    },
+    {
+      "idx": 14,
+      "exact": true,
+      "any_katex": true,
+      "latency_sec": 33.83
+    },
+    {
+      "idx": 15,
+      "exact": true,
+      "any_katex": true,
+      "latency_sec": 31.9
+    },
+    {
+      "idx": 16,
+      "exact": true,
+      "any_katex": true,
+      "latency_sec": 33.58
+    },
+    {
+      "idx": 17,
+      "exact": true,
+      "any_katex": true,
+      "latency_sec": 38.18
+    },
+    {
+      "idx": 18,
+      "exact": true,
+      "any_katex": true,
+      "latency_sec": 28.83
+    },
+    {
+      "idx": 19,
+      "exact": true,
+      "any_katex": true,
+      "latency_sec": 24.52
+    },
+    {
+      "idx": 20,
+      "exact": true,
+      "any_katex": true,
+      "latency_sec": 27.87
+    },
+    {
+      "idx": 21,
+      "exact": true,
+      "any_katex": true,
+      "latency_sec": 24.54
+    },
+    {
+      "idx": 22,
+      "exact": true,
+      "any_katex": true,
+      "latency_sec": 25.21
+    },
+    {
+      "idx": 23,
+      "exact": true,
+      "any_katex": true,
+      "latency_sec": 23.01
+    },
+    {
+      "idx": 24,
+      "exact": true,
+      "any_katex": true,
+      "latency_sec": 26.81
+    },
+    {
+      "idx": 25,
+      "exact": true,
+      "any_katex": true,
+      "latency_sec": 24.96
+    },
+    {
+      "idx": 26,
+      "exact": true,
+      "any_katex": true,
+      "latency_sec": 23.99
+    },
+    {
+      "idx": 27,
+      "exact": true,
+      "any_katex": true,
+      "latency_sec": 27.72
+    },
+    {
+      "idx": 28,
+      "exact": true,
+      "any_katex": true,
+      "latency_sec": 22.75
+    },
+    {
+      "idx": 29,
+      "exact": true,
+      "any_katex": true,
+      "latency_sec": 37.1
+    }
+  ]
+}
