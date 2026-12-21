@@ -1,0 +1,13 @@
+venv/
+.venv/
+__pycache__/
+*.pyc
+frontend/
+data/
+db/
+benchmark_results/
+temp_assets/
+.git/
+*.zip
+*.log
+

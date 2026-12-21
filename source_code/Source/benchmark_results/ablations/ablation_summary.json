@@ -1,0 +1,46 @@
+{
+  "proposed_abstain_prompt": {
+    "n": 500,
+    "q_cov_mean": 0.6791,
+    "faithfulness_mean": 0.3165,
+    "faithfulness_std": 0.4072,
+    "answer_relevance_mean": 0.3412,
+    "answer_relevance_std": 0.4494,
+    "refusal_pct": 60.0,
+    "avg_words": 176.5,
+    "latency_mean_sec": 8.0
+  },
+  "advanced_no_abstain_prompt": {
+    "n": 500,
+    "q_cov_mean": 0.6771,
+    "faithfulness_mean": 0.4324,
+    "faithfulness_std": 0.3644,
+    "answer_relevance_mean": 0.5516,
+    "answer_relevance_std": 0.4543,
+    "refusal_pct": 0.0,
+    "avg_words": 375.7,
+    "latency_mean_sec": 3.04
+  },
+  "proposed_no_phase2": {
+    "n": 500,
+    "q_cov_mean": 0.6407,
+    "faithfulness_mean": 0.396,
+    "faithfulness_std": 0.3661,
+    "answer_relevance_mean": 0.4902,
+    "answer_relevance_std": 0.4403,
+    "refusal_pct": 0.0,
+    "avg_words": 414.8,
+    "latency_mean_sec": 4.1
+  },
+  "proposed_no_gate": {
+    "n": 500,
+    "q_cov_mean": 0.6412,
+    "faithfulness_mean": 0.3904,
+    "faithfulness_std": 0.3614,
+    "answer_relevance_mean": 0.4896,
+    "answer_relevance_std": 0.438,
+    "refusal_pct": 0.0,
+    "avg_words": 420.1,
+    "latency_mean_sec": 5.96
+  }
+}

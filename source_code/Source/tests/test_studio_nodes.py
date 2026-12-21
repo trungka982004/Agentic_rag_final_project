@@ -10,7 +10,9 @@ from agent.studio_nodes import (
     literature_matrix_node,
     citation_suggest_node,
     tone_polish_node,
-    reviewer2_audit_node
+    reviewer2_audit_node,
+    _mask_katex_formulas,
+    _restore_katex_formulas,
 )
 from agent.studio_graph import create_studio_agent_graph, route_studio_task
 
@@ -41,6 +43,20 @@ class TestAcademicStudioNodes(unittest.TestCase):
         graph = create_studio_agent_graph()
         self.assertIsNotNone(graph)
         self.assertTrue(hasattr(graph, "invoke"))
+
+    def test_katex_placeholder_masking_and_restoration(self):
+        """Verify deterministic KaTeX masking preserves inline, display, and equation/align environments."""
+        sample = (
+            "Using $S_{0}(q,d) = \\alpha \\cdot \\text{RRF}(d)$, $$E = mc^2$$, "
+            "\\(a+b\\), \\[c=d\\], \\begin{equation}x=1\\end{equation}, and \\begin{align}y&=2\\end{align}."
+        )
+        masked, formulas = _mask_katex_formulas(sample)
+        self.assertEqual(len(formulas), 6)
+        for idx in range(6):
+            self.assertIn(f"[[KATEX_{idx}]]", masked)
+        self.assertNotIn("$S_{0}", masked)
+        restored = _restore_katex_formulas(masked, formulas)
+        self.assertEqual(restored, sample)
 
 if __name__ == "__main__":
     unittest.main()

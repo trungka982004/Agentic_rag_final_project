@@ -1,0 +1,29 @@
+{
+  "live_studio_unittest_exit": 0,
+  "live_studio_unittest_tail": [
+    "Verify tone polish node elevates draft text into formal scientific prose. ... 2026-12-10 19:05:40,591 - INFO - Executing studio node: tone_polish_node",
+    "2026-12-10 19:05:45,603 - INFO - HTTP Request: POST http://127.0.0.1:11434/api/chat \"HTTP/1.1 200 OK\"",
+    "ok",
+    "",
+    "----------------------------------------------------------------------",
+    "Ran 3 tests in 5.750s",
+    "",
+    "OK"
+  ],
+  "tone_polisher_katex": {
+    "n": 30,
+    "katex_preserved": 1,
+    "katex_preservation_pct": 3.33,
+    "mean_latency_sec": 0.902
+  },
+  "citation_recall_at_5": {
+    "n": 50,
+    "hits_at_5": 46,
+    "recall_at_5_pct": 92.0,
+    "mean_retrieval_sec": 0.202
+  },
+  "full_stack_memory": {
+    "process_rss_mb": 890.14,
+    "gpu_vram": "NVIDIA GeForce RTX 5080, 6574 MiB, 16303 MiB"
+  }
+}
