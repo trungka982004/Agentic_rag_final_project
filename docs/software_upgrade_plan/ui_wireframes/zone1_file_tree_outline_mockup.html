@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SciStudio Zone 1 Mockup — File Tree &amp; File Outline</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .tree-scroll::-webkit-scrollbar { width: 5px; }
+    .tree-scroll::-webkit-scrollbar-track { background: transparent; }
+    .tree-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 9999px; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-4 md:p-6">
+  <div class="max-w-6xl mx-auto space-y-4">
+    <!-- Top Banner -->
+    <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">UI Mockup</span>
+          <h1 class="text-base md:text-lg font-semibold">Zone 1: Project File Tree &amp; Dynamic Outline</h1>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)] mt-1">
+          Kết hợp cấu trúc File Tree chuẩn Overleaf (<code>main.tex</code>, <code>sections/</code>, <code>figures/</code>, <code>references.bib</code>) với Academic-Aware Outline &amp; Grounding Badges của SciStudio.
+        </p>
+      </div>
+      <div class="flex items-center gap-2 text-xs">
+        <span class="text-[var(--muted-foreground)]">Chế độ hiển thị:</span>
+        <div class="inline-flex rounded-md border border-[var(--border)] bg-[var(--card)] p-0.5">
+          <button id="btn-mode-academic" onclick="setDisplayMode('academic')" class="px-2.5 py-1 rounded text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer transition-colors">
+            Academic Title
+          </button>
+          <button id="btn-mode-tex" onclick="setDisplayMode('tex')" class="px-2.5 py-1 rounded text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition-colors">
+            LaTeX (.tex)
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Interactive Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+      <!-- LEFT: ZONE 1 SIDEBAR MOCKUP (Realistic ~300px width) -->
+      <div class="md:col-span-5 lg:col-span-4 flex justify-center md:justify-start">
+        <aside class="w-full max-w-[320px] h-[640px] flex flex-col rounded-xl border border-[var(--card-border)] bg-[var(--sidebar)] shadow-sm overflow-hidden select-none">
+          <!-- Project Header -->
+          <div class="p-3.5 border-b border-[var(--border)] bg-[var(--card)]">
+            <div class="flex items-center justify-between gap-2 mb-1.5">
+              <div class="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[var(--primary)]">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>
+                <span>Academic Studio</span>
+              </div>
+              <button onclick="showToast('Thu gọn Zone 1 Sidebar')" title="Collapse sidebar" class="p-1 rounded hover:bg-[var(--accent)] text-[var(--muted-foreground)] cursor-pointer">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>
+              </button>
+            </div>
+            <div class="text-sm font-semibold truncate" title="Adaptive Multi-Domain Agentic RAG">
+              Adaptive Multi-Domain Agentic RAG
+            </div>
+            <div class="mt-2 flex flex-wrap items-center gap-2 text-xs">
+              <span class="px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] font-mono text-xs">ieee_conference</span>
+              <span id="total-words" class="font-mono text-[var(--muted-foreground)]">3,420 words</span>
+            </div>
+          </div>
+
+          <!-- TẦNG 1: PROJECT FILE TREE -->
+          <div class="flex-1 flex flex-col min-h-0">
+            <div class="px-3 py-2 flex items-center justify-between border-b border-[var(--border)] bg-[var(--sidebar)]">
+              <span class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Project Files</span>
+              <div class="flex items-center gap-1">
+                <button onclick="toggleAddSection()" title="Add new section" class="p-1 rounded hover:bg-[var(--accent)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+                </button>
+                <button onclick="showToast('Mở hộp thoại Upload Figure (PNG/PDF/SVG)')" title="Upload figure" class="p-1 rounded hover:bg-[var(--accent)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="flex-1 overflow-y-auto tree-scroll p-2 space-y-1 text-xs">
+              <!-- main.tex -->
+              <button onclick="selectSpecialFile('main')" id="file-main" class="w-full flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-[var(--accent)] text-left cursor-pointer transition-colors">
+                <div class="flex items-center gap-2 min-w-0">
+                  <svg class="w-3.5 h-3.5 shrink-0 text-[var(--primary)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                  <span class="font-mono truncate">main.tex</span>
+                </div>
+                <span class="px-1.5 py-0.5 rounded text-xs font-medium bg-[var(--accent)] text-[var(--primary)]">Main</span>
+              </button>
+
+              <!-- Folder: sections/ -->
+              <div>
+                <button onclick="toggleFolder('sections')" class="w-full flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-[var(--accent)] font-medium text-[var(--foreground)] cursor-pointer">
+                  <div class="flex items-center gap-1.5">
+                    <svg id="chevron-sections" class="w-3.5 h-3.5 text-[var(--muted-foreground)] transition-transform rotate-90" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+                    <svg class="w-3.5 h-3.5 text-[var(--warning)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                    <span>sections/</span>
+                  </div>
+                  <span id="section-count" class="font-mono text-xs text-[var(--muted-foreground)]">6</span>
+                </button>
+
+                <!-- Sections List -->
+                <div id="folder-sections" class="pl-3 mt-0.5 space-y-0.5 border-l border-[var(--border)] ml-3.5">
+                  <!-- Rendered by JS -->
+                </div>
+
+                <!-- Inline Add Section Form -->
+                <form id="add-section-form" onsubmit="handleAddSection(event)" class="hidden ml-3.5 mt-1.5 p-2 rounded-md border border-[var(--border)] bg-[var(--card)] space-y-2">
+                  <input id="new-section-input" type="text" placeholder="e.g., 6. Limitations" class="w-full px-2 py-1 text-xs rounded border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] focus:outline-none focus:border-[var(--primary)]" />
+                  <div class="flex justify-end gap-1.5">
+                    <button type="button" onclick="toggleAddSection(false)" class="px-2 py-1 rounded text-xs text-[var(--muted-foreground)] hover:bg-[var(--accent)] cursor-pointer">Hủy</button>
+                    <button type="submit" class="px-2.5 py-1 rounded text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">Thêm</button>
+                  </div>
+                </form>
+              </div>
+
+              <!-- Folder: figures/ -->
+              <div>
+                <button onclick="toggleFolder('figures')" class="w-full flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-[var(--accent)] font-medium text-[var(--foreground)] cursor-pointer">
+                  <div class="flex items-center gap-1.5">
+                    <svg id="chevron-figures" class="w-3.5 h-3.5 text-[var(--muted-foreground)] transition-transform rotate-90" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+                    <svg class="w-3.5 h-3.5 text-[var(--link)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                    <span>figures/</span>
+                  </div>
+                  <span class="font-mono text-xs text-[var(--muted-foreground)]">3</span>
+                </button>
+                <div id="folder-figures" class="pl-3 mt-0.5 space-y-0.5 border-l border-[var(--border)] ml-3.5">
+                  <div class="group flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-[var(--accent)] cursor-pointer" onclick="copyFigureCmd('figures/fig1_arch.pdf')">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <svg class="w-3.5 h-3.5 shrink-0 text-[var(--muted-foreground)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                      <span class="truncate font-mono">fig1_arch.pdf</span>
+                    </div>
+                    <span class="opacity-0 group-hover:opacity-100 text-xs text-[var(--primary)] font-medium">Copy</span>
+                  </div>
+                  <div class="group flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-[var(--accent)] cursor-pointer" onclick="copyFigureCmd('figures/fig2_langgraph.png')">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <svg class="w-3.5 h-3.5 shrink-0 text-[var(--muted-foreground)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                      <span class="truncate font-mono">fig2_langgraph.png</span>
+                    </div>
+                    <span class="opacity-0 group-hover:opacity-100 text-xs text-[var(--primary)] font-medium">Copy</span>
+                  </div>
+                  <div class="group flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-[var(--accent)] cursor-pointer" onclick="copyFigureCmd('figures/ablation_chart.png')">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <svg class="w-3.5 h-3.5 shrink-0 text-[var(--muted-foreground)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                      <span class="truncate font-mono">ablation_chart.png</span>
+                    </div>
+                    <span class="opacity-0 group-hover:opacity-100 text-xs text-[var(--primary)] font-medium">Copy</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- references.bib -->
+              <button onclick="selectSpecialFile('bib')" id="file-bib" class="w-full flex items-center justify-between px-2 py-1.5 rounded-md hover:bg-[var(--accent)] text-left cursor-pointer transition-colors">
+                <div class="flex items-center gap-2 min-w-0">
+                  <svg class="w-3.5 h-3.5 shrink-0 text-[var(--success)]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+                  <span class="font-mono truncate">references.bib</span>
+                </div>
+                <span class="px-1.5 py-0.5 rounded text-xs font-mono bg-[var(--card)] border border-[var(--border)]">19</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- TẦNG 2: DYNAMIC FILE OUTLINE -->
+          <div class="h-[195px] flex flex-col border-t border-[var(--border)] bg-[var(--card)]">
+            <div class="px-3 py-2 flex items-center justify-between border-b border-[var(--border)]">
+              <span class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">File Outline</span>
+              <span id="outline-active-name" class="font-mono text-xs text-[var(--primary)] truncate max-w-[140px]">03_Methodology</span>
+            </div>
+            <div id="outline-list" class="flex-1 overflow-y-auto tree-scroll p-2 space-y-0.5 text-xs">
+              <!-- Rendered by JS -->
+            </div>
+          </div>
+
+          <!-- Footer Grounding Summary -->
+          <div class="px-3 py-2 border-t border-[var(--border)] bg-[var(--sidebar)] flex items-center justify-between text-xs">
+            <span class="text-[var(--muted-foreground)]">Grounding Integrity</span>
+            <span class="font-mono font-medium text-[var(--success)]">19 / 21 Verified</span>
+          </div>
+        </aside>
+      </div>
+
+      <!-- RIGHT: INTERACTIVE INSPECTOR & UX SPEC -->
+      <div class="md:col-span-7 lg:col-span-8 space-y-4">
+        <!-- Live Preview Box of What Happens in Zone 2 / Zone 3 -->
+        <div class="rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-4 space-y-3">
+          <div class="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
+            <div>
+              <h2 class="text-sm font-semibold">Mô phỏng Tương tác với Zone 2 (Canvas) &amp; Zone 3 (Verifier)</h2>
+              <p class="text-xs text-[var(--muted-foreground)]">Click các mục bên trái để xem cách Zone 1 điều phối Editor và AI Agent</p>
+            </div>
+            <span id="active-badge" class="px-2 py-1 rounded text-xs font-mono bg-[var(--accent)] text-[var(--primary)]">03_methodology.tex</span>
+          </div>
+
+          <div id="inspector-content" class="rounded-lg border border-[var(--border)] bg-[var(--background)] p-3.5 text-xs space-y-2.5 font-mono leading-relaxed">
+            <!-- Dynamic preview content -->
+          </div>
+        </div>
+
+        <!-- Key Improvements Grid -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-3.5 space-y-1.5">
+            <div class="flex items-center gap-2 text-xs font-semibold text-[var(--primary)]">
+              <span>1. Vá lỗi State &amp; CRUD đầy đủ</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+              Click biểu tượng <b>...</b> khi hover vào từng section trong <code>sections/</code> để thử <b>Rename</b>, <b>Move Up/Down</b>, <b>Audit (Reviewer-2)</b>, hoặc <b>Delete</b>. Nút <b>+</b> thêm section cập nhật ngay vào store mà không cần reload.
+            </p>
+          </div>
+
+          <div class="rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-3.5 space-y-1.5">
+            <div class="flex items-center gap-2 text-xs font-semibold text-[var(--link)]">
+              <span>2. Quản lý Figures &amp; Main.tex</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+              Hỗ trợ thư mục <code>figures/</code> để lưu biểu đồ/ảnh. Click vào tên ảnh để copy nhanh lệnh <code>\includegraphics{figures/...}</code> vào clipboard, sẵn sàng dán vào Editor.
+            </p>
+          </div>
+
+          <div class="rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-3.5 space-y-1.5">
+            <div class="flex items-center gap-2 text-xs font-semibold text-[var(--success)]">
+              <span>3. Grounding Status Badges</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+              Điểm vượt trội hơn Overleaf: mỗi section hiển thị ngay trạng thái kiểm chứng (ví dụ <code>✓ 6/6</code> xanh hoặc <code>! 2</code> vàng cho claim thiếu trích dẫn).
+            </p>
+          </div>
+
+          <div class="rounded-xl border border-[var(--card-border)] bg-[var(--card)] p-3.5 space-y-1.5">
+            <div class="flex items-center gap-2 text-xs font-semibold text-[var(--warning)]">
+              <span>4. Dynamic Sub-heading Outline</span>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+              Tầng dưới tự động parse <code>##</code> / <code>###</code> (hoặc <code>\subsection</code>) bên trong section đang chọn. Click để cuộn chính xác tới vị trí đó trong Zone 2.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 hidden px-3.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium shadow-lg z-50"></div>
+
+  <!-- Context Menu Dropdown -->
+  <div id="context-menu" class="fixed hidden w-48 rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-xl py-1 text-xs z-50">
+    <button onclick="contextAction('rename')" class="w-full px-3 py-1.5 text-left hover:bg-[var(--accent)] flex items-center gap-2 cursor-pointer">
+      <span>✏️ Đổi tên (Rename)</span>
+    </button>
+    <button onclick="contextAction('up')" class="w-full px-3 py-1.5 text-left hover:bg-[var(--accent)] flex items-center gap-2 cursor-pointer">
+      <span>⬆️ Di chuyển lên</span>
+    </button>
+    <button onclick="contextAction('down')" class="w-full px-3 py-1.5 text-left hover:bg-[var(--accent)] flex items-center gap-2 cursor-pointer">
+      <span>⬇️ Di chuyển xuống</span>
+    </button>
+    <div class="my-1 border-t border-[var(--border)]"></div>
+    <button onclick="contextAction('audit')" class="w-full px-3 py-1.5 text-left hover:bg-[var(--accent)] text-[var(--primary)] flex items-center gap-2 cursor-pointer">
+      <span>🤖 Audit Section (Reviewer-2)</span>
+    </button>
+    <button onclick="contextAction('delete')" class="w-full px-3 py-1.5 text-left hover:bg-[var(--accent)] text-[var(--error)] flex items-center gap-2 cursor-pointer">
+      <span>🗑️ Xóa section</span>
+    </button>
+  </div>
+
+  <script>
+    let displayMode = 'academic'; // 'academic' | 'tex'
+    let activeId = 'sec-3';
+    let activeHeadingIdx = 0;
+    let menuTargetId = null;
+
+    let sections = [
+      {
+        id: 'sec-0',
+        title: '0. Abstract',
+        texName: '00_abstract.tex',
+        words: 210,
+        verified: 2,
+        totalCites: 2,
+        headings: [
+          { level: 2, text: 'Background & Problem', line: 1 },
+          { level: 2, text: 'Key Contributions', line: 8 }
+        ],
+        preview: '## Abstract\n\nRetrieval-Augmented Generation (RAG) faces cross-domain semantic drift... \\cite{chen2024bge}'
+      },
+      {
+        id: 'sec-1',
+        title: '1. Introduction',
+        texName: '01_introduction.tex',
+        words: 680,
+        verified: 5,
+        totalCites: 5,
+        headings: [
+          { level: 2, text: '1.1 Domain Isolation Challenges', line: 3 },
+          { level: 2, text: '1.2 Primary Contributions', line: 19 }
+        ],
+        preview: '## 1. Introduction\n\n### 1.1 Domain Isolation Challenges\nScientific corpora across 8 domains exhibit distinct terminologies...'
+      },
+      {
+        id: 'sec-2',
+        title: '2. Related Work',
+        texName: '02_related_work.tex',
+        words: 740,
+        verified: 6,
+        totalCites: 7,
+        headings: [
+          { level: 2, text: '2.1 Hybrid Dense-Sparse RAG', line: 2 },
+          { level: 2, text: '2.2 Self-Corrective Agents', line: 18 }
+        ],
+        preview: '## 2. Related Work\n\n### 2.1 Hybrid Dense-Sparse RAG\nWeighted Reciprocal Rank Fusion combines BM25 and bge-m3... [1 claim missing citation]'
+      },
+      {
+        id: 'sec-3',
+        title: '3. Methodology',
+        texName: '03_methodology.tex',
+        words: 890,
+        verified: 4,
+        totalCites: 4,
+        headings: [
+          { level: 2, text: '3.1 Dual-Stage Retrieval', line: 4 },
+          { level: 3, text: 'Weighted RRF Formulation', line: 14 },
+          { level: 2, text: '3.2 LangGraph Self-Correction', line: 28 }
+        ],
+        preview: '## 3. Methodology\n\n### 3.1 Dual-Stage Retrieval\nLet S_dense and S_bm25 denote normalized retrieval scores...\n\n#### Weighted RRF Formulation\nRRF(d) = sum(1 / (k + rank(d)))'
+      },
+      {
+        id: 'sec-4',
+        title: '4. Experiments',
+        texName: '04_experiments.tex',
+        words: 620,
+        verified: 2,
+        totalCites: 3,
+        headings: [
+          { level: 2, text: '4.1 Benchmark Setup (618 PDFs)', line: 2 },
+          { level: 2, text: '4.2 Ablation & Latency', line: 21 }
+        ],
+        preview: '## 4. Experiments and Results\n\n### 4.1 Benchmark Setup (618 PDFs)\nEvaluated on RTX 5080 with Qwen2.5-7B local inference...'
+      },
+      {
+        id: 'sec-5',
+        title: '5. Conclusion',
+        texName: '05_conclusion.tex',
+        words: 280,
+        verified: 0,
+        totalCites: 0,
+        headings: [
+          { level: 2, text: 'Summary & Future Work', line: 1 }
+        ],
+        preview: '## 5. Conclusion\n\nSciStudio demonstrates zero-leak local academic authoring with verifiable bounding-box citations.'
+      }
+    ];
+
+    function setDisplayMode(mode) {
+      displayMode = mode;
+      const btnAc = document.getElementById('btn-mode-academic');
+      const btnTx = document.getElementById('btn-mode-tex');
+      if (mode === 'academic') {
+        btnAc.className = 'px-2.5 py-1 rounded text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer transition-colors';
+        btnTx.className = 'px-2.5 py-1 rounded text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition-colors';
+      } else {
+        btnTx.className = 'px-2.5 py-1 rounded text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer transition-colors';
+        btnAc.className = 'px-2.5 py-1 rounded text-xs font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer transition-colors';
+      }
+      render();
+    }
+
+    function toggleFolder(name) {
+      const el = document.getElementById('folder-' + name);
+      const chev = document.getElementById('chevron-' + name);
+      el.classList.toggle('hidden');
+      chev.classList.toggle('rotate-90');
+    }
+
+    function toggleAddSection(force) {
+      const form = document.getElementById('add-section-form');
+      const show = force !== undefined ? force : form.classList.contains('hidden');
+      form.classList.toggle('hidden', !show);
+      if (show) document.getElementById('new-section-input').focus();
+    }
+
+    function handleAddSection(e) {
+      e.preventDefault();
+      const input = document.getElementById('new-section-input');
+      const val = input.value.trim();
+      if (!val) return;
+      const newId = 'sec-' + Date.now();
+      const slug = val.toLowerCase().replace(/[^a-z0-9]+/g, '_') + '.tex';
+      sections.push({
+        id: newId,
+        title: val,
+        texName: slug,
+        words: 12,
+        verified: 0,
+        totalCites: 0,
+        headings: [{ level: 2, text: val, line: 1 }],
+        preview: `## ${val}\n\nWrite grounded academic content here...`
+      });
+      activeId = newId;
+      activeHeadingIdx = 0;
+      input.value = '';
+      toggleAddSection(false);
+      render();
+      showToast(`Đã thêm "${val}" và đồng bộ store!`);
+    }
+
+    function selectSection(id) {
+      activeId = id;
+      activeHeadingIdx = 0;
+      render();
+    }
+
+    function selectSpecialFile(type) {
+      activeId = type;
+      render();
+    }
+
+    function selectHeading(idx) {
+      activeHeadingIdx = idx;
+      render();
+      const sec = sections.find(s => s.id === activeId);
+      if (sec && sec.headings[idx]) {
+        showToast(`Zone 2 cuộn tới: "${sec.headings[idx].text}" (Line ${sec.headings[idx].line})`);
+      }
+    }
+
+    function openContextMenu(e, id) {
+      e.stopPropagation();
+      menuTargetId = id;
+      const menu = document.getElementById('context-menu');
+      menu.style.left = Math.min(e.clientX, window.innerWidth - 205) + 'px';
+      menu.style.top = Math.min(e.clientY, window.innerHeight - 180) + 'px';
+      menu.classList.remove('hidden');
+    }
+
+    function contextAction(action) {
+      document.getElementById('context-menu').classList.add('hidden');
+      const idx = sections.findIndex(s => s.id === menuTargetId);
+      if (idx === -1) return;
+      const sec = sections[idx];
+
+      if (action === 'rename') {
+        const next = prompt('Nhập tên section mới:', sec.title);
+        if (next && next.trim()) {
+          sec.title = next.trim();
+          showToast(`Đã đổi tên thành "${sec.title}"`);
+        }
+      } else if (action === 'up' && idx > 0) {
+        [sections[idx - 1], sections[idx]] = [sections[idx], sections[idx - 1]];
+        showToast(`Đã di chuyển "${sec.title}" lên trên`);
+      } else if (action === 'down' && idx < sections.length - 1) {
+        [sections[idx + 1], sections[idx]] = [sections[idx], sections[idx + 1]];
+        showToast(`Đã di chuyển "${sec.title}" xuống dưới`);
+      } else if (action === 'audit') {
+        showToast(`🤖 Đang chạy Reviewer-2 Audit cho "${sec.title}"...`);
+      } else if (action === 'delete') {
+        if (sections.length <= 1) {
+          showToast('Cần giữ lại ít nhất 1 section!');
+          return;
+        }
+        sections.splice(idx, 1);
+        if (activeId === sec.id) activeId = sections[0].id;
+        showToast(`Đã xóa "${sec.title}"`);
+      }
+      render();
+    }
+
+    function copyFigureCmd(path) {
+      const cmd = `\\includegraphics[width=0.9\\linewidth]{${path}}`;
+      navigator.clipboard?.writeText(cmd).catch(() => {});
+      showToast(`Đã copy: ${cmd}`);
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => t.classList.add('hidden'), 2600);
+    }
+
+    document.addEventListener('click', () => {
+      document.getElementById('context-menu').classList.add('hidden');
+    });
+
+    function render() {
+      const listEl = document.getElementById('folder-sections');
+      const totalWordsEl = document.getElementById('total-words');
+      const countEl = document.getElementById('section-count');
+
+      const totalWords = sections.reduce((sum, s) => sum + s.words, 0);
+      totalWordsEl.textContent = `${totalWords.toLocaleString()} words`;
+      countEl.textContent = sections.length;
+
+      // Special file active styles
+      document.getElementById('file-main').className =
+        'w-full flex items-center justify-between px-2 py-1.5 rounded-md text-left cursor-pointer transition-colors ' +
+        (activeId === 'main' ? 'bg-[var(--accent)] font-semibold' : 'hover:bg-[var(--accent)]');
+      document.getElementById('file-bib').className =
+        'w-full flex items-center justify-between px-2 py-1.5 rounded-md text-left cursor-pointer transition-colors ' +
+        (activeId === 'bib' ? 'bg-[var(--accent)] font-semibold' : 'hover:bg-[var(--accent)]');
+
+      // Sections list
+      listEl.innerHTML = sections.map(sec => {
+        const isActive = sec.id === activeId;
+        const label = displayMode === 'academic' ? sec.title : sec.texName;
+        let badge = '';
+        if (sec.totalCites > 0) {
+          if (sec.verified === sec.totalCites) {
+            badge = `<span class="text-xs font-mono text-[var(--success)]" title="All citations verified">✓${sec.verified}</span>`;
+          } else {
+            const missing = sec.totalCites - sec.verified;
+            badge = `<span class="text-xs font-mono text-[var(--warning)]" title="${missing} citation(s) unverified">!${missing}</span>`;
+          }
+        }
+        return `
+          <div onclick="selectSection('${sec.id}')" class="group flex items-center justify-between px-2 py-1.5 rounded-md cursor-pointer transition-colors ${isActive ? 'bg-[var(--accent)] font-semibold text-[var(--foreground)]' : 'text-[var(--muted-foreground)] hover:bg-[var(--accent)] hover:text-[var(--foreground)]'}">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <svg class="w-3.5 h-3.5 shrink-0 ${isActive ? 'text-[var(--primary)]' : ''}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+              <span class="truncate ${displayMode === 'tex' ? 'font-mono' : ''}">${label}</span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0 ml-1">
+              ${badge}
+              <span class="font-mono text-xs opacity-70 group-hover:hidden">${sec.words}w</span>
+              <button type="button" onclick="openContextMenu(event, '${sec.id}')" title="Section actions" class="hidden group-hover:inline-flex p-0.5 rounded hover:bg-[var(--card)] text-[var(--foreground)] cursor-pointer">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Outline & Inspector
+      const outlineList = document.getElementById('outline-list');
+      const outlineName = document.getElementById('outline-active-name');
+      const activeBadge = document.getElementById('active-badge');
+      const inspector = document.getElementById('inspector-content');
+
+      if (activeId === 'main') {
+        outlineName.textContent = 'main.tex';
+        activeBadge.textContent = 'main.tex (Root Entry)';
+        outlineList.innerHTML = `
+          <div class="px-2 py-1 text-[var(--muted-foreground)]">\\documentclass[conference]{IEEEtran}</div>
+          <div class="px-2 py-1 text-[var(--muted-foreground)]">\\begin{document}</div>
+          <div class="px-2 py-1 text-[var(--primary)]">\\input{sections/*} (${sections.length} files)</div>
+          <div class="px-2 py-1 text-[var(--muted-foreground)]">\\bibliography{references}</div>
+        `;
+        inspector.textContent = `\\documentclass[conference]{IEEEtran}\n\\title{Adaptive Multi-Domain Agentic RAG}\n\\begin{document}\n${sections.map(s => `  \\input{sections/${s.texName.replace('.tex', '')}}`).join('\n')}\n  \\bibliographystyle{IEEEtran}\n  \\bibliography{references}\n\\end{document}`;
+        return;
+      }
+
+      if (activeId === 'bib') {
+        outlineName.textContent = 'references.bib';
+        activeBadge.textContent = 'references.bib (19 BibTeX entries)';
+        outlineList.innerHTML = `
+          <div class="px-2 py-1 font-mono text-[var(--success)]">@article{chen2024bge}</div>
+          <div class="px-2 py-1 font-mono text-[var(--success)]">@inproceedings{lewis2020rag}</div>
+          <div class="px-2 py-1 font-mono text-[var(--success)]">@article{asai2023selfrag}</div>
+        `;
+        inspector.textContent = `@article{chen2024bge,\n  title={BGE M3-Embedding: Multi-Lingual, Multi-Functionality, Multi-Granularity},\n  author={Chen, Jianlv and Xiao, Shitao and Zhang, Peitian},\n  year={2024}\n}`;
+        return;
+      }
+
+      const activeSec = sections.find(s => s.id === activeId) || sections[0];
+      outlineName.textContent = displayMode === 'academic' ? activeSec.title : activeSec.texName;
+      activeBadge.textContent = `${activeSec.texName} — ${activeSec.words} words`;
+
+      outlineList.innerHTML = activeSec.headings.map((h, idx) => {
+        const indent = h.level === 3 ? 'pl-5' : 'pl-2';
+        const isSel = idx === activeHeadingIdx;
+        return `
+          <button onclick="selectHeading(${idx})" class="w-full flex items-center justify-between ${indent} pr-2 py-1 rounded text-left cursor-pointer transition-colors ${isSel ? 'bg-[var(--accent)] text-[var(--primary)] font-medium' : 'text-[var(--muted-foreground)] hover:bg-[var(--accent)] hover:text-[var(--foreground)]'}">
+            <span class="truncate">${h.level === 3 ? '└ ' : ''}${h.text}</span>
+            <span class="font-mono text-xs opacity-60">L${h.line}</span>
+          </button>
+        `;
+      }).join('');
+
+      inspector.textContent = activeSec.preview;
+    }
+
+    render();
+  </script>
+</body>
+</html>

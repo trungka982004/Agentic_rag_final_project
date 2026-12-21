@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SciStudio Zone 2 Mockup — Unified Full Document + Focus Section</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .thin-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+    .thin-scroll::-webkit-scrollbar-track { background: transparent; }
+    .thin-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 9999px; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-4 md:p-5">
+  <div class="max-w-6xl mx-auto space-y-3">
+    <!-- Top Context Banner -->
+    <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--border)]">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="px-2 py-0.5 rounded text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">UI Mockup v3</span>
+          <h1 class="text-base font-semibold">Zone 2: Unified Full Document (Chính) &amp; Focus Section (Tùy chọn)</h1>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+          <b>Full Document:</b> một trang Source liền mạch toàn bài (không tách hộp section, không hiện dropdown section). <b>Focus Section:</b> hiện bộ chọn section để cô lập cả Source &amp; Live.
+        </p>
+      </div>
+      <div class="flex items-center gap-2 text-xs">
+        <span id="server-load-badge" class="px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--card)] font-mono text-xs text-[var(--success)]">
+          Server Compile: Idle (0/2 workers)
+        </span>
+      </div>
+    </div>
+
+    <!-- ZONE 2 CONTAINER -->
+    <div class="rounded-xl border border-[var(--card-border)] bg-[var(--card)] shadow-sm overflow-hidden flex flex-col">
+      <!-- 1. TOP TOOLBAR -->
+      <div class="px-3.5 py-2 border-b border-[var(--border)] bg-[var(--sidebar)] flex flex-wrap items-center justify-between gap-2">
+        <!-- Left: Scope Toggle + Conditional Section Selector + Formatting -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex items-center gap-0.5 rounded-md border border-[var(--border)] bg-[var(--card)] p-0.5 text-xs">
+            <button id="scope-full" onclick="setScope('full')" class="px-2.5 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer">
+              📄 Full Document
+            </button>
+            <button id="scope-section" onclick="setScope('section')" class="px-2.5 py-1 rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">
+              🎯 Focus Section
+            </button>
+          </div>
+
+          <div class="inline-flex items-center gap-0.5 rounded-md border border-[var(--border)] bg-[var(--card)] p-0.5 text-xs">
+            <button onclick="insertSnippet('**bold**')" title="Bold" class="px-2 py-1 rounded hover:bg-[var(--accent)] font-bold cursor-pointer">B</button>
+            <button onclick="insertSnippet('*italic*')" title="Italic" class="px-2 py-1 rounded hover:bg-[var(--accent)] italic cursor-pointer">I</button>
+            <button onclick="insertSnippet('\n$$\n\\mathcal{L} = \\alpha \\mathcal{L}_{dense} + (1-\\alpha)\\mathcal{L}_{bm25}\n$$\n')" title="Insert Math" class="px-2 py-1 rounded hover:bg-[var(--accent)] text-[var(--primary)] font-mono cursor-pointer">Σ</button>
+            <button onclick="toggleCitePicker()" title="Insert Citation" class="px-2 py-1 rounded hover:bg-[var(--accent)] text-[var(--warning)] font-medium cursor-pointer">\cite{}</button>
+          </div>
+        </div>
+
+        <!-- Center: Write / Split / Preview -->
+        <div class="inline-flex items-center gap-0.5 rounded-md border border-[var(--border)] bg-[var(--card)] p-0.5 text-xs">
+          <button id="mode-write" onclick="setEditorMode('write')" class="px-2 py-1 rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">Write</button>
+          <button id="mode-split" onclick="setEditorMode('split')" class="px-2 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer">Split (KaTeX)</button>
+          <button id="mode-preview" onclick="setEditorMode('preview')" class="px-2 py-1 rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">Preview</button>
+        </div>
+
+        <!-- Right: Compile PDF -->
+        <div class="flex items-center gap-2 relative">
+          <span id="autosave-status" class="text-xs font-mono text-[var(--success)] hidden sm:inline">✓ Saved</span>
+          <div class="inline-flex rounded-md shadow-xs">
+            <button onclick="triggerCompile(false)" class="px-3 py-1.5 rounded-l-md bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-90 flex items-center gap-1.5 cursor-pointer">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              <span>Compile PDF</span>
+            </button>
+            <button onclick="toggleCompileMenu()" title="Compile Settings" class="px-2 py-1.5 rounded-r-md bg-[var(--primary)] text-[var(--primary-foreground)] border-l border-[var(--primary-foreground)]/25 hover:opacity-90 cursor-pointer text-xs">
+              ▾
+            </button>
+          </div>
+
+          <div id="compile-menu" class="hidden absolute right-0 top-10 w-64 rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-xl p-2 text-xs z-40 space-y-1.5">
+            <div class="font-semibold text-[var(--muted-foreground)] px-1.5 py-0.5 uppercase tracking-wider">Server-Safe Compile</div>
+            <label class="flex items-center justify-between px-1.5 py-1 rounded hover:bg-[var(--accent)] cursor-pointer">
+              <span>Auto-compile (10s debounce)</span>
+              <input id="autocompile-toggle" type="checkbox" onchange="toggleAutoCompile()" class="accent-[var(--primary)]" />
+            </label>
+            <div class="px-1.5 py-1 rounded bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)] leading-relaxed">
+              Mặc định <b>TẮT</b> để bảo vệ server. Khi bật, chỉ compile sau 10s ngừng gõ và bỏ qua nếu SHA-256 không đổi.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. MAIN SPLIT EDITOR (LEFT SOURCE / RIGHT LIVE PREVIEW) -->
+      <div id="canvas-grid" class="grid grid-cols-2 divide-x divide-[var(--border)] h-[520px]">
+        <!-- LEFT: SINGLE UNIFIED SOURCE PAGE -->
+        <div id="pane-write" class="flex flex-col bg-[var(--card)] relative min-h-0">
+          <div class="px-3.5 py-2 border-b border-[var(--border)] flex items-center justify-between text-xs shrink-0">
+            <span id="write-pane-label" class="font-mono font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+              Source (Full Document)
+            </span>
+            <button onclick="simulateSelectionAI()" class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-medium hover:bg-[var(--accent)] cursor-pointer">
+              ✨ Thử AI Diff
+            </button>
+          </div>
+
+          <!-- Section Dropbar (Only in Focus Section mode: top bar = selected section, below = source) -->
+          <div id="section-dropbar-wrap" class="hidden relative border-b border-[var(--border)] bg-[var(--sidebar)] shrink-0">
+            <button type="button" onclick="toggleDropbarMenu()" class="w-full px-3.5 py-2 flex items-center justify-between text-xs font-semibold text-[var(--foreground)] hover:bg-[var(--accent)] transition-colors cursor-pointer">
+              <div class="flex items-center gap-2">
+                <span id="dropbar-title">3. Methodology</span>
+                <span id="dropbar-tex" class="font-mono font-normal text-[var(--muted-foreground)]">03_methodology.tex</span>
+              </div>
+              <span class="text-[var(--muted-foreground)]">▾</span>
+            </button>
+            <div id="section-dropbar-menu" class="hidden absolute left-0 right-0 top-full z-40 border-b border-[var(--border)] bg-[var(--card)] shadow-xl divide-y divide-[var(--border)] text-xs">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- Unified Code Editor with Line Numbers -->
+          <div class="flex flex-1 overflow-hidden min-h-0">
+            <div id="line-numbers" class="py-3 px-2.5 bg-[var(--sidebar)] border-r border-[var(--border)] font-mono text-xs text-[var(--muted-foreground)] text-right select-none leading-6 overflow-hidden">
+            </div>
+            <textarea
+              id="unified-source"
+              oninput="onSourceInput()"
+              onscroll="syncLineScroll()"
+              class="flex-1 p-3 bg-transparent font-mono text-xs leading-6 text-[var(--foreground)] focus:outline-none resize-none thin-scroll"
+              spellcheck="false"
+            ></textarea>
+          </div>
+
+          <!-- Inline AI Diff Card -->
+          <div id="ai-diff-card" class="hidden m-3 rounded-lg border border-[var(--primary)]/40 bg-[var(--background)] p-3 text-xs space-y-2 shadow-md shrink-0">
+            <div class="flex items-center justify-between">
+              <span class="font-semibold text-[var(--primary)]">✨ AI Copilot — Polish Tone (Diff Preview)</span>
+              <span class="font-mono text-[var(--muted-foreground)]">Qwen2.5-7B Local</span>
+            </div>
+            <div class="p-2 rounded bg-[var(--card)] border border-[var(--border)] space-y-1 font-mono">
+              <div class="text-[var(--error)] line-through">- SciStudio combines dense bge-m3 embeddings with BM25 lexical scoring.</div>
+              <div class="text-[var(--success)]">+ SciStudio unifies dense bge-m3 representations with BM25 lexical matching to maximize recall.</div>
+            </div>
+            <div class="flex justify-end gap-2">
+              <button onclick="resolveDiff(false)" class="px-2.5 py-1 rounded border border-[var(--border)] hover:bg-[var(--accent)] cursor-pointer">Discard</button>
+              <button onclick="resolveDiff(true)" class="px-2.5 py-1 rounded bg-[var(--success)] text-white font-medium cursor-pointer">Accept</button>
+            </div>
+          </div>
+
+          <!-- Citation Picker -->
+          <div id="cite-picker" class="hidden absolute left-10 top-12 w-80 rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-xl p-2 text-xs z-40 space-y-1.5">
+            <div class="flex items-center justify-between px-1">
+              <span class="font-semibold text-[var(--muted-foreground)]">Chèn trích dẫn từ .bib</span>
+              <button onclick="toggleCitePicker()" class="text-[var(--muted-foreground)] cursor-pointer">✕</button>
+            </div>
+            <input id="cite-search" type="text" oninput="filterCites()" placeholder="Tìm theo tên bài hoặc key..." class="w-full px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] focus:outline-none focus:border-[var(--primary)]" />
+            <div id="cite-results" class="max-h-36 overflow-y-auto space-y-1"></div>
+          </div>
+        </div>
+
+        <!-- RIGHT: CLIENT-SIDE LIVE KATEX PREVIEW -->
+        <div id="pane-preview" class="flex flex-col bg-[var(--background)] min-h-0">
+          <div class="px-3.5 py-2 border-b border-[var(--border)] bg-[var(--card)] flex items-center justify-between text-xs shrink-0">
+            <span id="preview-pane-label" class="font-mono font-semibold uppercase tracking-wider text-[var(--primary)]">Live KaTeX Preview (Full Document)</span>
+            <span class="px-2 py-0.5 rounded-full bg-[var(--accent)] text-[var(--success)] font-mono text-xs">0% Server CPU</span>
+          </div>
+          <div id="preview-output" class="flex-1 p-5 text-sm leading-relaxed space-y-3 overflow-y-auto thin-scroll">
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. BOTTOM SERVER-SAFE COMPILE BAR -->
+      <div class="px-4 py-2 border-t border-[var(--border)] bg-[var(--sidebar)] flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div id="compile-log" class="font-mono text-[var(--muted-foreground)] truncate">
+          Ready · Chế độ chính: Full Document (1 trang source liền mạch toàn bài).
+        </div>
+        <div class="flex items-center gap-3 font-mono text-[var(--muted-foreground)] shrink-0">
+          <span id="hash-display">SHA-256: ...</span>
+          <span id="word-total">0 words</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-4 right-4 hidden px-3.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium shadow-lg z-50"></div>
+
+  <script>
+    let scopeMode = 'full'; // 'full' | 'section'
+    let editorMode = 'split';
+    let focusedSectionId = 'sec-3';
+    let lastCompiledHash = null;
+    let isCompiling = false;
+    let autoCompileEnabled = false;
+    let autoCompileTimer = null;
+
+    const sectionsData = {
+      'sec-0': '## 0. Abstract\nRetrieval-Augmented Generation (RAG) faces cross-domain semantic drift \\cite{chen2024bge}. We present SciStudio, a local-first Academic IDE.',
+      'sec-1': '## 1. Introduction\nScientific corpora across 8 domains exhibit distinct terminologies. Unlike cloud editors, SciStudio preserves pre-publication privacy.',
+      'sec-2': '## 2. Related Work\nHybrid retrieval combining BM25 and dense embeddings improves recall \\cite{lewis2020rag}. Self-reflective agents further reduce hallucinations \\cite{asai2023selfrag}.',
+      'sec-3': '## 3. Methodology\n### 3.1 Dual-Stage Retrieval\nSciStudio combines dense bge-m3 embeddings with BM25 lexical scoring \\cite{chen2024bge}.\n\n$$\nRRF(d) = sum w_r / (k + rank_r(d))\n$$',
+      'sec-4': '## 4. Experiments\n### 4.1 Benchmark Results\nEvaluated on 618 PDFs with Qwen2.5-7B local inference, achieving 94.8% precision.'
+    };
+
+    let fullDocumentText = Object.values(sectionsData).join('\n\n');
+
+    const bibRefs = [
+      { key: 'chen2024bge', title: 'BGE M3-Embedding: Multi-Lingual, Multi-Functionality' },
+      { key: 'lewis2020rag', title: 'Retrieval-Augmented Generation for Knowledge-Intensive NLP' },
+      { key: 'asai2023selfrag', title: 'Self-RAG: Learning to Retrieve, Generate, and Critique' }
+    ];
+
+    function simpleHash(str) {
+      let h = 0x811c9dc5;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 0x01000193);
+      }
+      return (h >>> 0).toString(16).padStart(8, '0');
+    }
+
+    const sectionMeta = {
+      'sec-0': { title: '0. Abstract', tex: '00_abstract.tex' },
+      'sec-1': { title: '1. Introduction', tex: '01_introduction.tex' },
+      'sec-2': { title: '2. Related Work', tex: '02_related_work.tex' },
+      'sec-3': { title: '3. Methodology', tex: '03_methodology.tex' },
+      'sec-4': { title: '4. Experiments', tex: '04_experiments.tex' }
+    };
+
+    function setScope(scope) {
+      scopeMode = scope;
+      const dropbarWrap = document.getElementById('section-dropbar-wrap');
+
+      document.getElementById('scope-full').className = scope === 'full'
+        ? 'px-2.5 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer'
+        : 'px-2.5 py-1 rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer';
+      document.getElementById('scope-section').className = scope === 'section'
+        ? 'px-2.5 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer'
+        : 'px-2.5 py-1 rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer';
+
+      if (scope === 'full') {
+        dropbarWrap.classList.add('hidden');
+        document.getElementById('section-dropbar-menu').classList.add('hidden');
+        document.getElementById('write-pane-label').textContent = 'Source (Full Document)';
+        document.getElementById('preview-pane-label').textContent = 'Live KaTeX Preview (Full Document)';
+      } else {
+        dropbarWrap.classList.remove('hidden');
+        updateDropbarUI();
+      }
+
+      loadEditorContent();
+    }
+
+    function updateDropbarUI() {
+      const meta = sectionMeta[focusedSectionId] || sectionMeta['sec-3'];
+      document.getElementById('dropbar-title').textContent = meta.title;
+      document.getElementById('dropbar-tex').textContent = meta.tex;
+      document.getElementById('write-pane-label').textContent = 'Source (Focus Section)';
+      document.getElementById('preview-pane-label').textContent = `Live KaTeX Preview (${meta.title})`;
+
+      document.getElementById('section-dropbar-menu').innerHTML = Object.entries(sectionMeta).map(([id, m]) => {
+        const active = id === focusedSectionId;
+        return `
+          <button type="button" onclick="onSelectSection('${id}')" class="w-full px-3.5 py-2 flex items-center justify-between text-left hover:bg-[var(--accent)] cursor-pointer ${active ? 'bg-[var(--accent)] font-semibold text-[var(--foreground)]' : 'text-[var(--muted-foreground)]'}">
+            <span>${m.title}</span>
+            <span class="font-mono text-xs opacity-75">${m.tex}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function toggleDropbarMenu() {
+      document.getElementById('section-dropbar-menu').classList.toggle('hidden');
+    }
+
+    function onSelectSection(id) {
+      focusedSectionId = id;
+      document.getElementById('section-dropbar-menu').classList.add('hidden');
+      updateDropbarUI();
+      loadEditorContent();
+    }
+
+    function loadEditorContent() {
+      const ta = document.getElementById('unified-source');
+      ta.value = scopeMode === 'full' ? fullDocumentText : (sectionsData[focusedSectionId] || '');
+      updateLineNumbers();
+      renderPreview(ta.value);
+      updateFooterStats();
+    }
+
+    function setEditorMode(mode) {
+      editorMode = mode;
+      const writePane = document.getElementById('pane-write');
+      const prevPane = document.getElementById('pane-preview');
+      const grid = document.getElementById('canvas-grid');
+
+      ['write', 'split', 'preview'].forEach(m => {
+        const b = document.getElementById('mode-' + m);
+        b.className = m === mode
+          ? 'px-2 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer'
+          : 'px-2 py-1 rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer';
+      });
+
+      if (mode === 'write') {
+        writePane.classList.remove('hidden');
+        prevPane.classList.add('hidden');
+        grid.className = 'grid grid-cols-1 h-[520px]';
+      } else if (mode === 'preview') {
+        writePane.classList.add('hidden');
+        prevPane.classList.remove('hidden');
+        grid.className = 'grid grid-cols-1 h-[520px]';
+      } else {
+        writePane.classList.remove('hidden');
+        prevPane.classList.remove('hidden');
+        grid.className = 'grid grid-cols-2 divide-x divide-[var(--border)] h-[520px]';
+      }
+    }
+
+    function onSourceInput() {
+      const val = document.getElementById('unified-source').value;
+      if (scopeMode === 'full') {
+        fullDocumentText = val;
+      } else {
+        sectionsData[focusedSectionId] = val;
+        fullDocumentText = Object.values(sectionsData).join('\n\n');
+      }
+
+      document.getElementById('autosave-status').textContent = '● Saving...';
+      document.getElementById('autosave-status').className = 'text-xs font-mono text-[var(--warning)] hidden sm:inline';
+      clearTimeout(window._saveT);
+      window._saveT = setTimeout(() => {
+        document.getElementById('autosave-status').textContent = '✓ Saved';
+        document.getElementById('autosave-status').className = 'text-xs font-mono text-[var(--success)] hidden sm:inline';
+      }, 700);
+
+      updateLineNumbers();
+      renderPreview(val);
+      updateFooterStats();
+
+      if (autoCompileEnabled) {
+        clearTimeout(autoCompileTimer);
+        document.getElementById('compile-log').textContent = 'Auto-compile đang chờ 10s sau khi bạn ngừng gõ...';
+        autoCompileTimer = setTimeout(() => triggerCompile(true), 2500);
+      }
+    }
+
+    function updateLineNumbers() {
+      const ta = document.getElementById('unified-source');
+      const count = ta.value.split('\n').length;
+      document.getElementById('line-numbers').innerHTML = Array.from({ length: count }, (_, i) => `<div>${i + 1}</div>`).join('');
+    }
+
+    function syncLineScroll() {
+      const ta = document.getElementById('unified-source');
+      document.getElementById('line-numbers').scrollTop = ta.scrollTop;
+    }
+
+    function updateFooterStats() {
+      document.getElementById('hash-display').textContent = 'SHA-256: ' + simpleHash(fullDocumentText);
+      const words = fullDocumentText.trim().split(/\s+/).filter(Boolean).length;
+      document.getElementById('word-total').textContent = `${words} words`;
+    }
+
+    function renderPreview(text) {
+      const prev = document.getElementById('preview-output');
+      const lines = text.split('\n');
+      let html = '';
+      let inMath = false;
+
+      lines.forEach(line => {
+        if (line.trim() === '$$') {
+          inMath = !inMath;
+          html += inMath
+            ? '<div class="my-2 p-2.5 rounded bg-[var(--card)] border border-[var(--border)] text-center font-serif italic">'
+            : '</div>';
+          return;
+        }
+        if (inMath) {
+          html += `<span class="text-[var(--primary)]">${line}</span>`;
+          return;
+        }
+        if (line.startsWith('## ')) {
+          html += `<h2 class="text-sm font-bold border-b border-[var(--border)] pb-1 pt-2 first:pt-0">${line.slice(3)}</h2>`;
+        } else if (line.startsWith('### ')) {
+          html += `<h3 class="text-xs font-semibold text-[var(--primary)] mt-1">${line.slice(4)}</h3>`;
+        } else if (line.trim()) {
+          const formatted = line.replace(/\\cite\{([^}]+)\}/g, (_, k) =>
+            `<button onclick="showToast('Zone 3 mở PDF cho ${k}')" class="inline-flex items-center px-1.5 py-0.5 mx-0.5 rounded bg-[var(--accent)] text-[var(--warning)] font-mono text-xs font-semibold hover:underline cursor-pointer">[${k}]</button>`
+          );
+          html += `<p class="text-xs leading-relaxed">${formatted}</p>`;
+        }
+      });
+
+      prev.innerHTML = html;
+    }
+
+    function insertSnippet(snippet) {
+      const ta = document.getElementById('unified-source');
+      const start = ta.selectionStart;
+      const end = ta.selectionEnd;
+      ta.value = ta.value.slice(0, start) + snippet + ta.value.slice(end);
+      ta.focus();
+      onSourceInput();
+    }
+
+    function toggleCompileMenu() {
+      document.getElementById('compile-menu').classList.toggle('hidden');
+    }
+
+    function toggleAutoCompile() {
+      autoCompileEnabled = document.getElementById('autocompile-toggle').checked;
+      showToast(autoCompileEnabled ? 'Đã bật Safe Auto-compile (10s debounce)' : 'Đã tắt Auto-compile');
+    }
+
+    function triggerCompile(isAuto) {
+      document.getElementById('compile-menu').classList.add('hidden');
+      const h = simpleHash(fullDocumentText);
+      const log = document.getElementById('compile-log');
+      const badge = document.getElementById('server-load-badge');
+
+      if (h === lastCompiledHash) {
+        log.innerHTML = `<span class="text-[var(--success)]">⚡ Cache Hit (SHA-256: ${h}) — Trả PDF ngay (0ms)!</span>`;
+        showToast('Cache Hit! Tiết kiệm 100% CPU server.');
+        return;
+      }
+      if (isCompiling) {
+        log.innerHTML = `<span class="text-[var(--warning)]">🛡️ Single-Flight: Hủy job cũ, giữ bản mới nhất!</span>`;
+        return;
+      }
+
+      isCompiling = true;
+      badge.textContent = 'Server Compile: Running (1/2 workers)';
+      badge.className = 'px-2.5 py-1 rounded-full border border-[var(--warning)] bg-[var(--card)] font-mono text-xs text-[var(--warning)]';
+      log.textContent = `${isAuto ? '[Auto-Safe]' : '[Manual]'} Đang biên dịch toàn văn bản bằng Tectonic...`;
+
+      setTimeout(() => {
+        isCompiling = false;
+        lastCompiledHash = h;
+        badge.textContent = 'Server Compile: Idle (0/2 workers)';
+        badge.className = 'px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--card)] font-mono text-xs text-[var(--success)]';
+        log.innerHTML = `<span class="text-[var(--success)]">✓ Biên dịch xong toàn văn bản (1.2s) · Cached SHA-256: ${h}</span>`;
+      }, 1000);
+    }
+
+    function simulateSelectionAI() {
+      document.getElementById('ai-diff-card').classList.remove('hidden');
+    }
+
+    function resolveDiff(accept) {
+      document.getElementById('ai-diff-card').classList.add('hidden');
+      if (accept) {
+        const ta = document.getElementById('unified-source');
+        ta.value = ta.value.replace(
+          'SciStudio combines dense bge-m3 embeddings with BM25 lexical scoring',
+          'SciStudio unifies dense bge-m3 representations with BM25 lexical matching to maximize recall'
+        );
+        onSourceInput();
+        showToast('Đã áp dụng bản sửa AI!');
+      } else {
+        showToast('Đã giữ nguyên văn bản gốc.');
+      }
+    }
+
+    function toggleCitePicker() {
+      const p = document.getElementById('cite-picker');
+      p.classList.toggle('hidden');
+      if (!p.classList.contains('hidden')) {
+        filterCites();
+        document.getElementById('cite-search').focus();
+      }
+    }
+
+    function filterCites() {
+      const q = document.getElementById('cite-search').value.toLowerCase();
+      document.getElementById('cite-results').innerHTML = bibRefs
+        .filter(r => r.key.toLowerCase().includes(q) || r.title.toLowerCase().includes(q))
+        .map(r => `
+          <button onclick="insertCitationKey('${r.key}')" class="w-full text-left px-2 py-1.5 rounded hover:bg-[var(--accent)] cursor-pointer">
+            <div class="font-mono font-semibold text-[var(--primary)]">\\cite{${r.key}}</div>
+            <div class="text-[var(--muted-foreground)] truncate">${r.title}</div>
+          </button>
+        `).join('');
+    }
+
+    function insertCitationKey(key) {
+      document.getElementById('cite-picker').classList.add('hidden');
+      insertSnippet(` \\cite{${key}}`);
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(window._tt);
+      window._tt = setTimeout(() => t.classList.add('hidden'), 2500);
+    }
+
+    loadEditorContent();
+  </script>
+</body>
+</html>

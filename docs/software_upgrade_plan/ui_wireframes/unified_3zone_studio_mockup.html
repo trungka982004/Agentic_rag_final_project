@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SciStudio Unified 3-Zone IDE Mockup</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    .thin-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+    .thin-scroll::-webkit-scrollbar-track { background: transparent; }
+    .thin-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 9999px; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-3 md:p-4">
+  <div class="max-w-[1400px] mx-auto space-y-2.5">
+    <!-- Top App Header -->
+    <header class="rounded-xl border border-[var(--card-border)] bg-[var(--card)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-xs">
+      <div class="flex items-center gap-3 min-w-0">
+        <span class="px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold">SciStudio IDE</span>
+        <span class="text-sm font-semibold truncate">Adaptive Multi-Domain Agentic RAG</span>
+        <span class="hidden sm:inline px-1.5 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] font-mono text-xs text-[var(--muted-foreground)]">IEEEtran</span>
+      </div>
+
+      <div class="flex items-center gap-2 relative">
+        <button id="btn-reopen-z1" onclick="toggleZone1(true)" class="hidden px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--background)] text-xs hover:bg-[var(--accent)] cursor-pointer">
+          ☰ Outline
+        </button>
+        <button id="btn-reopen-z3" onclick="toggleZone3(true)" class="hidden px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--background)] text-xs hover:bg-[var(--accent)] cursor-pointer">
+          ◫ Output / Verifier
+        </button>
+
+        <span id="compile-status-pill" class="hidden md:inline px-2.5 py-1 rounded-full border border-[var(--border)] bg-[var(--background)] font-mono text-xs text-[var(--success)]">
+          Compile: Idle (SHA-256)
+        </span>
+
+        <div class="inline-flex rounded-md shadow-xs">
+          <button onclick="triggerCompile()" class="px-3 py-1.5 rounded-l-md bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-90 flex items-center gap-1.5 cursor-pointer">
+            <span>▶ Compile PDF</span>
+          </button>
+          <button onclick="document.getElementById('compile-menu').classList.toggle('hidden')" class="px-2 py-1.5 rounded-r-md bg-[var(--primary)] text-[var(--primary-foreground)] border-l border-[var(--primary-foreground)]/25 hover:opacity-90 text-xs cursor-pointer">
+            ▾
+          </button>
+        </div>
+
+        <button onclick="showToast('Đóng gói Overleaf ZIP (main.tex + sections/ + figures/ + references.bib)')" class="px-2.5 py-1.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-xs font-medium hover:bg-[var(--accent)] cursor-pointer">
+          Export Overleaf
+        </button>
+
+        <!-- Compile Dropdown -->
+        <div id="compile-menu" class="hidden absolute right-0 top-10 w-64 rounded-lg border border-[var(--border)] bg-[var(--card)] shadow-xl p-2.5 text-xs z-50 space-y-1.5">
+          <div class="font-semibold text-[var(--muted-foreground)] uppercase tracking-wider">Server-Safe Compile</div>
+          <label class="flex items-center justify-between py-1 cursor-pointer">
+            <span>Auto-compile (10s debounce)</span>
+            <input id="autocompile-chk" type="checkbox" onchange="showToast(this.checked ? 'Bật Safe Auto-compile' : 'Tắt Auto-compile (Khuyên dùng)')" class="accent-[var(--primary)]" />
+          </label>
+          <div class="p-2 rounded bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)]">
+            Mặc định <b>TẮT</b> để tránh quá tải server. Dùng <b>⚡ Live KaTeX</b> ở Zone 3 khi đang gõ.
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- 3-ZONE WORKSPACE -->
+    <div class="flex rounded-xl border border-[var(--card-border)] bg-[var(--card)] shadow-sm overflow-hidden h-[610px]">
+      <!-- ZONE 1: FILE TREE & OUTLINE -->
+      <aside id="zone-1" class="w-[235px] shrink-0 border-r border-[var(--border)] bg-[var(--sidebar)] flex flex-col select-none">
+        <div class="px-3 py-2 border-b border-[var(--border)] flex items-center justify-between text-xs">
+          <span class="font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Project Files</span>
+          <button onclick="toggleZone1(false)" title="Collapse Zone 1" class="px-1.5 py-0.5 rounded hover:bg-[var(--accent)] text-[var(--muted-foreground)] cursor-pointer">«</button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto thin-scroll p-2 space-y-1 text-xs">
+          <div onclick="setScope('full'); showToast('Đang mở main.tex (Full Document)')" class="px-2 py-1.5 rounded bg-[var(--accent)] font-semibold flex items-center justify-between cursor-pointer">
+            <span class="font-mono">📄 main.tex</span>
+            <span class="text-[var(--primary)] font-medium">Main</span>
+          </div>
+
+          <div class="px-2 py-1 font-medium text-[var(--foreground)] mt-1">📂 figures/</div>
+          <div class="pl-3 border-l border-[var(--border)] ml-3 space-y-0.5">
+            <div onclick="showToast('Copied: \\includegraphics{figures/fig1_arch.pdf}')" class="px-2 py-1 rounded hover:bg-[var(--accent)] font-mono text-[var(--muted-foreground)] truncate cursor-pointer">🖼️ fig1_arch.pdf</div>
+            <div onclick="showToast('Copied: \\includegraphics{figures/fig2_langgraph.png}')" class="px-2 py-1 rounded hover:bg-[var(--accent)] font-mono text-[var(--muted-foreground)] truncate cursor-pointer">🖼️ fig2_langgraph.png</div>
+          </div>
+
+          <div onclick="switchZone3Tab('bibtex')" class="px-2 py-1.5 rounded hover:bg-[var(--accent)] flex items-center justify-between cursor-pointer mt-1">
+            <span class="font-mono">📚 references.bib</span>
+            <span class="font-mono text-[var(--muted-foreground)]">19</span>
+          </div>
+          <div onclick="showToast('IEEEtran.cls (Template Style)')" class="px-2 py-1 rounded hover:bg-[var(--accent)] font-mono text-[var(--muted-foreground)] truncate cursor-pointer">
+            ⚙️ IEEEtran.cls
+          </div>
+        </div>
+
+        <!-- Global File Outline (Parsed from main.tex) -->
+        <div class="h-[250px] border-t border-[var(--border)] bg-[var(--card)] flex flex-col">
+          <div class="px-3 py-1.5 border-b border-[var(--border)] flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">
+            <span>File Outline</span>
+            <span class="font-mono font-normal text-[var(--primary)]">main.tex</span>
+          </div>
+          <div id="z1-outline" class="flex-1 overflow-y-auto thin-scroll p-2 space-y-0.5 text-xs"></div>
+        </div>
+      </aside>
+
+      <!-- ZONE 2: CLEAN SOURCE EDITOR (NO REDUNDANT LIVE WHEN ZONE 3 IS OPEN) -->
+      <main id="zone-2" class="flex-1 min-w-0 flex flex-col bg-[var(--card)]">
+        <!-- Zone 2 Toolbar -->
+        <div class="px-3.5 py-2 border-b border-[var(--border)] bg-[var(--sidebar)] flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+          <div class="flex items-center gap-2">
+            <div class="inline-flex rounded-md border border-[var(--border)] bg-[var(--card)] p-0.5">
+              <button id="scope-full" onclick="setScope('full')" class="px-2.5 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer">📄 Full Document</button>
+              <button id="scope-section" onclick="setScope('section')" class="px-2.5 py-1 rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">🎯 Focus Section</button>
+            </div>
+            <div class="hidden sm:inline-flex rounded-md border border-[var(--border)] bg-[var(--card)] p-0.5">
+              <button onclick="insertSnippet('**bold**')" class="px-2 py-1 rounded hover:bg-[var(--accent)] font-bold cursor-pointer">B</button>
+              <button onclick="insertSnippet('*italic*')" class="px-2 py-1 rounded hover:bg-[var(--accent)] italic cursor-pointer">I</button>
+              <button onclick="insertSnippet('\n$$\nRRF(d) = \\sum \\frac{w_r}{k + rank_r(d)}\n$$\n')" class="px-2 py-1 rounded hover:bg-[var(--accent)] text-[var(--primary)] font-mono cursor-pointer">Σ</button>
+              <button onclick="insertSnippet(' \\cite{chen2024bge}')" class="px-2 py-1 rounded hover:bg-[var(--accent)] text-[var(--warning)] font-medium cursor-pointer">\cite{}</button>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <!-- Only shown when Zone 3 is closed! -->
+            <button id="z2-fallback-split" onclick="toggleZ2FallbackSplit()" class="hidden px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--background)] font-medium hover:bg-[var(--accent)] cursor-pointer">
+              ◫ Split Live KaTeX
+            </button>
+            <button onclick="document.getElementById('z2-ai-diff').classList.toggle('hidden')" class="px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)] font-medium hover:bg-[var(--accent)] cursor-pointer">
+              ✨ AI Diff
+            </button>
+            <span id="z2-save-state" class="font-mono text-[var(--success)]">✓ Saved</span>
+          </div>
+        </div>
+
+        <!-- Focus Section Dropbar (Only visible in Focus Section mode) -->
+        <div id="z2-dropbar-wrap" class="hidden relative border-b border-[var(--border)] bg-[var(--sidebar)] shrink-0">
+          <button type="button" onclick="document.getElementById('z2-dropbar-menu').classList.toggle('hidden')" class="w-full px-3.5 py-2 flex items-center justify-between text-xs font-semibold hover:bg-[var(--accent)] cursor-pointer">
+            <div>
+              <span id="z2-dropbar-title">3. Methodology</span>
+              <span id="z2-dropbar-tex" class="ml-2 font-mono font-normal text-[var(--muted-foreground)]">03_methodology.tex</span>
+            </div>
+            <span class="text-[var(--muted-foreground)]">▾</span>
+          </button>
+          <div id="z2-dropbar-menu" class="hidden absolute left-0 right-0 top-full z-40 border-b border-[var(--border)] bg-[var(--card)] shadow-xl divide-y divide-[var(--border)] text-xs"></div>
+        </div>
+
+        <!-- Zone 2 Body (Single Source Column, or Fallback Split if Zone 3 closed) -->
+        <div id="z2-body" class="flex-1 min-h-0 grid grid-cols-1 divide-x divide-[var(--border)]">
+          <div class="flex flex-col min-h-0">
+            <div class="flex flex-1 overflow-hidden min-h-0">
+              <div id="z2-lines" class="py-3 px-2.5 bg-[var(--sidebar)] border-r border-[var(--border)] font-mono text-xs text-[var(--muted-foreground)] text-right select-none leading-6 overflow-hidden"></div>
+              <textarea id="z2-source" oninput="onSourceChange()" onscroll="document.getElementById('z2-lines').scrollTop=this.scrollTop" class="flex-1 p-3 bg-transparent font-mono text-xs leading-6 text-[var(--foreground)] focus:outline-none resize-none thin-scroll" spellcheck="false"></textarea>
+            </div>
+
+            <!-- Inline AI Diff -->
+            <div id="z2-ai-diff" class="hidden m-3 rounded-lg border border-[var(--primary)]/40 bg-[var(--background)] p-3 text-xs space-y-2 shadow-md shrink-0">
+              <div class="flex justify-between font-semibold text-[var(--primary)]">
+                <span>✨ AI Copilot — Polish Tone (Diff Preview)</span>
+                <span class="font-mono text-[var(--muted-foreground)] font-normal">Qwen2.5-7B</span>
+              </div>
+              <div class="p-2 rounded bg-[var(--card)] border border-[var(--border)] font-mono space-y-1">
+                <div class="text-[var(--error)] line-through">- SciStudio combines dense bge-m3 embeddings with BM25 lexical scoring.</div>
+                <div class="text-[var(--success)]">+ SciStudio unifies dense bge-m3 representations with BM25 lexical matching.</div>
+              </div>
+              <div class="flex justify-end gap-2">
+                <button onclick="document.getElementById('z2-ai-diff').classList.add('hidden')" class="px-2.5 py-1 rounded border border-[var(--border)] cursor-pointer">Discard</button>
+                <button onclick="acceptAiDiff()" class="px-2.5 py-1 rounded bg-[var(--success)] text-white font-medium cursor-pointer">Accept</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Fallback Live Preview inside Zone 2 (only visible if Zone 3 is closed & user toggles Split) -->
+          <div id="z2-fallback-preview" class="hidden p-4 overflow-y-auto thin-scroll bg-[var(--background)] text-xs space-y-2"></div>
+        </div>
+      </main>
+
+      <!-- ZONE 3: UNIFIED OUTPUT, VERIFIER, COPILOT & BIBTEX -->
+      <aside id="zone-3" class="w-[430px] shrink-0 border-l border-[var(--border)] bg-[var(--sidebar)] flex flex-col">
+        <!-- Zone 3 Tabs -->
+        <div class="px-2.5 py-2 border-b border-[var(--border)] bg-[var(--card)] flex items-center justify-between gap-1 shrink-0">
+          <div class="inline-flex rounded-md border border-[var(--border)] bg-[var(--sidebar)] p-0.5 text-xs">
+            <button id="z3-tab-preview" onclick="switchZone3Tab('preview')" class="px-2 py-1 rounded bg-[var(--card)] text-[var(--foreground)] font-semibold shadow-2xs cursor-pointer">Preview/PDF</button>
+            <button id="z3-tab-verifier" onclick="switchZone3Tab('verifier')" class="px-2 py-1 rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">Verifier</button>
+            <button id="z3-tab-copilot" onclick="switchZone3Tab('copilot')" class="px-2 py-1 rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">AI Copilot</button>
+            <button id="z3-tab-bibtex" onclick="switchZone3Tab('bibtex')" class="px-2 py-1 rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">BibTeX</button>
+          </div>
+          <button onclick="toggleZone3(false)" title="Close Zone 3" class="px-1.5 py-1 rounded hover:bg-[var(--accent)] text-[var(--muted-foreground)] text-xs cursor-pointer">✕</button>
+        </div>
+
+        <!-- TAB 1: PREVIEW / PAPER PDF -->
+        <div id="z3-panel-preview" class="flex-1 flex flex-col min-h-0">
+          <div class="px-3 py-1.5 border-b border-[var(--border)] bg-[var(--background)] flex items-center justify-between text-xs shrink-0">
+            <div class="inline-flex rounded border border-[var(--border)] bg-[var(--card)] p-0.5">
+              <button id="out-live" onclick="setOutputMode('live')" class="px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer">⚡ Live KaTeX</button>
+              <button id="out-pdf" onclick="setOutputMode('pdf')" class="px-2 py-0.5 rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">📄 Paper PDF</button>
+            </div>
+            <span id="out-badge" class="font-mono text-xs text-[var(--success)]">0% Server CPU</span>
+          </div>
+
+          <div id="z3-live-output" class="flex-1 p-4 overflow-y-auto thin-scroll bg-[var(--background)] text-xs space-y-2.5"></div>
+
+          <div id="z3-pdf-output" class="hidden flex-1 p-4 overflow-y-auto thin-scroll bg-[var(--background)] space-y-3">
+            <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 shadow-sm space-y-3 text-xs">
+              <div class="text-center border-b border-[var(--border)] pb-2.5">
+                <div class="font-serif font-bold text-sm">Adaptive Multi-Domain Agentic RAG</div>
+                <div class="text-[var(--muted-foreground)] mt-0.5">IEEEtran Camera-Ready Preprint · Compiled via Tectonic</div>
+              </div>
+              <div class="grid grid-cols-2 gap-3 font-serif text-xs leading-relaxed text-[var(--foreground)]">
+                <div>
+                  <b>Abstract—</b> Retrieval-Augmented Generation (RAG) faces cross-domain semantic drift [1]. We present SciStudio...
+                </div>
+                <div>
+                  <b>III. Methodology—</b> SciStudio combines dense bge-m3 embeddings with BM25 lexical scoring [1].
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: PDF VERIFIER (BOUNDING BOX) -->
+        <div id="z3-panel-verifier" class="hidden flex-1 flex flex-col min-h-0">
+          <div class="px-3 py-1.5 border-b border-[var(--border)] bg-[var(--background)] flex items-center justify-between text-xs shrink-0">
+            <span id="ver-doc-name" class="font-mono font-semibold truncate">chen2024bge.pdf · p. 3</span>
+            <span class="px-2 py-0.5 rounded bg-[var(--accent)] text-[var(--success)] font-mono">✓ Grounded</span>
+          </div>
+          <div class="flex-1 p-4 overflow-y-auto thin-scroll bg-[var(--background)]">
+            <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 space-y-3 text-xs leading-relaxed">
+              <div class="font-semibold text-[var(--muted-foreground)]">BGE M3-Embedding Technical Report (Page 3)</div>
+              <p class="text-[var(--muted-foreground)]">Section 2.2 Multi-Functionality Retrieval Architecture...</p>
+              <div class="p-2.5 rounded border-2 border-[var(--warning)] bg-[var(--accent)] relative">
+                <span class="absolute -top-2.5 left-2 px-1.5 rounded bg-[var(--warning)] text-black font-mono text-xs font-semibold">Matched Span</span>
+                "...bge-m3 supports dense retrieval, multi-vector retrieval, and sparse lexical matching within a unified embedding framework..."
+              </div>
+              <p class="text-[var(--muted-foreground)]">Empirical benchmarks show significant gains across multilingual and cross-domain corpora.</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 3: AI COPILOT -->
+        <div id="z3-panel-copilot" class="hidden flex-1 flex flex-col p-3.5 gap-3 overflow-y-auto thin-scroll bg-[var(--background)] text-xs">
+          <div class="flex flex-wrap gap-1.5">
+            <button onclick="showToast('Đang tìm trích dẫn từ 618 PDF...')" class="px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--accent)] cursor-pointer">🔍 Find Citations</button>
+            <button onclick="showToast('Đang tạo Literature Matrix...')" class="px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--accent)] cursor-pointer">📊 Literature Matrix</button>
+            <button onclick="showToast('Đang chạy Reviewer-2 Audit...')" class="px-2.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] hover:bg-[var(--accent)] cursor-pointer">🛡️ Reviewer-2</button>
+          </div>
+          <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-3 space-y-2">
+            <div class="font-semibold text-[var(--primary)]">Copilot Suggestion</div>
+            <p class="text-[var(--muted-foreground)] leading-relaxed">
+              Đoạn <b>3.1 Dual-Stage Retrieval</b> có thể bổ sung thêm trích dẫn <code>\cite{lewis2020rag}</code> để làm rõ nền tảng RAG gốc.
+            </p>
+            <button onclick="insertSnippet(' \\cite{lewis2020rag}')" class="px-2.5 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer">
+              + Insert into Zone 2
+            </button>
+          </div>
+          <input type="text" placeholder="Hỏi kho 618 PDF (Enter để gửi)..." class="mt-auto w-full px-3 py-2 rounded-md border border-[var(--border)] bg-[var(--card)] focus:outline-none focus:border-[var(--primary)]" />
+        </div>
+
+        <!-- TAB 4: BIBTEX -->
+        <div id="z3-panel-bibtex" class="hidden flex-1 flex flex-col p-3.5 gap-2.5 overflow-y-auto thin-scroll bg-[var(--background)] text-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold">Project References (19)</span>
+            <button onclick="showToast('Mở form thêm BibTeX / DOI')" class="px-2 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">+ Add BibTeX</button>
+          </div>
+          <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-2.5 space-y-1">
+            <div class="flex justify-between font-mono font-semibold text-[var(--primary)]">
+              <span>chen2024bge</span>
+              <span class="text-[var(--success)]">Cited 2x</span>
+            </div>
+            <div class="text-[var(--muted-foreground)]">BGE M3-Embedding: Multi-Lingual, Multi-Functionality (2024)</div>
+          </div>
+          <div class="rounded-lg border border-[var(--border)] bg-[var(--card)] p-2.5 space-y-1">
+            <div class="flex justify-between font-mono font-semibold text-[var(--primary)]">
+              <span>lewis2020rag</span>
+              <span class="text-[var(--success)]">Cited 1x</span>
+            </div>
+            <div class="text-[var(--muted-foreground)]">Retrieval-Augmented Generation for Knowledge-Intensive NLP (NeurIPS 2020)</div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-4 right-4 hidden px-3.5 py-2 rounded-lg border border-[var(--border)] bg-[var(--card)] text-xs font-medium shadow-lg z-50"></div>
+
+  <script>
+    let scopeMode = 'full';
+    let focusedSec = 'sec-3';
+    let z3Open = true;
+    let z2FallbackSplit = false;
+    let lastHash = null;
+
+    const secs = [
+      { id: 'sec-0', title: '0. Abstract', tex: '00_abstract.tex', badge: '✓2', ok: true, content: '## 0. Abstract\nRetrieval-Augmented Generation (RAG) faces cross-domain semantic drift \\cite{chen2024bge}.' },
+      { id: 'sec-1', title: '1. Introduction', tex: '01_introduction.tex', badge: '✓5', ok: true, content: '## 1. Introduction\nScientific corpora across 8 domains exhibit distinct terminologies.' },
+      { id: 'sec-2', title: '2. Related Work', tex: '02_related_work.tex', badge: '!1', ok: false, content: '## 2. Related Work\nHybrid retrieval combining BM25 and dense embeddings improves recall \\cite{lewis2020rag}.' },
+      { id: 'sec-3', title: '3. Methodology', tex: '03_methodology.tex', badge: '✓4', ok: true, content: '## 3. Methodology\n### 3.1 Dual-Stage Retrieval\nSciStudio combines dense bge-m3 embeddings with BM25 lexical scoring \\cite{chen2024bge}.\n\n$$\nRRF(d) = sum w_r / (k + rank_r(d))\n$$' },
+      { id: 'sec-4', title: '4. Experiments', tex: '04_experiments.tex', badge: '✓2', ok: true, content: '## 4. Experiments\nEvaluated on 618 PDFs with Qwen2.5-7B local inference (94.8% precision).' }
+    ];
+
+    let fullText = secs.map(s => s.content).join('\n\n');
+
+    function simpleHash(str) {
+      let h = 0x811c9dc5;
+      for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+      return (h >>> 0).toString(16).padStart(8, '0');
+    }
+
+    function renderZone1() {
+      const outlineHtml = secs.map(s => {
+        const isSecActive = s.id === focusedSec;
+        const lines = s.content.split('\n');
+        const subHeadings = lines
+          .filter(l => l.startsWith('### '))
+          .map(h => h.replace(/^###\s*/, ''));
+
+        return `
+          <div class="space-y-0.5">
+            <button type="button" onclick="jumpToOutline('${s.id}', '')" class="w-full px-2 py-1 rounded text-left flex items-center justify-between cursor-pointer ${isSecActive ? 'bg-[var(--accent)] font-semibold text-[var(--foreground)]' : 'text-[var(--foreground)] hover:bg-[var(--accent)]'}">
+              <span class="truncate">${s.title}</span>
+              <span class="font-mono text-xs ${s.ok ? 'text-[var(--success)]' : 'text-[var(--warning)]'}">${s.badge}</span>
+            </button>
+            ${subHeadings.map(sub => `
+              <button type="button" onclick="jumpToOutline('${s.id}', '${sub.replace(/'/g, "\\'")}')" class="w-full pl-5 pr-2 py-0.5 rounded text-left text-[var(--muted-foreground)] hover:bg-[var(--accent)] hover:text-[var(--foreground)] truncate cursor-pointer">
+                └ ${sub}
+              </button>
+            `).join('')}
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('z1-outline').innerHTML = outlineHtml;
+    }
+
+    function jumpToOutline(secId, subHeading) {
+      focusedSec = secId;
+      renderZone1();
+      if (scopeMode === 'section') {
+        updateDropbar();
+        loadEditor();
+      }
+      const ta = document.getElementById('z2-source');
+      const targetText = subHeading ? `### ${subHeading}` : (secs.find(s => s.id === secId)?.title || '');
+      const idx = ta.value.indexOf(targetText);
+      if (idx !== -1) {
+        ta.focus();
+        ta.setSelectionRange(idx, idx + targetText.length);
+        const lineNum = ta.value.slice(0, idx).split('\n').length;
+        ta.scrollTop = Math.max(0, (lineNum - 2) * 24);
+      }
+      showToast(`Nhảy tới: ${subHeading || secs.find(s => s.id === secId)?.title}`);
+    }
+
+    function selectSection(id) {
+      focusedSec = id;
+      document.getElementById('z2-dropbar-menu').classList.add('hidden');
+      renderZone1();
+      if (scopeMode === 'section') {
+        updateDropbar();
+        loadEditor();
+      } else {
+        showToast(`Đã chọn ${secs.find(s => s.id === id)?.title}`);
+      }
+    }
+
+    function setScope(mode) {
+      scopeMode = mode;
+      document.getElementById('scope-full').className = mode === 'full'
+        ? 'px-2.5 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer'
+        : 'px-2.5 py-1 rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer';
+      document.getElementById('scope-section').className = mode === 'section'
+        ? 'px-2.5 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer'
+        : 'px-2.5 py-1 rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer';
+
+      const wrap = document.getElementById('z2-dropbar-wrap');
+      if (mode === 'full') {
+        wrap.classList.add('hidden');
+      } else {
+        wrap.classList.remove('hidden');
+        updateDropbar();
+      }
+      loadEditor();
+    }
+
+    function updateDropbar() {
+      const cur = secs.find(s => s.id === focusedSec) || secs[0];
+      document.getElementById('z2-dropbar-title').textContent = cur.title;
+      document.getElementById('z2-dropbar-tex').textContent = cur.tex;
+      document.getElementById('z2-dropbar-menu').innerHTML = secs.map(s => `
+        <button onclick="selectSection('${s.id}')" class="w-full px-3.5 py-2 flex justify-between text-left hover:bg-[var(--accent)] cursor-pointer ${s.id === focusedSec ? 'bg-[var(--accent)] font-semibold' : ''}">
+          <span>${s.title}</span>
+          <span class="font-mono text-[var(--muted-foreground)]">${s.tex}</span>
+        </button>
+      `).join('');
+    }
+
+    function loadEditor() {
+      const ta = document.getElementById('z2-source');
+      const cur = secs.find(s => s.id === focusedSec) || secs[0];
+      ta.value = scopeMode === 'full' ? fullText : cur.content;
+      updateLinesAndPreview(ta.value);
+    }
+
+    function onSourceChange() {
+      const val = document.getElementById('z2-source').value;
+      if (scopeMode === 'full') {
+        fullText = val;
+      } else {
+        const cur = secs.find(s => s.id === focusedSec);
+        if (cur) cur.content = val;
+        fullText = secs.map(s => s.content).join('\n\n');
+      }
+      document.getElementById('z2-save-state').textContent = '✓ Saved';
+      updateLinesAndPreview(val);
+    }
+
+    function updateLinesAndPreview(text) {
+      const lines = text.split('\n').length;
+      document.getElementById('z2-lines').innerHTML = Array.from({ length: lines }, (_, i) => `<div>${i + 1}</div>`).join('');
+
+      let html = '';
+      let inMath = false;
+      text.split('\n').forEach(line => {
+        if (line.trim() === '$$') {
+          inMath = !inMath;
+          html += inMath ? '<div class="my-2 p-2.5 rounded bg-[var(--card)] border border-[var(--border)] text-center font-serif italic">' : '</div>';
+          return;
+        }
+        if (inMath) { html += `<span class="text-[var(--primary)]">${line}</span>`; return; }
+        if (line.startsWith('## ')) html += `<h2 class="text-sm font-bold border-b border-[var(--border)] pb-1 pt-2 first:pt-0">${line.slice(3)}</h2>`;
+        else if (line.startsWith('### ')) html += `<h3 class="text-xs font-semibold text-[var(--primary)] mt-1">${line.slice(4)}</h3>`;
+        else if (line.trim()) {
+          const fmt = line.replace(/\\cite\{([^}]+)\}/g, (_, k) =>
+            `<button onclick="verifyCitation('${k}')" class="inline-flex px-1.5 py-0.5 mx-0.5 rounded bg-[var(--accent)] text-[var(--warning)] font-mono text-xs font-semibold hover:underline cursor-pointer">[${k}]</button>`
+          );
+          html += `<p class="leading-relaxed">${fmt}</p>`;
+        }
+      });
+
+      document.getElementById('z3-live-output').innerHTML = html;
+      document.getElementById('z2-fallback-preview').innerHTML = html;
+    }
+
+    function verifyCitation(key) {
+      toggleZone3(true);
+      switchZone3Tab('verifier');
+      document.getElementById('ver-doc-name').textContent = `${key}.pdf · p. 3`;
+      showToast(`Đang mở PDF Verifier cho \\cite{${key}}`);
+    }
+
+    function switchZone3Tab(tab) {
+      ['preview', 'verifier', 'copilot', 'bibtex'].forEach(t => {
+        document.getElementById('z3-panel-' + t).classList.toggle('hidden', t !== tab);
+        document.getElementById('z3-tab-' + t).className = t === tab
+          ? 'px-2 py-1 rounded bg-[var(--card)] text-[var(--foreground)] font-semibold shadow-2xs cursor-pointer'
+          : 'px-2 py-1 rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer';
+      });
+    }
+
+    function setOutputMode(mode) {
+      document.getElementById('z3-live-output').classList.toggle('hidden', mode !== 'live');
+      document.getElementById('z3-pdf-output').classList.toggle('hidden', mode !== 'pdf');
+      document.getElementById('out-live').className = mode === 'live'
+        ? 'px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer'
+        : 'px-2 py-0.5 rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer';
+      document.getElementById('out-pdf').className = mode === 'pdf'
+        ? 'px-2 py-0.5 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer'
+        : 'px-2 py-0.5 rounded text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer';
+      document.getElementById('out-badge').textContent = mode === 'live' ? '0% Server CPU' : 'Tectonic PDF';
+    }
+
+    function triggerCompile() {
+      const h = simpleHash(fullText);
+      const pill = document.getElementById('compile-status-pill');
+      toggleZone3(true);
+      switchZone3Tab('preview');
+      setOutputMode('pdf');
+
+      if (h === lastHash) {
+        pill.textContent = `Cache Hit (0ms · ${h})`;
+        showToast('⚡ Cache Hit! Trả PDF ngay không chạy Tectonic.');
+        return;
+      }
+      pill.textContent = 'Compiling (1/2)...';
+      setTimeout(() => {
+        lastHash = h;
+        pill.textContent = `Compiled 1.1s (${h})`;
+        showToast('✓ Biên dịch xong Paper PDF!');
+      }, 800);
+    }
+
+    function toggleZone1(open) {
+      document.getElementById('zone-1').classList.toggle('hidden', !open);
+      document.getElementById('btn-reopen-z1').classList.toggle('hidden', open);
+    }
+
+    function toggleZone3(open) {
+      z3Open = open;
+      document.getElementById('zone-3').classList.toggle('hidden', !open);
+      document.getElementById('btn-reopen-z3').classList.toggle('hidden', open);
+      document.getElementById('z2-fallback-split').classList.toggle('hidden', open);
+      if (open && z2FallbackSplit) {
+        z2FallbackSplit = false;
+        document.getElementById('z2-fallback-preview').classList.add('hidden');
+        document.getElementById('z2-body').className = 'flex-1 min-h-0 grid grid-cols-1 divide-x divide-[var(--border)]';
+      }
+    }
+
+    function toggleZ2FallbackSplit() {
+      z2FallbackSplit = !z2FallbackSplit;
+      document.getElementById('z2-fallback-preview').classList.toggle('hidden', !z2FallbackSplit);
+      document.getElementById('z2-body').className = z2FallbackSplit
+        ? 'flex-1 min-h-0 grid grid-cols-2 divide-x divide-[var(--border)]'
+        : 'flex-1 min-h-0 grid grid-cols-1 divide-x divide-[var(--border)]';
+    }
+
+    function insertSnippet(s) {
+      const ta = document.getElementById('z2-source');
+      const st = ta.selectionStart;
+      ta.value = ta.value.slice(0, st) + s + ta.value.slice(ta.selectionEnd);
+      ta.focus();
+      onSourceChange();
+    }
+
+    function acceptAiDiff() {
+      document.getElementById('z2-ai-diff').classList.add('hidden');
+      const ta = document.getElementById('z2-source');
+      ta.value = ta.value.replace(
+        'SciStudio combines dense bge-m3 embeddings with BM25 lexical scoring',
+        'SciStudio unifies dense bge-m3 representations with BM25 lexical matching'
+      );
+      onSourceChange();
+      showToast('Đã áp dụng bản sửa AI!');
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(window._tt);
+      window._tt = setTimeout(() => t.classList.add('hidden'), 2500);
+    }
+
+    renderZone1();
+    loadEditor();
+  </script>
+</body>
+</html>
