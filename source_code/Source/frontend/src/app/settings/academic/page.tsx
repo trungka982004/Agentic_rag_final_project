@@ -1,10 +1,22 @@
 'use client';
 
-// Stitch screen: "Academic Integration"
-// 2x2 grid: Zotero (connected), Mendeley (connected), Google Scholar (disconnected), ORCID ID (form)
-
-import { useState } from 'react';
+import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
+import {
+  Badge,
+  Button,
+  Card,
+  Input,
+} from '@/components/ui';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Link2,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+  Unlink,
+} from 'lucide-react';
 
 interface ServiceCardProps {
   id: string;
@@ -20,131 +32,166 @@ interface ServiceCardProps {
   isProcessing?: boolean;
 }
 
-const Toggle = ({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) => (
-  <label className="toggle" style={{ cursor: 'pointer' }}>
-    <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} />
-    <span className="toggle-slider" />
-  </label>
-);
+function Switch({
+  checked,
+  onChange,
+  label,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+      className={[
+        'relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]',
+        checked ? 'bg-[var(--primary)]' : 'bg-[var(--border-default)]',
+      ].join(' ')}
+    >
+      <span
+        className={[
+          'pointer-events-none inline-block h-3.5 w-3.5 rounded-full bg-white shadow-sm transition-transform',
+          checked ? 'translate-x-4' : 'translate-x-0.5',
+        ].join(' ')}
+      />
+    </button>
+  );
+}
 
-function ServiceCard({ id, logo, name, status, account, lastSync, description, onSync, onDisconnect, onConnect, isProcessing }: ServiceCardProps) {
+function ServiceCard({
+  id,
+  logo,
+  name,
+  status,
+  account,
+  lastSync,
+  description,
+  onSync,
+  onDisconnect,
+  onConnect,
+  isProcessing,
+}: ServiceCardProps) {
   const [autoSync, setAutoSync] = useState(status === 'connected');
+  const isConnected = status === 'connected';
 
   return (
-    <div className="card" style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', marginBottom: '14px' }}>
-        {/* Logo */}
-        <div style={{
-          width: '36px', height: '36px',
-          background: status === 'connected' ? 'var(--primary-fixed)' : 'var(--surface-container)',
-          borderRadius: 'var(--radius-sm)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontWeight: 800, fontSize: '16px',
-          color: status === 'connected' ? 'var(--primary-container)' : 'var(--on-surface-variant)',
-          fontFamily: 'var(--font-display)',
-          flexShrink: 0,
-        }}>
+    <Card padding="md" className="flex flex-col h-full gap-4">
+      <div className="flex items-start gap-3">
+        <div
+          className={[
+            'flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-base font-bold',
+            isConnected
+              ? 'bg-[var(--primary-fixed)] text-[var(--secondary)]'
+              : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]',
+          ].join(' ')}
+        >
           {logo}
         </div>
-        <div style={{ flex: 1 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--on-surface)' }}>{name}</span>
-            <span style={{
-              fontSize: '10.5px', fontFamily: 'var(--font-label)', fontWeight: 700,
-              padding: '2px 7px', borderRadius: '99px',
-              background: status === 'connected' ? 'var(--success-container)' : 'var(--surface-container)',
-              color: status === 'connected' ? 'var(--success)' : 'var(--on-surface-variant)',
-            }}>
-              {status === 'connected' ? '● CONNECTED' : '○ DISCONNECTED'}
-            </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-semibold text-[var(--text-primary)]">{name}</span>
+            <Badge variant={isConnected ? 'success' : 'default'} size="sm" dot>
+              {isConnected ? 'CONNECTED' : 'DISCONNECTED'}
+            </Badge>
           </div>
           {account && (
-            <div style={{ fontSize: '12px', color: 'var(--on-surface-variant)', marginTop: '3px' }}>{account}</div>
+            <div className="text-xs text-[var(--text-secondary)] mt-0.5 truncate">{account}</div>
           )}
         </div>
-        {status === 'connected' && (
-          <Toggle checked={autoSync} onChange={setAutoSync} />
+        {isConnected && (
+          <Switch
+            checked={autoSync}
+            onChange={setAutoSync}
+            label={`Auto-sync ${name}`}
+          />
         )}
       </div>
 
-      {status === 'connected' ? (
+      {isConnected ? (
         <>
-          <div style={{
-            display: 'grid', gridTemplateColumns: '1fr 1fr',
-            gap: '8px', marginBottom: '14px',
-          }}>
-            <div style={{
-              background: 'var(--surface-container-low)',
-              borderRadius: 'var(--radius-sm)',
-              padding: '8px 10px',
-            }}>
-              <div style={{ fontSize: '11px', color: 'var(--on-surface-variant)' }}>Account</div>
-              <div style={{ fontSize: '12.5px', fontWeight: 500, color: 'var(--on-surface)', marginTop: '2px' }}>{account}</div>
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-subtle)] p-2.5">
+              <div className="text-[11px] text-[var(--text-secondary)]">Account</div>
+              <div className="text-xs font-medium text-[var(--text-primary)] mt-0.5 truncate">
+                {account}
+              </div>
             </div>
-            <div style={{
-              background: 'var(--surface-container-low)',
-              borderRadius: 'var(--radius-sm)',
-              padding: '8px 10px',
-            }}>
-              <div style={{ fontSize: '11px', color: 'var(--on-surface-variant)' }}>Last Updated</div>
-              <div style={{ fontSize: '12.5px', fontWeight: 500, color: 'var(--on-surface)', marginTop: '2px' }}>{lastSync}</div>
+            <div className="rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-subtle)] p-2.5">
+              <div className="text-[11px] text-[var(--text-secondary)]">Last Updated</div>
+              <div className="text-xs font-medium text-[var(--text-primary)] mt-0.5 truncate">
+                {lastSync}
+              </div>
             </div>
           </div>
-          <div style={{ display: 'flex', gap: '8px', marginTop: 'auto' }}>
-            <button 
-              className="btn btn-secondary" 
-              style={{ flex: 1, justifyContent: 'center', fontSize: '13px', opacity: isProcessing ? 0.7 : 1 }}
-              id={`${id}-sync-btn`} 
+
+          <div className="flex items-center gap-2 mt-auto pt-1">
+            <Button
+              variant="outline"
+              size="sm"
+              fullWidth
+              id={`${id}-sync-btn`}
               onClick={onSync}
-              disabled={isProcessing}
+              loading={isProcessing}
+              leftIcon={<RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />}
             >
               {isProcessing ? 'Syncing...' : 'Sync Now'}
-            </button>
-            <button 
-              className="btn btn-danger" 
-              style={{ flex: 1, justifyContent: 'center', fontSize: '13px', opacity: isProcessing ? 0.7 : 1 }}
-              id={`${id}-disconnect-btn`} 
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              fullWidth
+              id={`${id}-disconnect-btn`}
               onClick={onDisconnect}
               disabled={isProcessing}
+              leftIcon={<Unlink className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />}
             >
               Disconnect
-            </button>
+            </Button>
           </div>
         </>
       ) : (
         <>
           {description && (
-            <p style={{ fontSize: '12.5px', color: 'var(--on-surface-variant)', lineHeight: '1.6', marginBottom: '12px', flex: 1 }}>
+            <p className="text-xs leading-relaxed text-[var(--text-secondary)] flex-1">
               {description}
             </p>
           )}
-          <button 
-            className="btn btn-primary" 
-            style={{ width: '100%', justifyContent: 'center', fontSize: '13px', opacity: isProcessing ? 0.7 : 1 }}
-            id={`${id}-connect-btn`} 
+          <Button
+            variant="primary"
+            size="sm"
+            fullWidth
+            id={`${id}-connect-btn`}
             onClick={onConnect}
-            disabled={isProcessing}
+            loading={isProcessing}
+            leftIcon={<Link2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />}
           >
             {isProcessing ? 'Connecting...' : 'Connect Account'}
-          </button>
+          </Button>
         </>
       )}
-    </div>
+    </Card>
   );
 }
 
 export default function AcademicIntegrationPage() {
   const router = useRouter();
   const [orcid, setOrcid] = useState('');
-  
   const [isSaving, setIsSaving] = useState(false);
   const [showToast, setShowToast] = useState('');
   const [processingId, setProcessingId] = useState<string | null>(null);
 
-  const [services, setServices] = useState([
+  const [services, setServices] = useState<
+    { id: string; status: 'connected' | 'disconnected'; account: string; lastSync: string }[]
+  >([
     { id: 'zotero', status: 'connected', account: 'nguyenvana_academic', lastSync: 'Auto sync' },
     { id: 'mendeley', status: 'connected', account: 'a.nguyen@mendeley.org', lastSync: '1 hour ago' },
-    { id: 'scholar', status: 'disconnected', account: '', lastSync: '' }
+    { id: 'scholar', status: 'disconnected', account: '', lastSync: '' },
   ]);
 
   const showNotification = (msg: string) => {
@@ -156,17 +203,29 @@ export default function AcademicIntegrationPage() {
     setProcessingId(id);
     setTimeout(() => {
       if (action === 'disconnect') {
-        setServices(services.map(s => s.id === id ? { ...s, status: 'disconnected', account: '', lastSync: '' } : s));
+        setServices((prev) =>
+          prev.map((s) =>
+            s.id === id ? { ...s, status: 'disconnected', account: '', lastSync: '' } : s
+          )
+        );
         showNotification(`Disconnected ${id}`);
       } else if (action === 'connect') {
-        setServices(services.map(s => s.id === id ? { ...s, status: 'connected', account: `user_${id}@example.com`, lastSync: 'Just now' } : s));
+        setServices((prev) =>
+          prev.map((s) =>
+            s.id === id
+              ? { ...s, status: 'connected', account: `user_${id}@example.com`, lastSync: 'Just now' }
+              : s
+          )
+        );
         showNotification(`Successfully connected to ${id}`);
       } else {
-        setServices(services.map(s => s.id === id ? { ...s, lastSync: 'Just now' } : s));
+        setServices((prev) =>
+          prev.map((s) => (s.id === id ? { ...s, lastSync: 'Just now' } : s))
+        );
         showNotification(`Synced data from ${id}`);
       }
       setProcessingId(null);
-    }, 1000);
+    }, 800);
   };
 
   const handleSave = () => {
@@ -174,162 +233,156 @@ export default function AcademicIntegrationPage() {
     setTimeout(() => {
       setIsSaving(false);
       showNotification('Settings saved successfully!');
-    }, 800);
+    }, 700);
   };
 
   const handleCancel = () => {
     router.push('/settings');
   };
 
+  const zotero = services.find((s) => s.id === 'zotero')!;
+  const mendeley = services.find((s) => s.id === 'mendeley')!;
+  const scholar = services.find((s) => s.id === 'scholar')!;
+
   return (
-    <div style={{
-      maxWidth: '880px',
-      margin: '0 auto',
-      width: '100%',
-      position: 'relative'
-    }}>
+    <div className="space-y-6 max-w-4xl relative">
       {/* Toast Notification */}
       {showToast && (
-        <div style={{
-          position: 'fixed', bottom: '24px', left: '50%', transform: 'translateX(-50%)',
-          background: 'var(--success-container)', color: 'var(--success)',
-          padding: '12px 24px', borderRadius: 'var(--radius-md)',
-          boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
-          display: 'flex', alignItems: 'center', gap: '8px', zIndex: 100,
-          fontWeight: 600, fontSize: '14px', fontFamily: 'var(--font-display)'
-        }}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-            <polyline points="20 6 9 17 4 12" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          {showToast}
+        <div
+          role="status"
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-[var(--radius-md)] border border-[var(--status-success)]/30 bg-[var(--status-success-bg)] px-4 py-2.5 text-sm font-semibold text-[var(--status-success)] shadow-[var(--shadow-2)]"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+          <span>{showToast}</span>
         </div>
       )}
 
       {/* Header */}
-      <div style={{ marginBottom: '28px' }}>
-        <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 700, color: 'var(--on-surface)' }}>
-          Academic Integration
+      <div>
+        <h1 className="text-xl font-bold tracking-tight text-[var(--text-primary)]">
+          Academic Preferences &amp; Integrations
         </h1>
-        <p style={{ color: 'var(--on-surface-variant)', fontSize: '14px', marginTop: '4px', maxWidth: '560px' }}>
-          Manage and synchronize your research accounts. Connect with digital libraries and academic databases to automate the document collection process.
+        <p className="text-sm text-[var(--text-secondary)] mt-1 max-w-xl">
+          Manage and synchronize your research accounts. Connect digital libraries and academic databases to automate document collection.
         </p>
       </div>
 
-      {/* 2x2 service grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '16px' }}>
+      {/* 2x2 Service Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <ServiceCard
           id="zotero"
           logo="Z"
           name="Zotero"
-          status={services.find(s => s.id === 'zotero')?.status as any}
-          account={services.find(s => s.id === 'zotero')?.account}
-          lastSync={services.find(s => s.id === 'zotero')?.lastSync}
+          status={zotero.status}
+          account={zotero.account}
+          lastSync={zotero.lastSync}
           isProcessing={processingId === 'zotero'}
-          onSync={() => handleServiceAction('zotero', 'sync')} 
-          onDisconnect={() => handleServiceAction('zotero', 'disconnect')} 
+          onSync={() => handleServiceAction('zotero', 'sync')}
+          onDisconnect={() => handleServiceAction('zotero', 'disconnect')}
           onConnect={() => handleServiceAction('zotero', 'connect')}
         />
         <ServiceCard
           id="mendeley"
           logo="M"
           name="Mendeley"
-          status={services.find(s => s.id === 'mendeley')?.status as any}
-          account={services.find(s => s.id === 'mendeley')?.account}
-          lastSync={services.find(s => s.id === 'mendeley')?.lastSync}
+          status={mendeley.status}
+          account={mendeley.account}
+          lastSync={mendeley.lastSync}
           isProcessing={processingId === 'mendeley'}
-          onSync={() => handleServiceAction('mendeley', 'sync')} 
-          onDisconnect={() => handleServiceAction('mendeley', 'disconnect')} 
+          onSync={() => handleServiceAction('mendeley', 'sync')}
+          onDisconnect={() => handleServiceAction('mendeley', 'disconnect')}
           onConnect={() => handleServiceAction('mendeley', 'connect')}
         />
         <ServiceCard
           id="scholar"
           logo="G"
           name="Google Scholar"
-          status={services.find(s => s.id === 'scholar')?.status as any}
-          account={services.find(s => s.id === 'scholar')?.account}
-          lastSync={services.find(s => s.id === 'scholar')?.lastSync}
+          status={scholar.status}
+          account={scholar.account}
+          lastSync={scholar.lastSync}
           description="Connect to automatically update citation lists and articles from Google Scholar into the system."
           isProcessing={processingId === 'scholar'}
-          onSync={() => handleServiceAction('scholar', 'sync')} 
-          onDisconnect={() => handleServiceAction('scholar', 'disconnect')} 
+          onSync={() => handleServiceAction('scholar', 'sync')}
+          onDisconnect={() => handleServiceAction('scholar', 'disconnect')}
           onConnect={() => handleServiceAction('scholar', 'connect')}
         />
 
         {/* ORCID Card */}
-        <div className="card">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '14px' }}>
-            <div style={{
-              width: '36px', height: '36px',
-              background: 'var(--success-container)',
-              borderRadius: 'var(--radius-sm)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: '10px', fontWeight: 800, color: 'var(--success)',
-              fontFamily: 'var(--font-display)',
-            }}>
+        <Card padding="md" className="flex flex-col gap-4">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--status-success-bg)] text-xs font-extrabold text-[var(--status-success)]">
               iD
             </div>
             <div>
-              <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--on-surface)' }}>ORCID ID</div>
-              <div style={{ fontSize: '11.5px', color: 'var(--on-surface-variant)' }}>
+              <div className="text-sm font-semibold text-[var(--text-primary)]">ORCID ID</div>
+              <div className="text-xs text-[var(--text-secondary)]">
                 Verify academic researcher identity
               </div>
             </div>
           </div>
-          <label style={{ fontSize: '12px', color: 'var(--on-surface-variant)', display: 'block', marginBottom: '6px' }}>
-            ORCID Number
-          </label>
-          <input
+
+          <Input
             id="orcid-input"
-            className="input"
+            label="ORCID Number"
             value={orcid}
-            onChange={e => setOrcid(e.target.value)}
+            onChange={(e) => setOrcid(e.target.value)}
             placeholder="0000-0000-0000-0000"
-            style={{ marginBottom: '12px', fontFamily: 'monospace', letterSpacing: '0.05em' }}
+            className="font-mono tracking-wider"
           />
-          <button
-            className="btn btn-secondary"
-            style={{ width: '100%', justifyContent: 'center', fontSize: '13px', opacity: processingId === 'orcid' ? 0.7 : 1 }}
+
+          <Button
+            variant="outline"
+            size="sm"
+            fullWidth
+            className="mt-auto"
             id="orcid-verify-btn"
-            disabled={processingId === 'orcid' || !orcid}
+            loading={processingId === 'orcid'}
+            disabled={!orcid.trim()}
+            leftIcon={<ShieldCheck className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />}
             onClick={() => {
               setProcessingId('orcid');
               setTimeout(() => {
                 showNotification(`Verified ORCID: ${orcid}`);
                 setProcessingId(null);
-              }, 1200);
+              }, 900);
             }}
           >
             {processingId === 'orcid' ? 'Verifying...' : 'Verify & Connect'}
-          </button>
-        </div>
+          </Button>
+        </Card>
       </div>
 
-      {/* Footer actions */}
-      <div style={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        paddingTop: '20px',
-        borderTop: '1px solid var(--outline-variant)',
-      }}>
-        <button className="upgrade-btn" style={{ width: 'auto', padding: '8px 20px' }}
-          id="academic-upgrade-btn">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
+      {/* Footer Actions */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[var(--border-default)]">
+        <Button
+          variant="secondary"
+          size="sm"
+          id="academic-upgrade-btn"
+          leftIcon={<Sparkles className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />}
+          onClick={() => showNotification('SciStudio Academic Pro is active for your workspace.')}
+        >
           Upgrade Premium
-        </button>
-        <div style={{ display: 'flex', gap: '10px' }}>
-          <button className="btn btn-secondary" id="academic-back-btn" onClick={handleCancel}>← Back</button>
-          <button 
-            className="btn btn-primary" 
-            id="academic-save-btn" 
+        </Button>
+
+        <div className="flex items-center gap-2.5">
+          <Button
+            variant="outline"
+            size="sm"
+            id="academic-back-btn"
+            onClick={handleCancel}
+            leftIcon={<ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />}
+          >
+            Back
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            id="academic-save-btn"
             onClick={handleSave}
-            disabled={isSaving}
-            style={{ opacity: isSaving ? 0.7 : 1, minWidth: '160px' }}
+            loading={isSaving}
           >
             {isSaving ? 'Saving...' : 'Save Connection Settings'}
-          </button>
+          </Button>
         </div>
       </div>
     </div>

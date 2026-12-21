@@ -155,7 +155,7 @@ export function useWebSocket(sessionId: string | null) {
     if (!sessionId) return;
 
     let active = true;
-    let reconnectTimeoutId: any = null;
+    let reconnectTimeoutId: ReturnType<typeof setTimeout> | null = null;
 
     const url = buildWsUrl(sessionId);
     const socket = new WebSocket(url);

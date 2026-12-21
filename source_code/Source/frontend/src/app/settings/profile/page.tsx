@@ -1,66 +1,129 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
 import { apiUpdateProfile, apiUploadAvatar } from '@/services/api';
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  Input,
+} from '@/components/ui';
+import {
+  Camera,
+  CheckCircle2,
+  Plus,
+  ShieldCheck,
+  X,
+} from 'lucide-react';
 
-const Toggle = ({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) => (
-  <label className="toggle" style={{ cursor: 'pointer' }}>
-    <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)} />
-    <span className="toggle-slider" />
-  </label>
-);
+function Switch({
+  checked,
+  onChange,
+  label,
+}: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+      className={[
+        'relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border-2 border-transparent transition-colors',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--bg-surface)]',
+        checked ? 'bg-[var(--primary)]' : 'bg-[var(--border-default)]',
+      ].join(' ')}
+    >
+      <span
+        className={[
+          'pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform',
+          checked ? 'translate-x-5' : 'translate-x-0.5',
+        ].join(' ')}
+      />
+    </button>
+  );
+}
+
+function readSavedProfilePrefs(): { tags?: string[]; twoFA?: boolean } {
+  if (typeof window === 'undefined') return {};
+  const saved = window.localStorage.getItem('profile_data');
+  if (!saved) return {};
+  try {
+    return JSON.parse(saved);
+  } catch {
+    return {};
+  }
+}
 
 export default function ProfilePage() {
   const { user, refetch } = useAuth();
   const router = useRouter();
-  const [twoFA, setTwoFA] = useState(true);
-  const [tags, setTags] = useState(['Artificial Intelligence', 'Natural Language Processing', 'Deep Learning']);
+  const [twoFA, setTwoFA] = useState<boolean>(() => {
+    const prefs = readSavedProfilePrefs();
+    return prefs.twoFA !== undefined ? prefs.twoFA : true;
+  });
+  const [tags, setTags] = useState<string[]>(() => {
+    const prefs = readSavedProfilePrefs();
+    return Array.isArray(prefs.tags) && prefs.tags.length > 0
+      ? prefs.tags
+      : ['Artificial Intelligence', 'Natural Language Processing', 'Deep Learning'];
+  });
+  const [newTagInput, setNewTagInput] = useState('');
+  const [addingTag, setAddingTag] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [showToast, setShowToast] = useState(false);
-  const [avatarUrl, setAvatarUrl] = useState('');
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [avatarOverride, setAvatarOverride] = useState<string | null>(null);
 
-  const [formData, setFormData] = useState({
-    name: 'Nguyen Van A',
-    title: 'PhD / Associate Professor',
-    email: 'a.nguyen@academic.edu.vn',
-    org: 'Institute of Information Technology – VAST',
+  const [formOverrides, setFormOverrides] = useState<{
+    name?: string;
+    title?: string;
+    email?: string;
+    org?: string;
+    pwCurrent: string;
+    pwNew: string;
+    pwConfirm: string;
+  }>({
     pwCurrent: '',
     pwNew: '',
     pwConfirm: '',
   });
 
-  useEffect(() => {
-    if (user?.profile) {
-      setFormData(prev => ({
-        ...prev,
-        name: user.profile?.name || 'Nguyen Van A',
-        title: user.profile?.title || 'PhD / Associate Professor',
-        email: user.profile?.email || user.email || 'a.nguyen@academic.edu.vn',
-        org: user.profile?.org || 'Institute of Information Technology – VAST',
-      }));
-      if (user.profile.avatar_url) {
-        setAvatarUrl(user.profile.avatar_url);
-      }
-    }
-  }, [user]);
+  const avatarUrl = avatarOverride ?? user?.profile?.avatar_url ?? '';
+  const formData = {
+    name: formOverrides.name ?? user?.profile?.name ?? 'Nguyen Van A',
+    title: formOverrides.title ?? user?.profile?.title ?? 'PhD / Associate Professor',
+    email: formOverrides.email ?? user?.profile?.email ?? user?.email ?? 'a.nguyen@academic.edu.vn',
+    org: formOverrides.org ?? user?.profile?.org ?? 'Institute of Information Technology – VAST',
+    pwCurrent: formOverrides.pwCurrent,
+    pwNew: formOverrides.pwNew,
+    pwConfirm: formOverrides.pwConfirm,
+  };
 
-  useEffect(() => {
-    const savedProfile = localStorage.getItem('profile_data');
-    if (savedProfile) {
-      try {
-        const parsed = JSON.parse(savedProfile);
-        if (parsed.tags) setTags(parsed.tags);
-        if (parsed.twoFA !== undefined) setTwoFA(parsed.twoFA);
-      } catch (e) {
-        console.error('Failed to parse saved profile data', e);
-      }
+  const setAvatarUrl = (url: string) => setAvatarOverride(url);
+  const setFormData = (next: typeof formData) => setFormOverrides(next);
+
+  const handleAddTag = () => {
+    const cleaned = newTagInput.trim();
+    if (cleaned && !tags.includes(cleaned)) {
+      setTags((prev) => [...prev, cleaned]);
     }
-  }, []);
+    setNewTagInput('');
+    setAddingTag(false);
+  };
 
   const handleSave = async () => {
     setIsSaving(true);
+    setErrorMsg(null);
     try {
       await apiUpdateProfile({
         name: formData.name,
@@ -70,10 +133,13 @@ export default function ProfilePage() {
         avatar_url: avatarUrl,
       });
 
-      localStorage.setItem('profile_data', JSON.stringify({
-        tags,
-        twoFA
-      }));
+      localStorage.setItem(
+        'profile_data',
+        JSON.stringify({
+          tags,
+          twoFA,
+        })
+      );
 
       if (refetch) {
         await refetch();
@@ -83,7 +149,7 @@ export default function ProfilePage() {
       setTimeout(() => setShowToast(false), 3000);
     } catch (err) {
       console.error(err);
-      alert('Failed to save profile.');
+      setErrorMsg('Failed to save profile. Please verify your connection and retry.');
     } finally {
       setIsSaving(false);
     }
@@ -94,97 +160,70 @@ export default function ProfilePage() {
   };
 
   return (
-    <div style={{
-      maxWidth: '780px',
-      margin: '0 auto',
-      width: '100%',
-      position: 'relative'
-    }}>
+    <div className="space-y-6 max-w-3xl relative">
       {/* Toast Notification */}
       {showToast && (
-        <div style={{
-          position: 'fixed', bottom: '24px', left: '50%', transform: 'translateX(-50%)',
-          background: 'var(--success-container)', color: 'var(--success)',
-          padding: '12px 24px', borderRadius: 'var(--radius-md)',
-          boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
-          display: 'flex', alignItems: 'center', gap: '8px', zIndex: 100,
-          fontWeight: 600, fontSize: '14px', fontFamily: 'var(--font-display)'
-        }}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-            <polyline points="20 6 9 17 4 12" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          Profile updated successfully!
+        <div
+          role="status"
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-[var(--radius-md)] border border-[var(--status-success)]/30 bg-[var(--status-success-bg)] px-4 py-2.5 text-sm font-semibold text-[var(--status-success)] shadow-[var(--shadow-2)]"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+          <span>Profile updated successfully!</span>
         </div>
       )}
 
       {/* Header */}
-      <div style={{ marginBottom: '28px' }}>
-        <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 700, color: 'var(--on-surface)' }}>
+      <div>
+        <h1 className="text-xl font-bold tracking-tight text-[var(--text-primary)]">
           Personal Information
         </h1>
-        <p style={{ color: 'var(--on-surface-variant)', fontSize: '14px', marginTop: '4px' }}>
-          Update your academic details and configure new security settings for your account.
+        <p className="text-sm text-[var(--text-secondary)] mt-1">
+          Update your academic details, research areas, and security settings.
         </p>
       </div>
 
-      {/* Profile identity card */}
-      <div className="card" style={{ marginBottom: '16px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '20px' }}>
-          {/* Avatar */}
-          <div 
-            onClick={() => document.getElementById('avatar-upload-input')?.click()}
-            style={{
-              width: '56px', height: '56px', borderRadius: '50%',
-              background: 'var(--primary-container)',
-              color: 'var(--on-primary)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              fontSize: '22px', fontWeight: 700, fontFamily: 'var(--font-display)',
-              flexShrink: 0, position: 'relative',
-              cursor: 'pointer',
-            }}
-            title="Click to change avatar"
-          >
-            {avatarUrl ? (
-              <img src={avatarUrl} alt="Avatar" style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />
-            ) : (
-              formData.name.charAt(0).toUpperCase()
-            )}
-            
-            {/* Camera hover icon overlay */}
-            <div className="avatar-hover-overlay" style={{
-              position: 'absolute',
-              inset: 0,
-              borderRadius: '50%',
-              background: 'rgba(0, 0, 0, 0.4)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              opacity: 0,
-              transition: 'opacity 0.2s',
-            }}
-            onMouseEnter={e => (e.currentTarget.style.opacity = '1')}
-            onMouseLeave={e => (e.currentTarget.style.opacity = '0')}
+      {errorMsg && (
+        <div
+          role="alert"
+          className="rounded-[var(--radius-sm)] border border-[var(--status-danger)]/30 bg-[var(--status-danger-bg)] px-4 py-3 text-xs font-medium text-[var(--status-danger)]"
+        >
+          {errorMsg}
+        </div>
+      )}
+
+      {/* Profile Identity Card */}
+      <Card padding="md">
+        <div className="flex items-center gap-4 pb-5 mb-5 border-b border-[var(--border-default)]">
+          <div className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => document.getElementById('avatar-upload-input')?.click()}
+              title="Click to change avatar"
+              aria-label="Upload profile avatar"
+              className="group relative flex h-14 w-14 items-center justify-center overflow-hidden rounded-full bg-[var(--primary)] text-xl font-bold text-[var(--on-primary)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2">
-                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
-                <circle cx="12" cy="13" r="4"/>
-              </svg>
-            </div>
-            
-            {/* Active badge */}
-            <span style={{
-              position: 'absolute', bottom: 0, right: 0,
-              width: '14px', height: '14px', borderRadius: '50%',
-              background: 'var(--success)',
-              border: '2px solid var(--surface-container-lowest)',
-              zIndex: 2,
-            }} />
-            
-            <input 
-              id="avatar-upload-input" 
-              type="file" 
-              accept="image/*" 
-              style={{ display: 'none' }} 
+              {avatarUrl ? (
+                <img
+                  src={avatarUrl}
+                  alt="Avatar"
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                formData.name.charAt(0).toUpperCase()
+              )}
+              <span className="absolute inset-0 flex items-center justify-center bg-slate-950/50 opacity-0 group-hover:opacity-100 transition-opacity">
+                <Camera className="h-4 w-4 text-white" strokeWidth={1.75} aria-hidden="true" />
+              </span>
+            </button>
+            <span
+              aria-hidden="true"
+              className="absolute bottom-0 right-0 h-3.5 w-3.5 rounded-full bg-[var(--status-success)] ring-2 ring-[var(--bg-surface)]"
+            />
+            <input
+              id="avatar-upload-input"
+              type="file"
+              accept="image/*"
+              className="hidden"
               onChange={async (e) => {
                 const file = e.target.files?.[0];
                 if (file) {
@@ -193,185 +232,187 @@ export default function ProfilePage() {
                     setAvatarUrl(res.avatar_url);
                   } catch (err) {
                     console.error(err);
-                    alert('Failed to upload avatar.');
+                    setErrorMsg('Failed to upload avatar image.');
                   }
                 }
               }}
             />
           </div>
-          <div>
-            <div style={{ fontFamily: 'var(--font-display)', fontSize: '17px', fontWeight: 700, color: 'var(--on-surface)' }}>
+
+          <div className="min-w-0">
+            <div className="text-base font-bold text-[var(--text-primary)] truncate">
               {formData.name}
             </div>
-            <span style={{
-              fontSize: '10.5px', fontFamily: 'var(--font-label)', fontWeight: 700,
-              background: 'var(--success-container)', color: 'var(--success)',
-              padding: '2px 8px', borderRadius: '99px',
-            }}>
-              ● ACTIVE
-            </span>
+            <div className="mt-1">
+              <Badge variant="success" dot>
+                ACTIVE
+              </Badge>
+            </div>
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px' }}>
-          {[
-            { id: 'name',  label: 'Full Name',           value: formData.name, span: 1 },
-            { id: 'title', label: 'Academic Title / Degree',  value: formData.title, span: 1 },
-            { id: 'email', label: 'Academic Email',     value: formData.email, span: 1 },
-            { id: 'org',   label: 'Organization / Institution',   value: formData.org,   span: 1 },
-          ].map(f => (
-            <div key={f.id} style={{ gridColumn: `span ${f.span}` }}>
-              <label htmlFor={f.id} style={{
-                display: 'block', fontSize: '12.5px',
-                color: 'var(--on-surface-variant)', marginBottom: '5px',
-              }}>
-                {f.label}
-              </label>
-              <input 
-                id={f.id} 
-                className="input" 
-                value={f.value} 
-                onChange={(e) => setFormData({...formData, [f.id]: e.target.value})}
-                style={{ fontSize: '13.5px' }} 
-              />
-            </div>
-          ))}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <Input
+            id="name"
+            label="Full Name"
+            value={formData.name}
+            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+          />
+          <Input
+            id="title"
+            label="Academic Title / Degree"
+            value={formData.title}
+            onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+          />
+          <Input
+            id="email"
+            label="Academic Email"
+            type="email"
+            value={formData.email}
+            onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+          />
+          <Input
+            id="org"
+            label="Organization / Institution"
+            value={formData.org}
+            onChange={(e) => setFormData({ ...formData, org: e.target.value })}
+          />
 
-          {/* Research interest tags */}
-          <div style={{ gridColumn: 'span 2' }}>
-            <label style={{ display: 'block', fontSize: '12.5px', color: 'var(--on-surface-variant)', marginBottom: '5px' }}>
+          {/* Research Interest Tags */}
+          <div className="sm:col-span-2 space-y-1.5">
+            <span className="block text-xs font-semibold uppercase tracking-[0.06em] text-[var(--text-secondary)]">
               Research Areas of Interest
-            </label>
-            <div style={{
-              display: 'flex', flexWrap: 'wrap', gap: '6px',
-              padding: '8px 10px',
-              border: '1px solid var(--outline-variant)',
-              borderRadius: 'var(--radius-sm)',
-              background: 'var(--surface-container-lowest)',
-              minHeight: '40px',
-            }}>
-              {tags.map(tag => (
-                <span key={tag} style={{
-                  display: 'inline-flex', alignItems: 'center', gap: '5px',
-                  background: 'var(--primary-fixed)',
-                  border: '1px solid var(--primary-fixed-dim)',
-                  color: 'var(--primary-container)',
-                  borderRadius: '4px',
-                  padding: '3px 10px',
-                  fontSize: '12.5px',
-                  fontFamily: 'var(--font-label)', fontWeight: 500,
-                }}>
-                  {tag}
+            </span>
+            <div className="flex flex-wrap items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-subtle)]/50 p-2.5 min-h-[44px]">
+              {tags.map((tag) => (
+                <Badge key={tag} variant="secondary" size="md" className="gap-1.5">
+                  <span>{tag}</span>
                   <button
-                    onClick={() => setTags(t => t.filter(x => x !== tag))}
-                    style={{
-                      background: 'none', border: 'none', cursor: 'pointer',
-                      color: 'var(--primary-container)', fontSize: '14px', lineHeight: 1,
-                      padding: '0 1px',
-                    }}
-                  >×</button>
-                </span>
+                    type="button"
+                    onClick={() => setTags((t) => t.filter((x) => x !== tag))}
+                    aria-label={`Remove ${tag}`}
+                    className="inline-flex items-center justify-center rounded-full hover:bg-black/10 p-0.5 cursor-pointer"
+                  >
+                    <X className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
+                  </button>
+                </Badge>
               ))}
-              <button
-                style={{
-                  display: 'inline-flex', alignItems: 'center', gap: '4px',
-                  background: 'transparent',
-                  border: '1px dashed var(--outline-variant)',
-                  color: 'var(--primary-container)',
-                  borderRadius: '4px', padding: '3px 10px',
-                  fontSize: '12.5px', cursor: 'pointer',
-                  fontFamily: 'var(--font-label)',
-                }}
-                id="add-tag-btn"
-                onClick={() => {
-                  const newTag = prompt('Enter new research area:');
-                  if (newTag && newTag.trim() && !tags.includes(newTag.trim())) {
-                    setTags([...tags, newTag.trim()]);
-                  }
-                }}
+
+              {addingTag ? (
+                <div className="inline-flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={newTagInput}
+                    onChange={(e) => setNewTagInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') handleAddTag();
+                      if (e.key === 'Escape') {
+                        setAddingTag(false);
+                        setNewTagInput('');
+                      }
+                    }}
+                    placeholder="e.g. Graph RAG"
+                    autoFocus
+                    className="h-7 w-36 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-2 text-xs text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]"
+                  />
+                  <Button variant="primary" size="sm" onClick={handleAddTag}>
+                    Add
+                  </Button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  id="add-tag-btn"
+                  onClick={() => setAddingTag(true)}
+                  className="inline-flex items-center gap-1 rounded-full border border-dashed border-[var(--border-default)] px-2.5 py-1 text-xs font-medium text-[var(--secondary)] hover:border-[var(--secondary)] hover:bg-[var(--primary-fixed)]/40 transition-colors cursor-pointer"
+                >
+                  <Plus className="h-3 w-3" strokeWidth={2} aria-hidden="true" />
+                  <span>Add Area</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </Card>
+
+      {/* Security Section */}
+      <Card padding="md">
+        <CardHeader className="flex-row items-center gap-2.5">
+          <ShieldCheck className="h-4 w-4 text-[var(--primary)]" strokeWidth={1.75} aria-hidden="true" />
+          <CardTitle>Security Settings</CardTitle>
+        </CardHeader>
+
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <Input
+              id="pwCurrent"
+              type="password"
+              label="Current Password"
+              value={formData.pwCurrent}
+              onChange={(e) => setFormData({ ...formData, pwCurrent: e.target.value })}
+              placeholder="••••••••••••"
+            />
+            <Input
+              id="pwNew"
+              type="password"
+              label="New Password"
+              value={formData.pwNew}
+              onChange={(e) => setFormData({ ...formData, pwNew: e.target.value })}
+              placeholder="Enter new password"
+            />
+            <Input
+              id="pwConfirm"
+              type="password"
+              label="Confirm New Password"
+              value={formData.pwConfirm}
+              onChange={(e) => setFormData({ ...formData, pwConfirm: e.target.value })}
+              placeholder="Confirm password"
+            />
+          </div>
+
+          <div className="flex items-center justify-between gap-4 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-subtle)] p-3.5">
+            <div className="flex items-center gap-3 min-w-0">
+              <div
+                className={[
+                  'flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)]',
+                  twoFA
+                    ? 'bg-[var(--primary-fixed)] text-[var(--secondary)]'
+                    : 'bg-[var(--bg-surface)] text-[var(--text-secondary)]',
+                ].join(' ')}
               >
-                + Add Area
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Security section */}
-      <div className="card" style={{ marginBottom: '16px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '16px' }}>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--on-surface-variant)"
-            strokeWidth="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" strokeLinecap="round" strokeLinejoin="round" /></svg>
-          <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--on-surface)' }}>Security Settings</span>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px', marginBottom: '16px' }}>
-          {[
-            { id: 'pwCurrent', label: 'Current Password', type: 'password', value: formData.pwCurrent, placeholder: '••••••••••••' },
-            { id: 'pwNew',     label: 'New Password',       type: 'password', value: formData.pwNew, placeholder: 'Enter new password' },
-            { id: 'pwConfirm', label: 'Confirm New Password', type: 'password', value: formData.pwConfirm, placeholder: 'Confirm password' },
-          ].map(f => (
-            <div key={f.id}>
-              <label htmlFor={f.id} style={{ display: 'block', fontSize: '12.5px', color: 'var(--on-surface-variant)', marginBottom: '5px' }}>
-                {f.label}
-              </label>
-              <input 
-                id={f.id} 
-                type={f.type} 
-                className="input" 
-                value={f.value}
-                onChange={(e) => setFormData({...formData, [f.id]: e.target.value})}
-                placeholder={f.placeholder} 
-              />
-            </div>
-          ))}
-        </div>
-
-        {/* 2FA toggle — Stitch style */}
-        <div style={{
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          background: 'var(--surface-container-low)',
-          border: '1px solid var(--outline-variant)',
-          borderRadius: 'var(--radius-sm)',
-          padding: '12px 14px',
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <div style={{
-              width: '28px', height: '28px',
-              background: twoFA ? 'var(--primary-fixed)' : 'var(--surface-container)',
-              borderRadius: 'var(--radius-sm)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              color: twoFA ? 'var(--primary-container)' : 'var(--on-surface-variant)',
-            }}>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </div>
-            <div>
-              <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--on-surface)' }}>
-                Two-Factor Authentication (2FA)
+                <ShieldCheck className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               </div>
-              <div style={{ fontSize: '12px', color: 'var(--on-surface-variant)' }}>
-                Secure your account using mobile verification codes
+              <div className="min-w-0">
+                <div className="text-xs font-semibold text-[var(--text-primary)]">
+                  Two-Factor Authentication (2FA)
+                </div>
+                <div className="text-xs text-[var(--text-secondary)]">
+                  Secure your account using mobile verification codes
+                </div>
               </div>
             </div>
+            <Switch
+              checked={twoFA}
+              onChange={setTwoFA}
+              label="Toggle Two-Factor Authentication"
+            />
           </div>
-          <Toggle checked={twoFA} onChange={setTwoFA} />
-        </div>
-      </div>
+        </CardContent>
+      </Card>
 
-      {/* Action buttons */}
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', paddingTop: '8px' }}>
-        <button className="btn btn-secondary" id="profile-cancel-btn" onClick={handleCancel}>Cancel</button>
-        <button 
-          className="btn btn-primary" 
-          id="profile-save-btn" 
+      {/* Action Buttons */}
+      <div className="flex items-center justify-end gap-2.5 pt-2">
+        <Button variant="outline" id="profile-cancel-btn" onClick={handleCancel}>
+          Cancel
+        </Button>
+        <Button
+          variant="primary"
+          id="profile-save-btn"
           onClick={handleSave}
-          disabled={isSaving}
-          style={{ opacity: isSaving ? 0.7 : 1, minWidth: '120px' }}
+          loading={isSaving}
         >
           {isSaving ? 'Saving...' : 'Save Profile'}
-        </button>
+        </Button>
       </div>
     </div>
   );

@@ -43,35 +43,10 @@ export const SplitPDFViewer: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000';
   const pageImageUrl = `${baseUrl}/api/documents/${domain}/${encodeURIComponent(docName)}/page-image?page=${page}&dpi=150`;
-
-  // Synchronize default PDF from project references when no citation is active
-  useEffect(() => {
-    if (!activeCitation && currentProject?.references && currentProject.references.length > 0) {
-      const refWithPdf = currentProject.references.find((r) => r.pdf_source_path);
-      if (refWithPdf?.pdf_source_path) {
-        setDomain(currentProject.primary_domain || 'it');
-        setDocName(refWithPdf.pdf_source_path);
-        setPdfError(null);
-      }
-    }
-  }, [currentProject, activeCitation]);
-
-  // Synchronize when activeCitation updates
-  useEffect(() => {
-    if (activeCitation) {
-      if (activeCitation.domain) setDomain(activeCitation.domain);
-      if (activeCitation.pdfName) {
-        setDocName(activeCitation.pdfName);
-        setPdfError(null);
-      }
-      if (activeCitation.page) setPage(activeCitation.page);
-      if (activeCitation.bbox) {
-        setHighlightBbox(activeCitation.bbox);
-      } else {
-        setHighlightBbox(null);
-      }
-    }
-  }, [activeCitation]);
+  const pdfError = pdfErrorState?.url === pageImageUrl ? pdfErrorState.message : null;
+  const highlightBbox = activeCitation?.bbox ?? autoHighlightBbox;
+  const isPassageMatched =
+    Boolean(activeCitation?.bbox) || (spans.length === 1 && spans[0]?.id === 'search-match-0');
 
   // Fetch spans from backend when docName or page changes
   useEffect(() => {
@@ -167,12 +142,24 @@ export const SplitPDFViewer: React.FC = () => {
       </div>
 
       {/* Grounding Status Bar */}
-      <div className="flex items-center justify-between px-3 py-1 bg-purple-950/20 border-b border-purple-900/30 text-[10px] text-purple-300">
-        <span className="flex items-center gap-1 font-mono">
-          <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-          Grounding Verified: {activeCitation ? `\\cite{${activeCitation.bibtexKey}}` : 'Auto-detected'}
+      <div className="flex items-center justify-between gap-2 border-b border-[var(--border-default)] bg-[var(--accent-citation-bg)] px-3 py-1.5 text-[11px]">
+        <span className="flex items-center gap-1.5 font-mono font-medium text-[var(--accent-citation)] truncate">
+          {loading ? (
+            <Loader2 className="h-3 w-3 shrink-0 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+          ) : (
+            <CheckCircle2
+              className="h-3.5 w-3.5 shrink-0 text-[var(--status-success)]"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+          )}
+          <span className="truncate">
+            {isPassageMatched ? 'Grounded' : 'Page located'}: {activeCitation ? `\\cite{${activeCitation.bibtexKey}}` : 'Fallback block'}
+          </span>
         </span>
-        <span className="text-neutral-500 font-mono">BBox Coordinates Normalized</span>
+        <span className="shrink-0 font-mono text-[10px] text-[var(--text-secondary)]">
+          {spans.length > 0 ? `${spans.length} spans` : 'Normalized BBox'}
+        </span>
       </div>
 
       {/* Main PDF Page Stage */}
@@ -212,8 +199,14 @@ export const SplitPDFViewer: React.FC = () => {
               {highlightBbox && (
                 <BoundingBoxHighlighter
                   bbox={highlightBbox}
-                  label={activeCitation?.bibtexKey ? `\\cite{${activeCitation.bibtexKey}}` : 'GROUNDED SPAN'}
-                  color="purple"
+                  label={
+                    activeCitation?.bibtexKey
+                      ? isPassageMatched
+                        ? `\\cite{${activeCitation.bibtexKey}}`
+                        : `Page located: \\cite{${activeCitation.bibtexKey}}`
+                      : 'FALLBACK SPAN'
+                  }
+                  color="citation"
                 />
               )}
             </div>

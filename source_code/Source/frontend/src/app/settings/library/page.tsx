@@ -1,18 +1,45 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { 
-  apiListDocuments, 
-  apiUploadDocument, 
-  apiDeleteDocumentsBulk, 
+import React, { useState, useEffect } from 'react';
+import {
+  apiListDocuments,
+  apiUploadDocument,
+  apiDeleteDocumentsBulk,
   apiReassignDocument,
-  type DocumentInfo 
+  type DocumentInfo,
 } from '@/services/api';
+import {
+  Badge,
+  Button,
+  Card,
+  Input,
+  Modal,
+} from '@/components/ui';
+import {
+  AlertTriangle,
+  Atom,
+  BookmarkPlus,
+  BookOpen,
+  Calculator,
+  CheckCircle2,
+  Code2,
+  Cpu,
+  Eye,
+  FileText,
+  Loader2,
+  Plus,
+  Search,
+  Trash2,
+  UploadCloud,
+} from 'lucide-react';
 
-const AI_STATUS = {
-  done:     { label: 'Analyzed', bg: 'var(--success-container)', color: 'var(--success)' },
-  indexing: { label: 'Analyzing...', bg: 'var(--warning-container)', color: 'var(--warning)' },
-  pending:  { label: 'Pending analysis', bg: 'var(--surface-container)', color: 'var(--on-surface-variant)' },
+const AI_STATUS: Record<
+  string,
+  { label: string; variant: 'success' | 'warning' | 'default' }
+> = {
+  done: { label: 'Analyzed', variant: 'success' },
+  indexing: { label: 'Analyzing...', variant: 'warning' },
+  pending: { label: 'Pending analysis', variant: 'default' },
 };
 
 const DOMAINS = [
@@ -22,83 +49,20 @@ const DOMAINS = [
   { id: 'electronics', label: 'Electronics', icon: 'CpuIcon', desc: 'Electronics & Microcircuits' },
 ];
 
-// Custom SVGs for modern design
-const CodeIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <polyline points="16 18 22 12 16 6" />
-    <polyline points="8 6 2 12 8 18" />
-  </svg>
-);
-
-const CalculatorIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <rect x="4" y="2" width="16" height="20" rx="2" ry="2" />
-    <line x1="9" y1="22" x2="9" y2="16" />
-    <line x1="8" y1="6" x2="16" y2="6" />
-    <circle cx="16" cy="14" r="1.5" fill="currentColor" />
-    <circle cx="12" cy="14" r="1.5" fill="currentColor" />
-    <circle cx="8" cy="14" r="1.5" fill="currentColor" />
-    <circle cx="16" cy="18" r="1.5" fill="currentColor" />
-    <circle cx="12" cy="18" r="1.5" fill="currentColor" />
-    <circle cx="8" cy="18" r="1.5" fill="currentColor" />
-    <line x1="12" y1="10" x2="16" y2="10" />
-    <circle cx="8" cy="10" r="1.5" fill="currentColor" />
-  </svg>
-);
-
-const AtomIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <ellipse cx="12" cy="12" rx="3" ry="9" transform="rotate(45 12 12)" />
-    <ellipse cx="12" cy="12" rx="3" ry="9" transform="rotate(-45 12 12)" />
-    <circle cx="12" cy="12" r="2" fill="currentColor" />
-  </svg>
-);
-
-const CpuIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <rect x="4" y="4" width="16" height="16" rx="2" />
-    <rect x="9" y="9" width="6" height="6" />
-    <line x1="9" y1="1" x2="9" y2="4" />
-    <line x1="15" y1="1" x2="15" y2="4" />
-    <line x1="9" y1="20" x2="9" y2="23" />
-    <line x1="15" y1="20" x2="15" y2="23" />
-    <line x1="20" y1="9" x2="23" y2="9" />
-    <line x1="20" y1="15" x2="23" y2="15" />
-    <line x1="1" y1="9" x2="4" y2="9" />
-    <line x1="1" y1="15" x2="4" y2="15" />
-  </svg>
-);
-
-const BookOpenIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
-    <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
-  </svg>
-);
-
-const CloudUploadIcon = () => (
-  <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-    <polyline points="17 8 12 3 7 8" />
-    <line x1="12" y1="3" x2="12" y2="15" />
-  </svg>
-);
-
-const TrashIcon = ({ size = 16 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <polyline points="3 6 5 6 21 6" />
-    <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
-    <line x1="10" y1="11" x2="10" y2="17" />
-    <line x1="14" y1="11" x2="14" y2="17" />
-  </svg>
-);
-
-const EyeIcon = ({ size = 16 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-    <circle cx="12" cy="12" r="3"></circle>
-  </svg>
-);
+function DomainIcon({ name }: { name: string }) {
+  switch (name) {
+    case 'CodeIcon':
+      return <Code2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />;
+    case 'CalculatorIcon':
+      return <Calculator className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />;
+    case 'AtomIcon':
+      return <Atom className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />;
+    case 'CpuIcon':
+      return <Cpu className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />;
+    default:
+      return <BookOpen className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />;
+  }
+}
 
 interface CustomDomain {
   id: string;
@@ -109,7 +73,11 @@ interface CustomDomain {
 
 export default function DocumentLibraryPage() {
   const [documents, setDocuments] = useState<DocumentInfo[]>([]);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(() => {
+    if (typeof window === 'undefined') return '';
+    const highlightDoc = new URLSearchParams(window.location.search).get('highlight_doc');
+    return highlightDoc ? highlightDoc.replace('.pdf', '') : '';
+  });
   const [selectedDomain, setSelectedDomain] = useState(() => {
     if (typeof window !== 'undefined') {
       return localStorage.getItem('active_domain') || 'it';
@@ -120,24 +88,38 @@ export default function DocumentLibraryPage() {
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
-  
-  // Custom domains added dynamically by the user
-  const [customDomains, setCustomDomains] = useState<CustomDomain[]>([]);
+  const [successMsg, setSuccessMsg] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const params = new URLSearchParams(window.location.search);
+    const action = params.get('action');
+    const highlightDoc = params.get('highlight_doc');
+    if (action === 'add_snippet') {
+      return 'New snippet mode: Drag and select any text in the PDF to save it as a snippet.';
+    }
+    if (highlightDoc) {
+      return `Showing full context for document "${highlightDoc}". Snippets have been highlighted.`;
+    }
+    return null;
+  });
+
+  const [customDomains, setCustomDomains] = useState<CustomDomain[]>(() => {
+    if (typeof window === 'undefined') return [];
+    const saved = localStorage.getItem('custom_domains');
+    if (!saved) return [];
+    try {
+      return JSON.parse(saved);
+    } catch {
+      return [];
+    }
+  });
   const [newDomainName, setNewDomainName] = useState('');
-
-  // Selected checkboxes for batch delete
   const [selectedDocIds, setSelectedDocIds] = useState<string[]>([]);
-  
-  // Drag & drop state
   const [isDragging, setIsDragging] = useState(false);
-  // Upload status queue
-  const [uploadQueue, setUploadQueue] = useState<{ name: string; size: string; status: 'uploading' | 'success' | 'error'; error?: string }[]>([]);
-
-  // Drag and Drop active states for target subject cards
+  const [uploadQueue, setUploadQueue] = useState<
+    { name: string; size: string; status: 'uploading' | 'success' | 'error'; error?: string }[]
+  >([]);
   const [dragOverDomain, setDragOverDomain] = useState<string | null>(null);
 
-  // Custom Deletion Confirmation Modal state
   const [deleteModal, setDeleteModal] = useState<{
     isOpen: boolean;
     type: 'single' | 'bulk';
@@ -148,7 +130,6 @@ export default function DocumentLibraryPage() {
     type: 'single',
   });
 
-  // Simulated PDF Viewer Modal
   const [viewModal, setViewModal] = useState<{
     isOpen: boolean;
     docName?: string;
@@ -156,66 +137,58 @@ export default function DocumentLibraryPage() {
     isOpen: false,
   });
 
-  // Sync selectedDomain to localStorage
   useEffect(() => {
     if (typeof window !== 'undefined') {
       localStorage.setItem('active_domain', selectedDomain);
     }
   }, [selectedDomain]);
 
-  // Load custom domains from localStorage on initial render
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('custom_domains');
-      if (saved) {
-        setCustomDomains(JSON.parse(saved));
+  const syncDiscoveredDomains = (data: DocumentInfo[]) => {
+    const detectedCustoms: CustomDomain[] = [];
+    data.forEach((doc) => {
+      const domainId = doc.author.toLowerCase();
+      const isDefault = DOMAINS.some((d) => d.id === domainId);
+      const isAlreadyDetected = detectedCustoms.some((d) => d.id === domainId);
+
+      if (!isDefault && !isAlreadyDetected) {
+        const rawLabel = doc.author;
+        let label = rawLabel.charAt(0) + rawLabel.slice(1).toLowerCase();
+        label = label.replace(/_/g, ' ');
+        detectedCustoms.push({
+          id: domainId,
+          label,
+          icon: 'BookOpenIcon',
+          desc: `Custom Category: ${label}`,
+        });
       }
+    });
+
+    if (detectedCustoms.length > 0) {
+      setCustomDomains((prev) => {
+        const combined = [...prev];
+        let changed = false;
+        detectedCustoms.forEach((dc) => {
+          if (!combined.some((c) => c.id === dc.id)) {
+            combined.push(dc);
+            changed = true;
+          }
+        });
+        if (changed && typeof window !== 'undefined') {
+          localStorage.setItem('custom_domains', JSON.stringify(combined));
+        }
+        return changed ? combined : prev;
+      });
     }
-  }, []);
+  };
 
   const fetchDocs = async () => {
     try {
       setLoading(true);
       const data = await apiListDocuments();
       setDocuments(data);
-      
-      // Auto-discover domains present in documents but missing from local categories
-      const detectedCustoms: CustomDomain[] = [];
-      data.forEach(doc => {
-        const domainId = doc.author.toLowerCase();
-        const isDefault = DOMAINS.some(d => d.id === domainId);
-        const isAlreadyCustom = customDomains.some(d => d.id === domainId) || detectedCustoms.some(d => d.id === domainId);
-        
-        if (!isDefault && !isAlreadyCustom) {
-          const rawLabel = doc.author;
-          let label = rawLabel.charAt(0) + rawLabel.slice(1).toLowerCase();
-          label = label.replace(/_/g, ' ');
-          detectedCustoms.push({
-            id: domainId,
-            label,
-            icon: 'BookOpenIcon',
-            desc: `Custom Category: ${label}`,
-          });
-        }
-      });
-      
-      if (detectedCustoms.length > 0) {
-        setCustomDomains(prev => {
-          const combined = [...prev];
-          detectedCustoms.forEach(dc => {
-            if (!combined.some(c => c.id === dc.id)) {
-              combined.push(dc);
-            }
-          });
-          if (typeof window !== 'undefined') {
-            localStorage.setItem('custom_domains', JSON.stringify(combined));
-          }
-          return combined;
-        });
-      }
-
+      syncDiscoveredDomains(data);
       setError(null);
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
       setError('Failed to load documents list.');
     } finally {
@@ -224,38 +197,43 @@ export default function DocumentLibraryPage() {
   };
 
   useEffect(() => {
-    fetchDocs();
-    window.addEventListener('document-uploaded', fetchDocs);
+    let active = true;
+    const loadInitial = async () => {
+      try {
+        const data = await apiListDocuments();
+        if (!active) return;
+        setDocuments(data);
+        syncDiscoveredDomains(data);
+        setError(null);
+      } catch (err) {
+        console.error(err);
+        if (active) setError('Failed to load documents list.');
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    loadInitial();
+    const onUploaded = () => {
+      void fetchDocs();
+    };
+    window.addEventListener('document-uploaded', onUploaded);
     return () => {
-      window.removeEventListener('document-uploaded', fetchDocs);
+      active = false;
+      window.removeEventListener('document-uploaded', onUploaded);
     };
   }, []);
 
-  // Simulate snippet flow from Settings
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
-      const action = params.get('action');
-      const highlightDoc = params.get('highlight_doc');
-
-      if (action === 'add_snippet') {
-        setSuccessMsg('New snippet mode: Drag and select any text in the PDF to save it as a snippet.');
-        window.history.replaceState({}, document.title, window.location.pathname);
-      } else if (highlightDoc) {
-        setSuccessMsg(`Showing full context for document "${highlightDoc}". Snippets have been highlighted.`);
-        setSearch(highlightDoc.replace('.pdf', '')); // Filter list for simulated context
+      if (params.get('action') === 'add_snippet' || params.get('highlight_doc')) {
         window.history.replaceState({}, document.title, window.location.pathname);
       }
     }
   }, []);
 
-  // Clear checkboxes when filters or search change
-  useEffect(() => {
-    setSelectedDocIds([]);
-  }, [filterDomain, search]);
-
-  const slugify = (text: string) => {
-    return text
+  const slugify = (text: string) =>
+    text
       .toLowerCase()
       .normalize('NFD')
       .replace(/[\u0300-\u036f]/g, '')
@@ -263,24 +241,23 @@ export default function DocumentLibraryPage() {
       .replace(/[^a-z0-9\s-]/g, '')
       .trim()
       .replace(/\s+/g, '_');
-  };
 
   const handleAddDomain = () => {
     if (!newDomainName.trim()) return;
     const id = slugify(newDomainName);
-    
-    if (DOMAINS.some(d => d.id === id) || customDomains.some(d => d.id === id)) {
-      alert('This category already exists!');
+
+    if (DOMAINS.some((d) => d.id === id) || customDomains.some((d) => d.id === id)) {
+      setError('This category already exists.');
       return;
     }
-    
+
     const newDomain: CustomDomain = {
       id,
       label: newDomainName.trim(),
       icon: 'BookOpenIcon',
       desc: `Custom Category: ${newDomainName.trim()}`,
     };
-    
+
     const updated = [...customDomains, newDomain];
     setCustomDomains(updated);
     if (typeof window !== 'undefined') {
@@ -288,6 +265,7 @@ export default function DocumentLibraryPage() {
     }
     setSelectedDomain(id);
     setNewDomainName('');
+    setError(null);
   };
 
   const handleFileUpload = async (files: FileList | null) => {
@@ -296,10 +274,10 @@ export default function DocumentLibraryPage() {
     setError(null);
     setSuccessMsg(null);
 
-    const newQueue = Array.from(files).map(file => ({
+    const newQueue = Array.from(files).map((file) => ({
       name: file.name,
       size: `${(file.size / (1024 * 1024)).toFixed(1)} MB`,
-      status: 'uploading' as const
+      status: 'uploading' as const,
     }));
     setUploadQueue(newQueue);
 
@@ -308,27 +286,39 @@ export default function DocumentLibraryPage() {
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
         if (!file.name.endsWith('.pdf')) {
-          setUploadQueue(prev => prev.map((item, idx) => idx === i ? { ...item, status: 'error', error: 'Only PDF is supported' } : item));
+          setUploadQueue((prev) =>
+            prev.map((item, idx) =>
+              idx === i ? { ...item, status: 'error', error: 'Only PDF is supported' } : item
+            )
+          );
           continue;
         }
-        
+
         try {
           await apiUploadDocument(file, selectedDomain);
-          setUploadQueue(prev => prev.map((item, idx) => idx === i ? { ...item, status: 'success' } : item));
+          setUploadQueue((prev) =>
+            prev.map((item, idx) => (idx === i ? { ...item, status: 'success' } : item))
+          );
           successCount++;
-        } catch (err: any) {
+        } catch (err) {
           console.error(err);
-          setUploadQueue(prev => prev.map((item, idx) => idx === i ? { ...item, status: 'error', error: 'Server error' } : item));
+          setUploadQueue((prev) =>
+            prev.map((item, idx) =>
+              idx === i ? { ...item, status: 'error', error: 'Server error' } : item
+            )
+          );
         }
       }
-      
+
       if (successCount > 0) {
-        setSuccessMsg(`Successfully uploaded ${successCount} documents! AI is analyzing new documents in the background.`);
+        setSuccessMsg(
+          `Successfully uploaded ${successCount} document${successCount === 1 ? '' : 's'}! AI is analyzing new documents in the background.`
+        );
         fetchDocs();
       } else {
         setError('Failed to upload document.');
       }
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
       setError('Failed to upload document.');
     } finally {
@@ -359,8 +349,8 @@ export default function DocumentLibraryPage() {
 
   const handleConfirmDelete = async () => {
     const { type, docId, filename } = deleteModal;
-    setDeleteModal(prev => ({ ...prev, isOpen: false }));
-    
+    setDeleteModal((prev) => ({ ...prev, isOpen: false }));
+
     try {
       setLoading(true);
       setError(null);
@@ -374,9 +364,11 @@ export default function DocumentLibraryPage() {
         setSelectedDocIds([]);
       }
       await fetchDocs();
-    } catch (err: any) {
+    } catch (err) {
       console.error(err);
-      setError(type === 'single' ? 'Error deleting document.' : 'Error deleting documents in bulk.');
+      setError(
+        type === 'single' ? 'Error deleting document.' : 'Error deleting documents in bulk.'
+      );
     } finally {
       setLoading(false);
     }
@@ -413,149 +405,104 @@ export default function DocumentLibraryPage() {
     }
   };
 
-  // Combine default and custom domains for rendering
   const allDomains = [...DOMAINS, ...customDomains];
 
-  // 1. Double filter by search text and by selected tab domain
-  const filtered = documents.filter(d => {
-    const matchesSearch = d.name.toLowerCase().includes(search.toLowerCase()) ||
-                          d.author.toLowerCase().includes(search.toLowerCase());
-    const matchesDomain = filterDomain === 'all' || d.author.toLowerCase() === filterDomain.toLowerCase();
+  const filtered = documents.filter((d) => {
+    const matchesSearch =
+      d.name.toLowerCase().includes(search.toLowerCase()) ||
+      d.author.toLowerCase().includes(search.toLowerCase());
+    const matchesDomain =
+      filterDomain === 'all' || d.author.toLowerCase() === filterDomain.toLowerCase();
     return matchesSearch && matchesDomain;
   });
 
-  // 2. Default Sort logic: Newest Time (date) first, then Smallest Size (size_bytes) first
   const sortedAndFiltered = [...filtered].sort((a, b) => {
     const parseDate = (dStr: string) => {
       const parts = dStr.split('/');
       if (parts.length === 3) {
-        return new Date(parseInt(parts[2]), parseInt(parts[1]) - 1, parseInt(parts[0])).getTime();
+        return new Date(
+          parseInt(parts[2], 10),
+          parseInt(parts[1], 10) - 1,
+          parseInt(parts[0], 10)
+        ).getTime();
       }
       return 0;
     };
     const dateA = parseDate(a.date);
     const dateB = parseDate(b.date);
-    if (dateB !== dateA) {
-      return dateB - dateA; // newest first
-    }
-    // Smallest size first
-    const sizeA = a.size_bytes ?? 0;
-    const sizeB = b.size_bytes ?? 0;
-    return sizeA - sizeB;
+    if (dateB !== dateA) return dateB - dateA;
+    return (a.size_bytes ?? 0) - (b.size_bytes ?? 0);
   });
 
   return (
-    <div style={{ width: '100%', paddingBottom: '40px' }}>
+    <div className="space-y-6 pb-8">
       {/* Header */}
-      <div style={{ marginBottom: '24px' }}>
-        <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 700, color: 'var(--on-surface)' }}>
+      <div>
+        <h1 className="text-xl font-bold tracking-tight text-[var(--text-primary)]">
           Document Library
         </h1>
-        <p style={{ color: 'var(--on-surface-variant)', fontSize: '14px', marginTop: '4px' }}>
-          Manage scientific research resources and configure knowledge bases for the RAG Workflow.
+        <p className="text-sm text-[var(--text-secondary)] mt-1">
+          Manage scientific research resources and configure knowledge bases for the RAG workflow.
         </p>
       </div>
 
       {/* Notifications */}
       {error && (
-        <div style={{
-          padding: '12px 16px',
-          background: 'var(--error-container)',
-          color: 'var(--error)',
-          borderRadius: 'var(--radius-md)',
-          fontSize: '13.5px',
-          marginBottom: '16px',
-          fontFamily: 'var(--font-body)',
-          border: '1px solid rgba(186, 26, 26, 0.2)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px',
-        }}>
-          <span>⚠️</span> {error}
+        <div
+          role="alert"
+          className="flex items-center gap-2.5 rounded-[var(--radius-md)] border border-[var(--status-danger)]/30 bg-[var(--status-danger-bg)] px-4 py-3 text-xs font-medium text-[var(--status-danger)]"
+        >
+          <AlertTriangle className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <span>{error}</span>
         </div>
       )}
 
       {successMsg && (
-        <div style={{
-          padding: '12px 16px',
-          background: 'var(--success-container)',
-          color: 'var(--success)',
-          borderRadius: 'var(--radius-md)',
-          fontSize: '13.5px',
-          marginBottom: '16px',
-          fontFamily: 'var(--font-body)',
-          border: '1px solid rgba(27, 109, 58, 0.2)',
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px',
-        }}>
-          <span>✅</span> {successMsg}
+        <div
+          role="status"
+          className="flex items-center gap-2.5 rounded-[var(--radius-md)] border border-[var(--status-success)]/30 bg-[var(--status-success-bg)] px-4 py-3 text-xs font-medium text-[var(--status-success)]"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+          <span>{successMsg}</span>
         </div>
       )}
 
-      {/* 2 Large Columns Grid Layout */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: '380px 1fr',
-        gap: '28px',
-        alignItems: 'start',
-      }}>
-        
-        {/* LEFT COLUMN: Subject Selection + Upload Control */}
-        <div style={{
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '24px',
-          position: 'sticky',
-          top: '28px',
-        }}>
-          
-          {/* Domain Selection Section */}
-          <div style={{
-            background: 'var(--surface-container-lowest)',
-            border: '1px solid var(--outline-variant)',
-            borderRadius: 'var(--radius-lg)',
-            padding: '18px',
-            boxShadow: 'var(--shadow-1)',
-          }}>
-            <h2 style={{ 
-              fontFamily: 'var(--font-display)', 
-              fontSize: '13.5px', 
-              fontWeight: 600, 
-              color: 'var(--on-surface)', 
-              marginBottom: '14px',
-              textTransform: 'uppercase',
-              letterSpacing: '0.05em'
-            }}>
+      {/* 2-Column Layout */}
+      <div className="grid grid-cols-1 xl:grid-cols-[330px_1fr] gap-6 items-start">
+        {/* LEFT COLUMN: Categories + Upload Control */}
+        <div className="flex flex-col gap-5 xl:sticky xl:top-6">
+          {/* Domain Selection */}
+          <Card padding="md" className="space-y-4">
+            <h2 className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--text-secondary)]">
               1. Select Category for Upload
             </h2>
-            <div style={{ 
-              display: 'flex',
-              flexDirection: 'column', 
-              gap: '10px',
-              maxHeight: '340px',
-              overflowY: 'auto',
-              paddingRight: '4px'
-            }}>
-              {allDomains.map(domain => {
-                const count = documents.filter(d => d.author.toLowerCase() === domain.id).length;
+
+            <div className="flex flex-col gap-2 max-h-80 overflow-y-auto pr-1">
+              {allDomains.map((domain) => {
+                const count = documents.filter(
+                  (d) => d.author.toLowerCase() === domain.id
+                ).length;
                 const isActive = selectedDomain === domain.id;
                 const isDragOver = dragOverDomain === domain.id;
-                
+
                 return (
                   <div
                     key={domain.id}
+                    role="button"
+                    tabIndex={0}
                     onClick={() => setSelectedDomain(domain.id)}
-                    onDragOver={e => {
-                      e.preventDefault();
-                      if (!isActive) {
-                        setDragOverDomain(domain.id);
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setSelectedDomain(domain.id);
                       }
                     }}
-                    onDragLeave={() => {
-                      setDragOverDomain(null);
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      if (!isActive) setDragOverDomain(domain.id);
                     }}
-                    onDrop={async e => {
+                    onDragLeave={() => setDragOverDomain(null)}
+                    onDrop={async (e) => {
                       e.preventDefault();
                       setDragOverDomain(null);
                       const docId = e.dataTransfer.getData('text/plain');
@@ -563,188 +510,103 @@ export default function DocumentLibraryPage() {
                       if (!docId) return;
                       const sourceDomain = docId.split('::')[0];
                       if (sourceDomain.toLowerCase() === domain.id.toLowerCase()) return;
-                      
+
                       try {
                         setLoading(true);
                         setError(null);
                         setSuccessMsg(null);
                         await apiReassignDocument(docId, domain.id);
-                        setSuccessMsg(`Successfully moved document "${docName}" to category "${domain.label}".`);
+                        setSuccessMsg(
+                          `Successfully moved document "${docName}" to category "${domain.label}".`
+                        );
                         await fetchDocs();
-                      } catch (err: any) {
+                      } catch (err) {
                         console.error(err);
                         setError('Error moving document to another category.');
                       } finally {
                         setLoading(false);
                       }
                     }}
-                    style={{
-                      padding: '12px 14px',
-                      background: isActive 
-                        ? 'var(--primary-fixed)' 
-                        : isDragOver 
-                        ? 'rgba(0, 85, 212, 0.15)' 
-                        : 'transparent',
-                      border: isActive 
-                        ? '2px solid var(--primary-container)' 
-                        : isDragOver 
-                        ? '2px dashed var(--primary)' 
-                        : '1px solid var(--outline-variant)',
-                      borderRadius: 'var(--radius-md)',
-                      cursor: 'pointer',
-                      transition: 'all 0.15s ease',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '12px',
-                      position: 'relative',
-                    }}
-                    onMouseEnter={e => {
-                      if (!isActive && !isDragOver) {
-                        e.currentTarget.style.borderColor = 'var(--outline)';
-                        e.currentTarget.style.background = 'var(--surface-container-low)';
-                      }
-                    }}
-                    onMouseLeave={e => {
-                      if (!isActive && !isDragOver) {
-                        e.currentTarget.style.borderColor = 'var(--outline-variant)';
-                        e.currentTarget.style.background = 'transparent';
-                      }
-                    }}
+                    className={[
+                      'flex items-center gap-3 rounded-[var(--radius-md)] px-3 py-2.5 cursor-pointer transition-colors',
+                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]',
+                      isDragOver
+                        ? 'border-2 border-dashed border-[var(--primary)] bg-[var(--primary-fixed)]/70'
+                        : isActive
+                        ? 'border-2 border-[var(--primary)] bg-[var(--primary-fixed)]/50'
+                        : 'border border-[var(--border-default)] hover:bg-[var(--bg-subtle)]',
+                    ].join(' ')}
                   >
-                    {/* Domain Icon */}
-                    <div style={{
-                      width: '34px',
-                      height: '34px',
-                      borderRadius: 'var(--radius-sm)',
-                      background: isActive ? 'var(--surface-container-lowest)' : 'var(--surface-container-low)',
-                      color: isActive ? 'var(--primary-container)' : 'var(--on-surface-variant)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0,
-                    }}>
-                      {domain.icon === 'CodeIcon' && <CodeIcon />}
-                      {domain.icon === 'CalculatorIcon' && <CalculatorIcon />}
-                      {domain.icon === 'AtomIcon' && <AtomIcon />}
-                      {domain.icon === 'CpuIcon' && <CpuIcon />}
-                      {domain.icon === 'BookOpenIcon' && <BookOpenIcon />}
+                    <div
+                      className={[
+                        'flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)]',
+                        isActive
+                          ? 'bg-[var(--bg-surface)] text-[var(--secondary)]'
+                          : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]',
+                      ].join(' ')}
+                    >
+                      <DomainIcon name={domain.icon} />
                     </div>
-
-                    {/* Domain Texts */}
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{
-                        fontSize: '13.5px',
-                        fontWeight: 600,
-                        color: isActive ? 'var(--primary-container)' : 'var(--on-surface)',
-                        fontFamily: 'var(--font-display)',
-                      }}>
+                    <div className="min-w-0 flex-1">
+                      <div
+                        className={[
+                          'text-xs font-semibold truncate',
+                          isActive ? 'text-[var(--secondary)]' : 'text-[var(--text-primary)]',
+                        ].join(' ')}
+                      >
                         {domain.label}
                       </div>
-                      <div style={{
-                        fontSize: '11px',
-                        color: 'var(--on-surface-variant)',
-                        marginTop: '1px',
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                      }}>
+                      <div className="text-[11px] text-[var(--text-secondary)] truncate">
                         {domain.desc}
                       </div>
                     </div>
-
-                    {/* Badge count */}
-                    <span style={{
-                      fontSize: '10px',
-                      fontWeight: 600,
-                      padding: '2px 8px',
-                      borderRadius: '99px',
-                      background: isActive ? 'var(--primary-container)' : 'var(--surface-container-high)',
-                      color: isActive ? 'var(--on-primary)' : 'var(--on-surface-variant)',
-                      fontFamily: 'var(--font-label)',
-                      flexShrink: 0,
-                    }}>
+                    <Badge
+                      variant={isActive ? 'primary' : 'default'}
+                      size="sm"
+                      className="font-mono tabular-nums"
+                    >
                       {count} {count === 1 ? 'file' : 'files'}
-                    </span>
+                    </Badge>
                   </div>
                 );
               })}
             </div>
 
-            {/* Custom domain input */}
-            <div style={{ 
-              marginTop: '16px', 
-              paddingTop: '16px', 
-              borderTop: '1px solid var(--outline-variant)' 
-            }}>
-              <div style={{ display: 'flex', gap: '8px' }}>
-                <input
-                  type="text"
-                  placeholder="Add new category..."
-                  value={newDomainName}
-                  onChange={e => setNewDomainName(e.target.value)}
-                  onKeyDown={e => {
-                    if (e.key === 'Enter') {
-                      handleAddDomain();
-                    }
-                  }}
-                  style={{
-                    flex: 1,
-                    padding: '8px 12px',
-                    fontSize: '13px',
-                    borderRadius: 'var(--radius-sm)',
-                    border: '1px solid var(--outline-variant)',
-                    background: 'var(--surface-container-lowest)',
-                    color: 'var(--on-surface)',
-                    fontFamily: 'var(--font-body)',
-                  }}
-                />
-                <button
-                  onClick={handleAddDomain}
-                  style={{
-                    padding: '8px 14px',
-                    fontSize: '12.5px',
-                    fontWeight: 600,
-                    borderRadius: 'var(--radius-sm)',
-                    background: 'var(--primary-container)',
-                    color: 'var(--on-primary)',
-                    border: 'none',
-                    cursor: 'pointer',
-                    fontFamily: 'var(--font-display)',
-                    transition: 'all 0.15s ease',
-                  }}
-                  onMouseEnter={e => e.currentTarget.style.filter = 'brightness(0.95)'}
-                  onMouseLeave={e => e.currentTarget.style.filter = ''}
-                >
-                  + Add
-                </button>
-              </div>
+            {/* Add Custom Domain */}
+            <div className="pt-3 border-t border-[var(--border-default)] flex items-center gap-2">
+              <Input
+                size="sm"
+                containerClassName="flex-1"
+                placeholder="Add new category..."
+                value={newDomainName}
+                onChange={(e) => setNewDomainName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') handleAddDomain();
+                }}
+              />
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={handleAddDomain}
+                leftIcon={<Plus className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />}
+              >
+                Add
+              </Button>
             </div>
-          </div>
+          </Card>
 
-          {/* Upload Area Section */}
-          <div style={{
-            background: 'var(--surface-container-lowest)',
-            border: '1px solid var(--outline-variant)',
-            borderRadius: 'var(--radius-lg)',
-            padding: '18px',
-            boxShadow: 'var(--shadow-1)',
-          }}>
-            <h2 style={{ 
-              fontFamily: 'var(--font-display)', 
-              fontSize: '13.5px', 
-              fontWeight: 600, 
-              color: 'var(--on-surface)', 
-              marginBottom: '12px',
-              textTransform: 'uppercase',
-              letterSpacing: '0.05em'
-            }}>
+          {/* Upload Area */}
+          <Card padding="md" className="space-y-3">
+            <h2 className="text-xs font-semibold uppercase tracking-[0.06em] text-[var(--text-secondary)]">
               2. Upload to Category:{' '}
-              <span style={{ color: 'var(--primary-container)', fontWeight: 700 }}>
-                {allDomains.find(d => d.id === selectedDomain)?.label}
+              <span className="text-[var(--secondary)] font-bold">
+                {allDomains.find((d) => d.id === selectedDomain)?.label}
               </span>
             </h2>
 
             <div
+              role="button"
+              tabIndex={0}
               onDragOver={handleDragOver}
               onDragEnter={handleDragEnter}
               onDragLeave={handleDragLeave}
@@ -754,278 +616,188 @@ export default function DocumentLibraryPage() {
                   document.getElementById('doc-library-file-input')?.click();
                 }
               }}
-              style={{
-                border: isDragging ? '2px dashed var(--primary-container)' : '2px dashed var(--outline-variant)',
-                borderRadius: 'var(--radius-md)',
-                padding: '20px 16px',
-                textAlign: 'center',
-                background: isDragging 
-                  ? 'var(--primary-fixed)' 
-                  : uploading 
-                  ? 'var(--surface-container-low)' 
-                  : 'var(--surface-container-lowest)',
-                cursor: uploading ? 'not-allowed' : 'pointer',
-                transition: 'all 0.15s ease',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '10px',
-                height: '140px',
-              }}
-              onMouseEnter={e => {
-                if (!uploading && !isDragging) {
-                  e.currentTarget.style.borderColor = 'var(--primary-container)';
-                  e.currentTarget.style.background = 'var(--surface-container-low)';
+              onKeyDown={(e) => {
+                if ((e.key === 'Enter' || e.key === ' ') && !uploading) {
+                  e.preventDefault();
+                  document.getElementById('doc-library-file-input')?.click();
                 }
               }}
-              onMouseLeave={e => {
-                if (!uploading && !isDragging) {
-                  e.currentTarget.style.borderColor = 'var(--outline-variant)';
-                  e.currentTarget.style.background = 'var(--surface-container-lowest)';
-                }
-              }}
+              className={[
+                'flex flex-col items-center justify-center gap-2.5 rounded-[var(--radius-md)] border-2 border-dashed p-5 text-center transition-colors min-h-[140px]',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]',
+                uploading
+                  ? 'cursor-not-allowed border-[var(--border-default)] bg-[var(--bg-subtle)] opacity-75'
+                  : isDragging
+                  ? 'cursor-pointer border-[var(--primary)] bg-[var(--primary-fixed)]/60'
+                  : 'cursor-pointer border-[var(--border-default)] bg-[var(--bg-surface)] hover:border-[var(--primary)] hover:bg-[var(--bg-subtle)]',
+              ].join(' ')}
             >
               <input
                 id="doc-library-file-input"
                 type="file"
                 multiple
                 accept=".pdf"
-                style={{ display: 'none' }}
-                onChange={e => handleFileUpload(e.target.files)}
+                className="hidden"
+                onChange={(e) => handleFileUpload(e.target.files)}
                 disabled={uploading}
               />
 
-              <div style={{
-                width: '38px',
-                height: '38px',
-                borderRadius: '50%',
-                background: isDragging ? 'var(--primary-container)' : 'var(--primary-fixed)',
-                color: isDragging ? 'var(--on-primary)' : 'var(--primary-container)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                transition: 'all 0.15s',
-              }}>
+              <div
+                className={[
+                  'flex h-10 w-10 items-center justify-center rounded-full',
+                  isDragging
+                    ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                    : 'bg-[var(--primary-fixed)] text-[var(--secondary)]',
+                ].join(' ')}
+              >
                 {uploading ? (
-                  <div className="spinner" style={{ width: '14px', height: '14px', border: '2px solid var(--primary-container)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
+                  <Loader2 className="h-5 w-5 animate-spin" strokeWidth={1.75} aria-hidden="true" />
                 ) : (
-                  <CloudUploadIcon />
+                  <UploadCloud className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
                 )}
               </div>
 
               <div>
-                <div style={{
-                  fontSize: '13px',
-                  fontWeight: 600,
-                  color: 'var(--on-surface)',
-                  fontFamily: 'var(--font-display)',
-                }}>
-                  {uploading 
-                    ? 'Processing...' 
-                    : 'Drag & Drop PDF or click to browse'}
+                <div className="text-xs font-semibold text-[var(--text-primary)]">
+                  {uploading ? 'Processing upload...' : 'Drag & Drop PDF or click to browse'}
                 </div>
-                <div style={{
-                  fontSize: '11px',
-                  color: 'var(--on-surface-variant)',
-                  marginTop: '2px',
-                }}>
-                  Supports PDF, up to 50MB
+                <div className="text-[11px] text-[var(--text-secondary)] mt-0.5">
+                  Supports PDF, up to 50MB per file
                 </div>
               </div>
             </div>
-          </div>
+          </Card>
 
-          {/* Upload Queue list inside left column */}
+          {/* Upload Queue */}
           {uploadQueue.length > 0 && (
-            <div style={{
-              background: 'var(--surface-container-low)',
-              border: '1px solid var(--outline-variant)',
-              borderRadius: 'var(--radius-md)',
-              padding: '12px',
-            }}>
-              <div style={{
-                fontSize: '10.5px',
-                fontWeight: 600,
-                color: 'var(--on-surface-variant)',
-                marginBottom: '8px',
-                textTransform: 'uppercase',
-                letterSpacing: '0.05em',
-                fontFamily: 'var(--font-label)',
-              }}>
+            <Card padding="sm" className="bg-[var(--bg-subtle)] space-y-2">
+              <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-secondary)]">
                 Upload Progress
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+              <div className="flex flex-col gap-1.5">
                 {uploadQueue.map((item, idx) => (
-                  <div key={idx} style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    background: 'var(--surface-container-lowest)',
-                    padding: '6px 10px',
-                    borderRadius: 'var(--radius-sm)',
-                    border: '1px solid var(--outline-variant)',
-                  }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', overflow: 'hidden', flex: 1 }}>
-                      <div style={{
-                        width: '18px', height: '18px',
-                        background: item.status === 'success' ? 'var(--success-container)' : item.status === 'error' ? 'var(--error-container)' : 'var(--primary-fixed)',
-                        borderRadius: '2px',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
-                        fontSize: '7.5px', fontWeight: 700,
-                        color: item.status === 'success' ? 'var(--success)' : item.status === 'error' ? 'var(--error)' : 'var(--primary-container)',
-                        flexShrink: 0,
-                      }}>PDF</div>
-                      <span style={{ fontSize: '11.5px', color: 'var(--on-surface)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '140px' }}>
-                        {item.name}
-                      </span>
+                  <div
+                    key={idx}
+                    className="flex items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs"
+                  >
+                    <div className="flex items-center gap-2 min-w-0 flex-1">
+                      <Badge
+                        variant={
+                          item.status === 'success'
+                            ? 'success'
+                            : item.status === 'error'
+                            ? 'danger'
+                            : 'secondary'
+                        }
+                        size="sm"
+                      >
+                        PDF
+                      </Badge>
+                      <span className="truncate text-[var(--text-primary)]">{item.name}</span>
                     </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', flexShrink: 0 }}>
+                    <span className="shrink-0 text-[11px] font-medium">
                       {item.status === 'uploading' && (
-                        <>
-                          <div className="spinner" style={{ width: '8px', height: '8px', border: '1.5px solid var(--primary-container)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
-                          <span style={{ color: 'var(--primary-container)' }}>Uploading...</span>
-                        </>
+                        <span className="inline-flex items-center gap-1 text-[var(--secondary)]">
+                          <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                          Uploading...
+                        </span>
                       )}
                       {item.status === 'success' && (
-                        <span style={{ color: 'var(--success)' }}>Success</span>
+                        <span className="text-[var(--status-success)]">Success</span>
                       )}
                       {item.status === 'error' && (
-                        <span style={{ color: 'var(--error)' }} title={item.error}>Failed</span>
+                        <span className="text-[var(--status-danger)]" title={item.error}>
+                          Failed
+                        </span>
                       )}
-                    </div>
+                    </span>
                   </div>
                 ))}
               </div>
-            </div>
+            </Card>
           )}
         </div>
 
-        {/* RIGHT COLUMN: Document Library List Dashboard */}
-        <div style={{
-          background: 'var(--surface-container-lowest)',
-          border: '1px solid var(--outline-variant)',
-          borderRadius: 'var(--radius-lg)',
-          overflow: 'hidden',
-          boxShadow: 'var(--shadow-1)',
-        }}>
-          {/* Table Header Bar with Search, Bulk Actions, Filters */}
-          <div style={{
-            padding: '16px 20px',
-            borderBottom: '1px solid var(--outline-variant)',
-            background: 'var(--surface-container-low)',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '12px',
-          }}>
-            <div style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              flexWrap: 'wrap',
-              gap: '12px',
-            }}>
+        {/* RIGHT COLUMN: Document Library Table */}
+        <Card padding="none" className="overflow-hidden">
+          {/* Header Bar */}
+          <div className="p-4 border-b border-[var(--border-default)] bg-[var(--bg-subtle)]/70 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               {selectedDocIds.length > 0 ? (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
-                  <span style={{ fontSize: '13.5px', color: 'var(--on-surface)', fontWeight: 600 }}>
-                    Selected <strong style={{ color: 'var(--primary-container)' }}>{selectedDocIds.length}</strong> documents
+                <div className="flex items-center gap-3">
+                  <span className="text-xs font-semibold text-[var(--text-primary)]">
+                    Selected{' '}
+                    <strong className="font-mono tabular-nums text-[var(--secondary)]">
+                      {selectedDocIds.length}
+                    </strong>{' '}
+                    documents
                   </span>
-                  <button
+                  <Button
+                    variant="danger"
+                    size="sm"
                     onClick={handleBulkDelete}
-                    style={{
-                      padding: '6px 14px',
-                      fontSize: '12.5px',
-                      fontWeight: 600,
-                      background: 'var(--error-container)',
-                      color: 'var(--error)',
-                      border: '1px solid rgba(186, 26, 26, 0.2)',
-                      borderRadius: 'var(--radius-sm)',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      fontFamily: 'var(--font-display)',
-                    }}
+                    leftIcon={<Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />}
                   >
-                    <TrashIcon size={13} />
-                    Delete selected files
-                  </button>
+                    Delete Selected
+                  </Button>
                 </div>
               ) : (
-                <h2 style={{ fontFamily: 'var(--font-display)', fontSize: '15px', fontWeight: 600, color: 'var(--on-surface)' }}>
+                <h2 className="text-sm font-semibold text-[var(--text-primary)]">
                   Research Resource Repository
                 </h2>
               )}
-              
-              <input
-                id="doc-search"
-                className="input input-search"
-                style={{ width: '240px' }}
-                placeholder="Search documents..."
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-              />
+
+              <div className="w-full sm:w-60">
+                <Input
+                  id="doc-search"
+                  size="sm"
+                  placeholder="Search documents..."
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setSelectedDocIds([]);
+                  }}
+                  leftElement={<Search className="h-3.5 w-3.5" strokeWidth={1.75} />}
+                />
+              </div>
             </div>
 
-            {/* Segmented Filter Tab Pills */}
-            <div style={{
-              display: 'flex',
-              gap: '6px',
-              overflowX: 'auto',
-              paddingBottom: '2px',
-            }}>
+            {/* Domain Filter Pills */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
               {[
                 { id: 'all', label: 'All', count: documents.length },
-                ...allDomains.map(d => ({
+                ...allDomains.map((d) => ({
                   id: d.id,
                   label: d.label,
-                  count: documents.filter(doc => doc.author.toLowerCase() === d.id).length
-                }))
-              ].map(tab => {
+                  count: documents.filter((doc) => doc.author.toLowerCase() === d.id).length,
+                })),
+              ].map((tab) => {
                 const isTabActive = filterDomain === tab.id;
-                
                 return (
                   <button
                     key={tab.id}
-                    onClick={() => setFilterDomain(tab.id)}
-                    style={{
-                      padding: '5px 12px',
-                      borderRadius: '99px',
-                      border: isTabActive ? 'none' : '1px solid var(--outline-variant)',
-                      background: isTabActive ? 'var(--primary-container)' : 'var(--surface-container-lowest)',
-                      color: isTabActive ? 'var(--on-primary)' : 'var(--on-surface-variant)',
-                      fontSize: '11.5px',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '5px',
-                      whiteSpace: 'nowrap',
-                      transition: 'all 0.15s ease',
+                    type="button"
+                    onClick={() => {
+                      setFilterDomain(tab.id);
+                      setSelectedDocIds([]);
                     }}
-                    onMouseEnter={e => {
-                      if (!isTabActive) {
-                        e.currentTarget.style.background = 'var(--surface-container-high)';
-                        e.currentTarget.style.color = 'var(--on-surface)';
-                      }
-                    }}
-                    onMouseLeave={e => {
-                      if (!isTabActive) {
-                        e.currentTarget.style.background = 'var(--surface-container-lowest)';
-                        e.currentTarget.style.color = 'var(--on-surface-variant)';
-                      }
-                    }}
+                    className={[
+                      'inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer',
+                      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]',
+                      isTabActive
+                        ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                        : 'border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]',
+                    ].join(' ')}
                   >
-                    {tab.label}
-                    <span style={{
-                      fontSize: '9px',
-                      background: isTabActive ? 'rgba(255,255,255,0.2)' : 'var(--surface-container-high)',
-                      color: isTabActive ? 'var(--on-primary)' : 'var(--on-surface-variant)',
-                      padding: '1px 5px',
-                      borderRadius: '99px',
-                      fontWeight: 700,
-                    }}>
+                    <span>{tab.label}</span>
+                    <span
+                      className={[
+                        'rounded-full px-1.5 py-0.5 text-[10px] font-mono tabular-nums font-bold',
+                        isTabActive
+                          ? 'bg-white/20 text-[var(--on-primary)]'
+                          : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)]',
+                      ].join(' ')}
+                    >
                       {tab.count}
                     </span>
                   </button>
@@ -1034,67 +806,62 @@ export default function DocumentLibraryPage() {
             </div>
           </div>
 
-          {/* Table itself */}
-          <div style={{ overflowX: 'auto', maxHeight: 'calc(100vh - 350px)', overflowY: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '600px' }}>
+          {/* Table */}
+          <div className="overflow-x-auto max-h-[calc(100vh-340px)] overflow-y-auto">
+            <table className="w-full min-w-[640px] border-collapse text-xs text-left">
               <thead>
-                <tr style={{ background: 'var(--surface-container-low)' }}>
-                  {/* Select All Checkbox */}
-                  <th style={{
-                    width: '40px',
-                    padding: '10px 14px',
-                    borderBottom: '1px solid var(--outline-variant)',
-                    textAlign: 'center',
-                    position: 'sticky',
-                    top: 0,
-                    zIndex: 1,
-                    background: 'var(--surface-container-low)',
-                  }}>
+                <tr className="sticky top-0 z-10 bg-[var(--bg-subtle)] border-b border-[var(--border-default)] text-[var(--text-secondary)]">
+                  <th className="w-10 px-3 py-2.5 text-center">
                     <input
                       type="checkbox"
-                      checked={sortedAndFiltered.length > 0 && selectedDocIds.length === sortedAndFiltered.length}
-                      onChange={e => {
+                      aria-label="Select all documents"
+                      checked={
+                        sortedAndFiltered.length > 0 &&
+                        selectedDocIds.length === sortedAndFiltered.length
+                      }
+                      onChange={(e) => {
                         if (e.target.checked) {
-                          setSelectedDocIds(sortedAndFiltered.map(d => d.id));
+                          setSelectedDocIds(sortedAndFiltered.map((d) => d.id));
                         } else {
                           setSelectedDocIds([]);
                         }
                       }}
-                      style={{ cursor: 'pointer' }}
+                      className="cursor-pointer accent-[var(--primary)]"
                     />
                   </th>
-                  {['DOCUMENT TITLE', 'CATEGORY', 'YEAR', 'DATE ADDED', 'SIZE', 'AI STATUS', 'ACTIONS'].map(h => (
-                    <th key={h} style={{
-                      padding: '10px 14px',
-                      textAlign: 'left',
-                      fontFamily: 'var(--font-label)',
-                      fontSize: '10.5px',
-                      fontWeight: 600,
-                      color: 'var(--on-surface-variant)',
-                      letterSpacing: '0.06em',
-                      borderBottom: '1px solid var(--outline-variant)',
-                      whiteSpace: 'nowrap',
-                      position: 'sticky',
-                      top: 0,
-                      zIndex: 1,
-                      background: 'var(--surface-container-low)',
-                    }}>
+                  {[
+                    'DOCUMENT TITLE',
+                    'CATEGORY',
+                    'YEAR',
+                    'DATE ADDED',
+                    'SIZE',
+                    'AI STATUS',
+                    'ACTIONS',
+                  ].map((h) => (
+                    <th
+                      key={h}
+                      className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap"
+                    >
                       {h}
                     </th>
                   ))}
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-[var(--border-default)]">
                 {loading ? (
                   <tr>
-                    <td colSpan={8} style={{ padding: '32px', textAlign: 'center', color: 'var(--on-surface-variant)', fontSize: '14px' }}>
-                      <div style={{ display: 'inline-block', width: '20px', height: '20px', border: '3px solid var(--primary)', borderTopColor: 'transparent', borderRadius: '50%', animation: 'spin 1s linear infinite', marginBottom: '8px' }} />
+                    <td colSpan={8} className="px-4 py-10 text-center text-[var(--text-secondary)]">
+                      <Loader2
+                        className="h-5 w-5 animate-spin mx-auto mb-2 text-[var(--primary)]"
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
                       <div>Loading research resources...</div>
                     </td>
                   </tr>
                 ) : sortedAndFiltered.length === 0 ? (
                   <tr>
-                    <td colSpan={8} style={{ padding: '32px', textAlign: 'center', color: 'var(--on-surface-variant)', fontSize: '13px' }}>
+                    <td colSpan={8} className="px-4 py-10 text-center text-[var(--text-secondary)]">
                       No matching documents found in library.
                     </td>
                   </tr>
@@ -1103,137 +870,96 @@ export default function DocumentLibraryPage() {
                     const st = AI_STATUS[doc.status] || AI_STATUS.pending;
                     const isSelected = selectedDocIds.includes(doc.id);
                     return (
-                      <tr 
-                        key={`${doc.id}-${i}`} 
+                      <tr
+                        key={`${doc.id}-${i}`}
                         draggable
-                        onDragStart={e => {
+                        onDragStart={(e) => {
                           e.dataTransfer.setData('text/plain', doc.id);
                           e.dataTransfer.setData('docName', doc.name);
                           e.dataTransfer.effectAllowed = 'move';
                         }}
-                        style={{
-                          borderBottom: i < sortedAndFiltered.length - 1 ? '1px solid var(--surface-container-high)' : 'none',
-                          transition: 'background 0.12s',
-                          background: isSelected ? 'rgba(var(--primary-rgb), 0.05)' : '',
-                          cursor: 'grab'
-                        }}
-                        onMouseEnter={e => (e.currentTarget.style.background = isSelected ? 'rgba(var(--primary-rgb), 0.08)' : 'var(--surface-container-low)')}
-                        onMouseLeave={e => (e.currentTarget.style.background = isSelected ? 'rgba(var(--primary-rgb), 0.05)' : '')}
+                        className={[
+                          'cursor-grab transition-colors',
+                          isSelected
+                            ? 'bg-[var(--primary-fixed)]/45'
+                            : 'hover:bg-[var(--bg-subtle)]/60',
+                        ].join(' ')}
                       >
-                        {/* Select row checkbox */}
-                        <td style={{
-                          padding: '10px 14px',
-                          textAlign: 'center',
-                          borderBottom: i < sortedAndFiltered.length - 1 ? '1px solid var(--surface-container-high)' : 'none'
-                        }}>
+                        <td className="px-3 py-2.5 text-center">
                           <input
                             type="checkbox"
+                            aria-label={`Select ${doc.name}`}
                             checked={isSelected}
-                            onChange={e => {
+                            onChange={(e) => {
                               if (e.target.checked) {
-                                setSelectedDocIds(prev => [...prev, doc.id]);
+                                setSelectedDocIds((prev) => [...prev, doc.id]);
                               } else {
-                                setSelectedDocIds(prev => prev.filter(id => id !== doc.id));
+                                setSelectedDocIds((prev) =>
+                                  prev.filter((id) => id !== doc.id)
+                                );
                               }
                             }}
-                            style={{ cursor: 'pointer' }}
+                            className="cursor-pointer accent-[var(--primary)]"
                           />
                         </td>
-                        <td style={{ padding: '10px 14px' }}>
-                          <div 
-                            style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}
+                        <td className="px-3 py-2.5">
+                          <button
+                            type="button"
                             onClick={() => setViewModal({ isOpen: true, docName: doc.name })}
+                            className="flex items-center gap-2 text-left group cursor-pointer"
                           >
-                            <div style={{
-                              width: '24px', height: '24px',
-                              background: 'var(--error-container)',
-                              borderRadius: '3px',
-                              display: 'flex', alignItems: 'center', justifyContent: 'center',
-                              fontSize: '9px', fontWeight: 700,
-                              color: 'var(--error)',
-                              flexShrink: 0,
-                              fontFamily: 'var(--font-label)',
-                            }}>PDF</div>
-                            <span style={{ fontSize: '12.5px', fontWeight: 500, color: 'var(--primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '220px', textDecoration: 'underline', textUnderlineOffset: '2px' }} title={doc.name}>
+                            <Badge variant="danger" size="sm" className="font-mono">
+                              PDF
+                            </Badge>
+                            <span
+                              className="max-w-[220px] truncate font-medium text-[var(--secondary)] group-hover:underline"
+                              title={doc.name}
+                            >
                               {doc.name}
                             </span>
-                          </div>
+                          </button>
                         </td>
-                        <td style={{ padding: '10px 14px', fontSize: '12px', color: 'var(--on-surface-variant)' }}>
-                          <span style={{
-                            padding: '2px 6px',
-                            borderRadius: 'var(--radius-xs)',
-                            background: 'var(--secondary-container)',
-                            color: 'var(--secondary)',
-                            fontSize: '10.5px',
-                            fontWeight: 600,
-                            textTransform: 'uppercase',
-                          }}>
+                        <td className="px-3 py-2.5">
+                          <Badge variant="secondary" size="sm" className="uppercase">
                             {doc.author}
-                          </span>
+                          </Badge>
                         </td>
-                        <td style={{ padding: '10px 14px', fontSize: '12px', color: 'var(--on-surface-variant)' }}>
+                        <td className="px-3 py-2.5 font-mono tabular-nums text-[var(--text-secondary)]">
                           {doc.year}
                         </td>
-                        <td style={{ padding: '10px 14px', fontSize: '12px', color: 'var(--on-surface-variant)' }}>
+                        <td className="px-3 py-2.5 font-mono tabular-nums text-[var(--text-secondary)]">
                           {doc.date}
                         </td>
-                        <td style={{ padding: '10px 14px', fontSize: '12px', color: 'var(--on-surface-variant)' }}>
+                        <td className="px-3 py-2.5 font-mono tabular-nums text-[var(--text-secondary)]">
                           {doc.size}
                         </td>
-                        <td style={{ padding: '10px 14px' }}>
-                          <span style={{
-                            display: 'inline-flex', alignItems: 'center', gap: '4px',
-                            padding: '2px 8px',
-                            background: st.bg, color: st.color,
-                            borderRadius: '99px',
-                            fontSize: '11px', fontFamily: 'var(--font-label)', fontWeight: 600,
-                          }}>
-                            {doc.status === 'done' && '✓ '}{st.label}
-                          </span>
+                        <td className="px-3 py-2.5">
+                          <Badge variant={st.variant} size="sm" dot>
+                            {st.label}
+                          </Badge>
                         </td>
-                        <td style={{ padding: '10px 14px' }}>
-                          <div style={{ display: 'flex', gap: '4px' }}>
-                            <button 
+                        <td className="px-3 py-2.5">
+                          <div className="flex items-center gap-1">
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-[var(--secondary)]"
                               onClick={() => setViewModal({ isOpen: true, docName: doc.name })}
-                              style={{
-                                background: 'transparent',
-                                border: 'none',
-                                color: 'var(--primary)',
-                                cursor: 'pointer',
-                                padding: '4px',
-                                borderRadius: '4px',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                transition: 'background 0.15s',
-                              }}
-                              onMouseEnter={e => e.currentTarget.style.background = 'var(--primary-container)'}
-                              onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
                               title="View Document"
+                              aria-label={`View ${doc.name}`}
                             >
-                              <EyeIcon size={14} />
-                            </button>
-                            <button 
+                              <Eye className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-7 w-7 text-[var(--status-danger)] hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger)]"
                               onClick={() => handleSingleDelete(doc.id, doc.name)}
-                              style={{
-                                background: 'transparent',
-                                border: 'none',
-                                color: 'var(--error)',
-                                cursor: 'pointer',
-                                padding: '4px',
-                                borderRadius: '4px',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                transition: 'background 0.15s',
-                              }}
-                              onMouseEnter={e => e.currentTarget.style.background = 'var(--error-container)'}
-                              onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
                               title="Delete Document"
+                              aria-label={`Delete ${doc.name}`}
                             >
-                              <TrashIcon size={14} />
-                            </button>
+                              <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            </Button>
                           </div>
                         </td>
                       </tr>
@@ -1244,282 +970,129 @@ export default function DocumentLibraryPage() {
             </table>
           </div>
 
-          {/* Pagination/Status row */}
-          <div style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            padding: '12px 14px',
-            borderTop: '1px solid var(--outline-variant)',
-            fontSize: '12px',
-            color: 'var(--on-surface-variant)',
-            background: 'var(--surface-container-low)',
-          }}>
-            <span>Showing <strong>{sortedAndFiltered.length}</strong> documents</span>
-            <div>
-              <span>Total: <strong>{sortedAndFiltered.length}</strong></span>
-            </div>
+          {/* Footer Status Row */}
+          <div className="flex items-center justify-between px-4 py-3 border-t border-[var(--border-default)] bg-[var(--bg-subtle)]/70 text-xs text-[var(--text-secondary)]">
+            <span>
+              Showing{' '}
+              <strong className="font-mono tabular-nums text-[var(--text-primary)]">
+                {sortedAndFiltered.length}
+              </strong>{' '}
+              documents
+            </span>
+            <span>
+              Total:{' '}
+              <strong className="font-mono tabular-nums text-[var(--text-primary)]">
+                {documents.length}
+              </strong>
+            </span>
           </div>
-        </div>
-
+        </Card>
       </div>
 
-      {/* Premium Deletion Confirmation Modal */}
-      {deleteModal.isOpen && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'rgba(0, 0, 0, 0.4)',
-          backdropFilter: 'blur(4px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 9999,
-          animation: 'fadeIn 0.2s ease',
-        }}>
-          <div style={{
-            background: 'var(--surface-container-lowest)',
-            border: '1px solid var(--outline-variant)',
-            borderRadius: 'var(--radius-lg)',
-            width: '420px',
-            maxWidth: '90%',
-            padding: '24px',
-            boxShadow: 'var(--shadow-3)',
-            animation: 'scaleIn 0.2s ease',
-          }}>
-            <h3 style={{
-              fontFamily: 'var(--font-display)',
-              fontSize: '18px',
-              fontWeight: 700,
-              color: 'var(--error)',
-              margin: '0 0 12px 0',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-            }}>
-              <span>⚠️</span> Confirm Document Deletion
-            </h3>
-            <p style={{
-              fontSize: '14.5px',
-              color: 'var(--on-surface)',
-              lineHeight: '1.5',
-              margin: '0 0 20px 0',
-            }}>
-              {deleteModal.type === 'single' ? (
-                <>Are you sure you want to permanently delete document <strong>"{deleteModal.filename}"</strong>? This action cannot be undone.</>
-              ) : (
-                <>Are you sure you want to permanently delete <strong>{selectedDocIds.length}</strong> selected documents? This action cannot be undone.</>
-              )}
-            </p>
-            <div style={{
-              display: 'flex',
-              justifyContent: 'flex-end',
-              gap: '10px',
-            }}>
-              <button
-                id="cancel-delete-btn"
-                onClick={() => setDeleteModal({ isOpen: false, type: 'single' })}
-                style={{
-                  padding: '8px 16px',
-                  fontSize: '13.5px',
-                  fontWeight: 600,
-                  borderRadius: 'var(--radius-sm)',
-                  background: 'var(--surface-container-high)',
-                  color: 'var(--on-surface-variant)',
-                  border: '1px solid var(--outline-variant)',
-                  cursor: 'pointer',
-                  fontFamily: 'var(--font-display)',
-                  transition: 'background 0.15s',
-                }}
-                onMouseEnter={e => e.currentTarget.style.background = 'var(--surface-container-highest)'}
-                onMouseLeave={e => e.currentTarget.style.background = 'var(--surface-container-high)'}
-              >
-                Cancel
-              </button>
-              <button
-                id="confirm-delete-btn"
-                onClick={handleConfirmDelete}
-                style={{
-                  padding: '8px 16px',
-                  fontSize: '13.5px',
-                  fontWeight: 600,
-                  borderRadius: 'var(--radius-sm)',
-                  background: 'var(--error)',
-                  color: 'var(--on-error)',
-                  border: 'none',
-                  cursor: 'pointer',
-                  fontFamily: 'var(--font-display)',
-                  transition: 'background 0.15s',
-                }}
-                onMouseEnter={e => e.currentTarget.style.background = 'var(--error-hover, #a61c1c)'}
-                onMouseLeave={e => e.currentTarget.style.background = 'var(--error)'}
-              >
-                Confirm Delete
-              </button>
-            </div>
-          </div>
+      {/* Deletion Confirmation Modal */}
+      <Modal
+        open={deleteModal.isOpen}
+        onClose={() => setDeleteModal({ isOpen: false, type: 'single' })}
+        title="Confirm Document Deletion"
+        size="sm"
+        footer={
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              id="cancel-delete-btn"
+              onClick={() => setDeleteModal({ isOpen: false, type: 'single' })}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              id="confirm-delete-btn"
+              onClick={handleConfirmDelete}
+            >
+              Confirm Delete
+            </Button>
+          </>
+        }
+      >
+        <div className="flex items-start gap-3 text-sm text-[var(--text-primary)]">
+          <AlertTriangle
+            className="h-5 w-5 shrink-0 text-[var(--status-danger)] mt-0.5"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
+          <p className="leading-relaxed">
+            {deleteModal.type === 'single' ? (
+              <>
+                Are you sure you want to permanently delete document{' '}
+                <strong>&ldquo;{deleteModal.filename}&rdquo;</strong>? This action cannot be undone.
+              </>
+            ) : (
+              <>
+                Are you sure you want to permanently delete{' '}
+                <strong className="font-mono tabular-nums">{selectedDocIds.length}</strong> selected
+                documents? This action cannot be undone.
+              </>
+            )}
+          </p>
         </div>
-      )}
+      </Modal>
+
       {/* Simulated PDF Viewer Modal */}
-      {viewModal.isOpen && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'rgba(0, 0, 0, 0.6)',
-          backdropFilter: 'blur(6px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          zIndex: 10000,
-          animation: 'fadeIn 0.2s ease',
-        }}>
-          <div style={{
-            background: 'var(--surface-container-lowest)',
-            border: '1px solid var(--outline-variant)',
-            borderRadius: 'var(--radius-lg)',
-            width: '900px',
-            maxWidth: '95%',
-            height: '80vh',
-            display: 'flex',
-            flexDirection: 'column',
-            boxShadow: 'var(--shadow-4)',
-            animation: 'scaleIn 0.2s ease',
-            overflow: 'hidden',
-          }}>
-            {/* Modal Header */}
-            <div style={{
-              padding: '16px 24px',
-              borderBottom: '1px solid var(--outline-variant)',
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              background: 'var(--surface-container-low)'
-            }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <div style={{
-                  width: '28px', height: '28px',
-                  background: 'var(--error-container)',
-                  borderRadius: '4px',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  fontSize: '10px', fontWeight: 700,
-                  color: 'var(--error)',
-                  fontFamily: 'var(--font-label)',
-                }}>PDF</div>
-                <h3 style={{
-                  fontFamily: 'var(--font-display)',
-                  fontSize: '16px',
-                  fontWeight: 600,
-                  color: 'var(--on-surface)',
-                  margin: 0,
-                }}>
-                  {viewModal.docName}
-                </h3>
-              </div>
-              <button
-                onClick={() => setViewModal({ isOpen: false })}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  fontSize: '24px',
-                  lineHeight: 1,
-                  color: 'var(--on-surface-variant)',
-                  cursor: 'pointer',
-                }}
-              >
-                &times;
-              </button>
+      <Modal
+        open={viewModal.isOpen}
+        onClose={() => setViewModal({ isOpen: false })}
+        title={viewModal.docName || 'Document Preview'}
+        description="Preview research document and save highlighted passages as snippets."
+        size="xl"
+        footer={
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={() => {
+              setSuccessMsg('Snippet successfully saved to "Saved Snippets"!');
+              setViewModal({ isOpen: false });
+            }}
+            leftIcon={<BookmarkPlus className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />}
+          >
+            Save Highlighted Snippet
+          </Button>
+        }
+      >
+        <div className="rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-subtle)] p-6 md:p-10 space-y-5 font-serif text-sm leading-relaxed text-[var(--text-primary)]">
+          <div className="text-center space-y-1 pb-2 border-b border-[var(--border-default)]">
+            <div className="inline-flex items-center gap-1.5 text-xs font-sans font-semibold text-[var(--secondary)]">
+              <FileText className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <span>Document Reader Preview</span>
             </div>
-
-            {/* Modal Body: Fake PDF Content & Selection Simulation */}
-            <div style={{
-              flex: 1,
-              padding: '32px 64px',
-              overflowY: 'auto',
-              background: '#f8f9fa',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '24px',
-              fontFamily: 'var(--font-serif)',
-              color: '#333',
-              lineHeight: 1.8,
-              fontSize: '15px'
-            }}>
-              <div style={{ textAlign: 'center', marginBottom: '20px' }}>
-                <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '28px', marginBottom: '8px' }}>Simulated Document Content</h1>
-                <p style={{ color: '#666', fontStyle: 'italic' }}>Drag and select text below to create a snippet</p>
-              </div>
-
-              <p>
-                Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.
-              </p>
-
-              <div style={{
-                position: 'relative',
-                background: 'rgba(255, 235, 59, 0.3)',
-                padding: '4px 8px',
-                borderRadius: '4px',
-                borderLeft: '3px solid var(--primary)',
-                cursor: 'text'
-              }}>
-                <strong>Highlighted text snippet (simulating user mouse selection).</strong> Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.
-                
-                {/* Simulated Context Menu for Snippet Saving */}
-                <div style={{
-                  position: 'absolute',
-                  top: '-40px',
-                  left: '50%',
-                  transform: 'translateX(-50%)',
-                  background: 'var(--surface-container-highest)',
-                  padding: '6px 12px',
-                  borderRadius: '8px',
-                  boxShadow: 'var(--shadow-2)',
-                  display: 'flex',
-                  gap: '8px',
-                  zIndex: 10,
-                }}>
-                  <button 
-                    onClick={() => {
-                      setSuccessMsg('Snippet successfully saved to "Saved Snippets"!');
-                      setViewModal({ isOpen: false });
-                    }}
-                    style={{
-                      background: 'var(--primary)',
-                      color: 'var(--on-primary)',
-                      border: 'none',
-                      padding: '4px 12px',
-                      borderRadius: '4px',
-                      fontSize: '12px',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '4px'
-                    }}
-                  >
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" strokeLinecap="round" strokeLinejoin="round" />
-                      <polyline points="17 21 17 13 7 13 7 21" />
-                      <polyline points="7 3 7 8 15 8" />
-                    </svg>
-                    Save Snippet
-                  </button>
-                </div>
-              </div>
-
-              <p>
-                Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque laudantium, totam rem aperiam, eaque ipsa quae ab illo inventore veritatis et quasi architecto beatae vitae dicta sunt explicabo.
-              </p>
-            </div>
+            <h3 className="text-xl font-bold font-sans text-[var(--text-primary)]">
+              {viewModal.docName}
+            </h3>
+            <p className="text-xs font-sans text-[var(--text-secondary)]">
+              Select text or save the highlighted passage below to your snippets library.
+            </p>
           </div>
-        </div>
-      )}
 
+          <p>
+            Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor
+            incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud
+            exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.
+          </p>
+
+          <blockquote className="rounded-[var(--radius-sm)] border-l-4 border-[var(--primary)] bg-[var(--status-warning-bg)] px-4 py-3 text-[var(--text-primary)]">
+            <strong>Highlighted passage:</strong> Duis aute irure dolor in reprehenderit in
+            voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat
+            cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.
+          </blockquote>
+
+          <p>
+            Sed ut perspiciatis unde omnis iste natus error sit voluptatem accusantium doloremque
+            laudantium, totam rem aperiam, eaque ipsa quae ab illo inventore veritatis et quasi
+            architecto beatae vitae dicta sunt explicabo.
+          </p>
+        </div>
+      </Modal>
     </div>
   );
 }

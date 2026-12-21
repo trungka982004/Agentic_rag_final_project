@@ -1,71 +1,84 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/hooks/useAuth';
+import { useTheme } from '@/lib/theme';
 import { apiListChatExports, type ChatExport } from '@/services/api';
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui';
+import {
+  ArrowRight,
+  Bookmark,
+  ChevronRight,
+  Cpu,
+  ExternalLink,
+  FileSpreadsheet,
+  FileText,
+  Library,
+  LifeBuoy,
+  Moon,
+  Palette,
+  Pencil,
+  Quote,
+  ShieldCheck,
+  Sun,
+  User,
+} from 'lucide-react';
 
-// ── Icon helper ──────────────────────────────────────────────────────────────
-const Icon = ({ path, size = 15 }: { path: string; size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
-    stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-    <path d={path} />
-  </svg>
-);
-
-// ── Summary Card ─────────────────────────────────────────────────────────────
 function SummaryCard({
-  title, icon, href, children,
+  title,
+  icon,
+  href,
+  children,
 }: {
   title: string;
-  icon: string;
+  icon: React.ReactNode;
   href: string;
   children: React.ReactNode;
 }) {
   return (
-    <div className="card" style={{ position: 'relative' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <div style={{
-            width: '30px', height: '30px',
-            background: 'var(--primary-fixed)',
-            borderRadius: 'var(--radius-sm)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}>
-            <Icon path={icon} size={14} />
+    <Card padding="md" className="flex flex-col">
+      <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[var(--border-default)]">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--primary-fixed)] text-[var(--secondary)]">
+            {icon}
           </div>
-          <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--on-surface)', fontFamily: 'var(--font-display)' }}>
+          <h2 className="text-sm font-semibold text-[var(--text-primary)] truncate">
             {title}
-          </span>
+          </h2>
         </div>
-        <Link href={href} style={{
-          fontSize: '12px', color: 'var(--primary-container)',
-          textDecoration: 'none', fontFamily: 'var(--font-body)',
-          display: 'flex', alignItems: 'center', gap: '4px',
-        }}>
-          Edit →
+        <Link
+          href={href}
+          className="inline-flex items-center gap-1 text-xs font-medium text-[var(--secondary)] hover:underline shrink-0"
+        >
+          <span>Edit</span>
+          <ArrowRight className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
         </Link>
       </div>
-      {children}
-    </div>
+      <div className="flex-1 divide-y divide-[var(--border-default)]">{children}</div>
+    </Card>
   );
 }
 
-// ── Row item inside a summary card ──────────────────────────────────────────
 function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div style={{
-      display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-      padding: '8px 0', borderBottom: '1px solid var(--surface-container-high)',
-      fontSize: '13.5px',
-    }}>
-      <span style={{ color: 'var(--on-surface-variant)', minWidth: '160px' }}>{label}</span>
-      <span style={{ color: 'var(--on-surface)', fontWeight: 500, textAlign: 'right' }}>{value}</span>
+    <div className="flex items-center justify-between gap-4 py-2.5 text-xs">
+      <span className="text-[var(--text-secondary)] shrink-0">{label}</span>
+      <span className="font-medium text-[var(--text-primary)] text-right min-w-0">
+        {value}
+      </span>
     </div>
   );
 }
 
-// ── Chat Exports Panel ───────────────────────────────────────────────────────
 function ChatExportsPanel() {
   const [exports, setExports] = useState<ChatExport[]>([]);
   const [loading, setLoading] = useState(true);
@@ -76,260 +89,347 @@ function ChatExportsPanel() {
       try {
         const data = await apiListChatExports();
         if (!cancelled) setExports(data);
-      } catch { /* silent */ } finally {
+      } catch {
+        /* silent */
+      } finally {
         if (!cancelled) setLoading(false);
       }
     };
     load();
-    // Poll every 30 s so the panel stays in sync after new exports
     const interval = setInterval(load, 30_000);
-    return () => { cancelled = true; clearInterval(interval); };
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
   }, []);
 
   return (
-    <div className="card" style={{ marginTop: '16px' }}>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <div style={{
-            width: '30px', height: '30px',
-            background: 'var(--primary-fixed)',
-            borderRadius: 'var(--radius-sm)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}>
-            <Icon path="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" size={14} />
+    <Card padding="md">
+      <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[var(--border-default)]">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--primary-fixed)] text-[var(--secondary)]">
+            <FileText className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
           </div>
-          <span style={{ fontSize: '14px', fontWeight: 600, color: 'var(--on-surface)', fontFamily: 'var(--font-display)' }}>
-            Exported Documents from Chat
-          </span>
+          <div>
+            <h2 className="text-sm font-semibold text-[var(--text-primary)]">
+              Exported Documents from Chat
+            </h2>
+            <p className="text-xs text-[var(--text-secondary)]">
+              Synced automatically every 30 seconds
+            </p>
+          </div>
         </div>
-        <span style={{ fontSize: '11px', color: 'var(--on-surface-variant)' }}>
+        <Badge variant="default" size="sm" className="font-mono tabular-nums">
           {loading ? 'Loading...' : `${exports.length} items`}
-        </span>
+        </Badge>
       </div>
 
       {!loading && exports.length === 0 && (
-        <div style={{ padding: '16px 0', textAlign: 'center', fontSize: '13px', color: 'var(--on-surface-variant)' }}>
+        <div className="py-6 text-center text-xs text-[var(--text-secondary)]">
           No documents have been exported from chat yet.
         </div>
       )}
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '320px', overflowY: 'auto' }}>
-        {exports.map(exp => (
-          <div key={exp.message_id} style={{
-            padding: '10px 12px',
-            background: 'var(--surface-container-low)',
-            borderRadius: 'var(--radius-sm)',
-            border: '1px solid var(--outline-variant)',
-            display: 'flex', alignItems: 'flex-start', gap: '10px',
-          }}>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--on-surface)', fontFamily: 'var(--font-display)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {exp.session_title}
-              </div>
-              {exp.question_preview && (
-                <div style={{ fontSize: '11.5px', color: 'var(--on-surface-variant)', marginTop: '2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {exp.question_preview}
+      {exports.length > 0 && (
+        <div className="flex flex-col gap-2 max-h-80 overflow-y-auto pr-1">
+          {exports.map((exp) => (
+            <div
+              key={exp.message_id}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-subtle)] px-3 py-2.5"
+            >
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-xs font-semibold text-[var(--text-primary)]">
+                  {exp.session_title}
                 </div>
-              )}
-              <div style={{ fontSize: '10.5px', color: 'var(--on-surface-variant)', marginTop: '4px' }}>
-                {new Date(exp.created_at).toLocaleString('en-US')}
+                {exp.question_preview && (
+                  <div className="truncate text-xs text-[var(--text-secondary)] mt-0.5">
+                    {exp.question_preview}
+                  </div>
+                )}
+                <div className="text-[11px] font-mono tabular-nums text-[var(--text-secondary)] mt-1">
+                  {new Date(exp.created_at).toLocaleString('en-US')}
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                {exp.export_links.docs && (
+                  <a
+                    href={exp.export_links.docs}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--primary-fixed-dim)] bg-[var(--primary-fixed)] px-2.5 py-1 text-xs font-semibold text-[var(--secondary)] hover:opacity-90 transition-opacity"
+                  >
+                    <FileText className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                    <span>Docs</span>
+                    <ExternalLink className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                  </a>
+                )}
+                {exp.export_links.sheets && (
+                  <a
+                    href={exp.export_links.sheets}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--status-success-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--status-success)] hover:opacity-90 transition-opacity"
+                  >
+                    <FileSpreadsheet className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                    <span>Sheets</span>
+                    <ExternalLink className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                  </a>
+                )}
               </div>
             </div>
-            <div style={{ display: 'flex', gap: '6px', flexShrink: 0 }}>
-              {exp.export_links.docs && (
-                <a href={exp.export_links.docs} target="_blank" rel="noreferrer" style={{
-                  fontSize: '11px', fontWeight: 600, padding: '4px 10px',
-                  background: 'var(--primary-fixed)', color: 'var(--primary-container)',
-                  borderRadius: 'var(--radius-sm)', textDecoration: 'none',
-                  border: '1px solid var(--primary-fixed-dim)',
-                  transition: 'filter 0.15s',
-                }}
-                  onMouseEnter={e => (e.currentTarget.style.filter = 'brightness(0.93)')}
-                  onMouseLeave={e => (e.currentTarget.style.filter = '')}
-                >
-                  Docs
-                </a>
-              )}
-              {exp.export_links.sheets && (
-                <a href={exp.export_links.sheets} target="_blank" rel="noreferrer" style={{
-                  fontSize: '11px', fontWeight: 600, padding: '4px 10px',
-                  background: 'var(--success-container)', color: 'var(--success)',
-                  borderRadius: 'var(--radius-sm)', textDecoration: 'none',
-                  border: '1px solid rgba(27,109,58,0.2)',
-                  transition: 'filter 0.15s',
-                }}
-                  onMouseEnter={e => (e.currentTarget.style.filter = 'brightness(0.93)')}
-                  onMouseLeave={e => (e.currentTarget.style.filter = '')}
-                >
-                  Sheets
-                </a>
-              )}
-            </div>
-          </div>
-        ))}
-      </div>
-    </div>
+          ))}
+        </div>
+      )}
+    </Card>
   );
 }
 
-// ── Main page ────────────────────────────────────────────────────────────────
 export default function GeneralOverviewPage() {
   const { user } = useAuth();
-  const [localSettings, setLocalSettings] = useState<{
+  const { theme, setTheme, mounted } = useTheme();
+  const [localSettings] = useState<{
     tags?: string[];
     twoFA?: boolean;
-  } | null>(null);
-
-  useEffect(() => {
-    const savedProfile = localStorage.getItem('profile_data');
-    if (savedProfile) {
-      try {
-        setLocalSettings(JSON.parse(savedProfile));
-      } catch (e) {
-        console.error('Failed to parse local settings data', e);
-      }
+  } | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const savedProfile = window.localStorage.getItem('profile_data');
+    if (!savedProfile) return null;
+    try {
+      return JSON.parse(savedProfile);
+    } catch (e) {
+      console.error('Failed to parse local settings data', e);
+      return null;
     }
-  }, []);
+  });
 
   const profileName = user?.profile?.name || 'Nguyen Van A';
   const profileTitle = user?.profile?.title || 'PhD / Associate Professor';
   const profileEmail = user?.profile?.email || user?.email || 'a.nguyen@academic.edu.vn';
   const profileOrg = user?.profile?.org || 'Institute of Information Technology – VAST';
   const avatarUrl = user?.profile?.avatar_url || '';
-  
+
   const profileTags = localSettings?.tags || ['AI', 'NLP', 'Deep Learning'];
   const is2FAEnabled = localSettings?.twoFA !== false;
-
   const initial = profileName[0]?.toUpperCase() ?? 'U';
+  const activeTheme = mounted ? theme : 'light';
 
   return (
-    <div style={{
-      maxWidth: '860px',
-      margin: '0 auto',
-      width: '100%',
-    }}>
+    <div className="space-y-6 max-w-4xl">
       {/* Header */}
-      <div style={{ marginBottom: '28px' }}>
-        <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 700, color: 'var(--on-surface)' }}>
-          General Settings
+      <div>
+        <h1 className="text-xl font-bold tracking-tight text-[var(--text-primary)]">
+          General &amp; Theme
         </h1>
-        <p style={{ color: 'var(--on-surface-variant)', fontSize: '14px', marginTop: '4px' }}>
-          Overview of your personal profile and system configurations.
+        <p className="text-sm text-[var(--text-secondary)] mt-1">
+          Overview of your researcher profile, interface appearance, and workspace configurations.
         </p>
       </div>
 
-      {/* ── User Identity Banner ── */}
-      <div style={{
-        display: 'flex', alignItems: 'center', gap: '16px',
-        padding: '18px 20px', marginBottom: '20px',
-        background: 'var(--primary-fixed)',
-        border: '1px solid var(--primary-fixed-dim)',
-        borderRadius: 'var(--radius-md)',
-      }}>
-        <div style={{
-          width: '52px', height: '52px', flexShrink: 0,
-          background: 'var(--primary-container)',
-          borderRadius: '50%',
-          display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontSize: '20px', fontWeight: 700, color: 'var(--on-primary)',
-          border: '3px solid rgba(255,255,255,0.3)',
-          overflow: 'hidden',
-        }}>
-          {avatarUrl ? (
-            <img src={avatarUrl} alt="Avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-          ) : (
-            initial
-          )}
+      {/* User Identity Banner */}
+      <Card padding="md" className="bg-[var(--primary-fixed)]/45 border-[var(--primary-fixed-dim)]">
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[var(--primary)] text-xl font-bold text-[var(--on-primary)] ring-2 ring-[var(--bg-surface)]">
+            {avatarUrl ? (
+              <img src={avatarUrl} alt="Avatar" className="h-full w-full object-cover" />
+            ) : (
+              initial
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-base font-bold text-[var(--text-primary)] truncate">
+              {profileName}
+            </div>
+            <div className="text-xs text-[var(--text-secondary)] mt-0.5 truncate">
+              {profileEmail} · {profileTitle}
+            </div>
+            <div className="mt-2">
+              <Badge variant="success" dot>
+                Active Researcher
+              </Badge>
+            </div>
+          </div>
+          <Link href="/settings/profile">
+            <Button
+              variant="outline"
+              size="sm"
+              leftIcon={<Pencil className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />}
+            >
+              Edit Profile
+            </Button>
+          </Link>
         </div>
-        <div style={{ flex: 1 }}>
-          <div style={{ fontSize: '16px', fontWeight: 700, color: 'var(--on-surface)', fontFamily: 'var(--font-display)' }}>
-            {profileName}
-          </div>
-          <div style={{ fontSize: '13px', color: 'var(--on-surface-variant)', marginTop: '2px' }}>
-            {profileEmail} · {profileTitle}
-          </div>
-          <div style={{ marginTop: '6px' }}>
-            <span style={{
-              fontSize: '11px', fontFamily: 'var(--font-label)', fontWeight: 600,
-              background: 'var(--success-container)', color: 'var(--success)',
-              padding: '2px 8px', borderRadius: '99px',
-            }}>● Active</span>
-          </div>
-        </div>
-        <Link href="/settings/profile">
-          <button className="btn btn-secondary" style={{ fontSize: '12.5px', gap: '5px' }}>
-            <Icon path="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-            Edit Profile
-          </button>
-        </Link>
-      </div>
+      </Card>
 
-      {/* ── Chat Exports Panel (full width) ── */}
+      {/* Appearance & Theme Selector synced with useTheme() */}
+      <Card padding="md">
+        <CardHeader className="sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--primary-fixed)] text-[var(--secondary)]">
+              <Palette className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+            </div>
+            <div>
+              <CardTitle>Appearance &amp; Theme</CardTitle>
+              <CardDescription>
+                Switch between Swiss Modernism Daylight and Scientific Dark workspace surfaces.
+              </CardDescription>
+            </div>
+          </div>
+          <Badge variant="secondary" size="sm">
+            Current: {activeTheme === 'dark' ? 'Dark' : 'Light'}
+          </Badge>
+        </CardHeader>
+
+        <CardContent>
+          <div
+            className="grid grid-cols-1 sm:grid-cols-2 gap-3"
+            role="radiogroup"
+            aria-label="Color theme preference"
+          >
+            {/* Light Option */}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={activeTheme === 'light'}
+              onClick={() => setTheme('light')}
+              className={[
+                'flex items-start gap-3 rounded-[var(--radius-md)] border p-3.5 text-left transition-colors cursor-pointer',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]',
+                activeTheme === 'light'
+                  ? 'border-[var(--primary)] bg-[var(--primary-fixed)]/50'
+                  : 'border-[var(--border-default)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)]',
+              ].join(' ')}
+            >
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border border-slate-200 bg-white text-amber-600 shadow-xs">
+                <Sun className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-[var(--text-primary)]">
+                    Light Mode
+                  </span>
+                  {activeTheme === 'light' && (
+                    <Badge variant="primary" size="sm">
+                      Active
+                    </Badge>
+                  )}
+                </div>
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                  High-contrast daylight paper surface for extended literature reading and LaTeX drafting.
+                </p>
+              </div>
+            </button>
+
+            {/* Dark Option */}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={activeTheme === 'dark'}
+              onClick={() => setTheme('dark')}
+              className={[
+                'flex items-start gap-3 rounded-[var(--radius-md)] border p-3.5 text-left transition-colors cursor-pointer',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]',
+                activeTheme === 'dark'
+                  ? 'border-[var(--primary)] bg-[var(--primary-fixed)]/50'
+                  : 'border-[var(--border-default)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)]',
+              ].join(' ')}
+            >
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border border-slate-700 bg-slate-900 text-sky-400 shadow-xs">
+                <Moon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-semibold text-[var(--text-primary)]">
+                    Dark Mode
+                  </span>
+                  {activeTheme === 'dark' && (
+                    <Badge variant="primary" size="sm">
+                      Active
+                    </Badge>
+                  )}
+                </div>
+                <p className="text-xs text-[var(--text-secondary)] mt-0.5">
+                  Low-glare slate surface tuned for late-night RAG analysis and benchmark inspection.
+                </p>
+              </div>
+            </button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Chat Exports Panel */}
       <ChatExportsPanel />
 
-      {/* ── 2-column grid ── */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
-
+      {/* 2-Column Overview Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Personal Info summary */}
         <SummaryCard
           title="Personal Information"
-          icon="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8"
+          icon={<User className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />}
           href="/settings/profile"
         >
           <InfoRow label="Full Name" value={profileName} />
           <InfoRow label="Academic Title / Degree" value={profileTitle} />
           <InfoRow label="Academic Email" value={profileEmail} />
-          <InfoRow label="Organization / Institution" value={profileOrg} />
-          <InfoRow label="Research Area" value={
-            <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-              {profileTags.map(t => (
-                <span key={t} className="chip" style={{ fontSize: '11px' }}>{t}</span>
-              ))}
-            </div>
-          } />
+          <InfoRow label="Organization" value={profileOrg} />
+          <InfoRow
+            label="Research Areas"
+            value={
+              <div className="flex flex-wrap justify-end gap-1">
+                {profileTags.map((t) => (
+                  <Badge key={t} variant="secondary" size="sm">
+                    {t}
+                  </Badge>
+                ))}
+              </div>
+            }
+          />
         </SummaryCard>
 
-        {/* Security summary */}
+        {/* Security & Integration summary */}
         <SummaryCard
           title="Security & Integration"
-          icon="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"
+          icon={<ShieldCheck className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />}
           href="/settings/profile"
         >
-          <InfoRow label="Two-Factor Authentication" value={
-            <span style={{
-              fontSize: '11px', fontFamily: 'var(--font-label)', fontWeight: 600,
-              background: is2FAEnabled ? 'var(--success-container)' : 'var(--surface-container)',
-              color: is2FAEnabled ? 'var(--success)' : 'var(--on-surface-variant)',
-              padding: '2px 8px', borderRadius: '99px',
-            }}>{is2FAEnabled ? 'Enabled' : 'Disabled'}</span>
-          } />
-          <InfoRow label="Zotero" value={
-            <span style={{
-              fontSize: '11px', fontFamily: 'var(--font-label)', fontWeight: 600,
-              background: 'var(--success-container)', color: 'var(--success)',
-              padding: '2px 8px', borderRadius: '99px',
-            }}>Connected</span>
-          } />
-          <InfoRow label="Mendeley" value={
-            <span style={{
-              fontSize: '11px', fontFamily: 'var(--font-label)', fontWeight: 600,
-              background: 'var(--success-container)', color: 'var(--success)',
-              padding: '2px 8px', borderRadius: '99px',
-            }}>Connected</span>
-          } />
-          <InfoRow label="Google Scholar" value={
-            <span style={{
-              fontSize: '11px', fontFamily: 'var(--font-label)', fontWeight: 600,
-              background: 'var(--surface-container)', color: 'var(--on-surface-variant)',
-              padding: '2px 8px', borderRadius: '99px',
-            }}>Not Connected</span>
-          } />
-          <div style={{ paddingTop: '8px' }}>
-            <Link href="/settings/academic" style={{
-              fontSize: '12.5px', color: 'var(--primary-container)',
-              textDecoration: 'none',
-            }}>
-              Manage Academic Integrations →
+          <InfoRow
+            label="Two-Factor Auth (2FA)"
+            value={
+              <Badge variant={is2FAEnabled ? 'success' : 'default'} size="sm">
+                {is2FAEnabled ? 'Enabled' : 'Disabled'}
+              </Badge>
+            }
+          />
+          <InfoRow
+            label="Zotero"
+            value={
+              <Badge variant="success" size="sm">
+                Connected
+              </Badge>
+            }
+          />
+          <InfoRow
+            label="Mendeley"
+            value={
+              <Badge variant="success" size="sm">
+                Connected
+              </Badge>
+            }
+          />
+          <InfoRow
+            label="Google Scholar"
+            value={
+              <Badge variant="default" size="sm">
+                Not Connected
+              </Badge>
+            }
+          />
+          <div className="pt-3">
+            <Link
+              href="/settings/academic"
+              className="inline-flex items-center gap-1 text-xs font-medium text-[var(--secondary)] hover:underline"
+            >
+              <span>Manage Academic Integrations</span>
+              <ArrowRight className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
             </Link>
           </div>
         </SummaryCard>
@@ -337,82 +437,103 @@ export default function GeneralOverviewPage() {
         {/* LLM Config summary */}
         <SummaryCard
           title="Current AI Configuration"
-          icon="M13 2L3 14h9l-1 8 10-12h-9l1-8z"
+          icon={<Cpu className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />}
           href="/settings/config"
         >
           <InfoRow label="LLM Model" value="Qwen 2.5 (Default)" />
-          <InfoRow label="Temperature" value={
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <div style={{
-                flex: 1, height: '4px', background: 'var(--outline-variant)',
-                borderRadius: '2px', overflow: 'hidden', minWidth: '80px',
-              }}>
-                <div style={{
-                  width: '20%', height: '100%',
-                  background: 'var(--primary-container)',
-                  borderRadius: '2px',
-                }} />
+          <InfoRow
+            label="Temperature"
+            value={
+              <div className="flex items-center justify-end gap-2">
+                <div className="h-1.5 w-20 overflow-hidden rounded-full bg-[var(--border-default)]">
+                  <div className="h-full w-1/5 rounded-full bg-[var(--primary)]" />
+                </div>
+                <span className="font-mono tabular-nums text-xs">0.2</span>
               </div>
-              <span style={{ fontFamily: 'monospace', fontSize: '12px' }}>0.2</span>
-            </div>
-          } />
-          <InfoRow label="Max Tokens" value={<span style={{ fontFamily: 'monospace' }}>2048</span>} />
-          <InfoRow label="GPU Boost" value={
-            <span style={{
-              fontSize: '11px', fontFamily: 'var(--font-label)', fontWeight: 600,
-              background: 'var(--success-container)', color: 'var(--success)',
-              padding: '2px 8px', borderRadius: '99px',
-            }}>On</span>
-          } />
-          <InfoRow label="Auto Analyze" value={
-            <span style={{
-              fontSize: '11px', fontFamily: 'var(--font-label)', fontWeight: 600,
-              background: 'var(--success-container)', color: 'var(--success)',
-              padding: '2px 8px', borderRadius: '99px',
-            }}>On</span>
-          } />
+            }
+          />
+          <InfoRow
+            label="Max Tokens"
+            value={<span className="font-mono tabular-nums">2048</span>}
+          />
+          <InfoRow
+            label="GPU Boost"
+            value={
+              <Badge variant="success" size="sm">
+                On
+              </Badge>
+            }
+          />
+          <InfoRow
+            label="Auto Analyze"
+            value={
+              <Badge variant="success" size="sm">
+                On
+              </Badge>
+            }
+          />
         </SummaryCard>
 
-        {/* Quick links */}
-        <div className="card">
-          <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--on-surface)', fontFamily: 'var(--font-display)', marginBottom: '14px' }}>
+        {/* Quick Access */}
+        <Card padding="md">
+          <h2 className="text-sm font-semibold text-[var(--text-primary)] pb-3 mb-2 border-b border-[var(--border-default)]">
             Quick Access
+          </h2>
+          <div className="divide-y divide-[var(--border-default)]">
+            {[
+              {
+                label: 'Document Library',
+                desc: 'Manage research PDFs & categories',
+                href: '/settings/library',
+                icon: Library,
+              },
+              {
+                label: 'Saved Snippets',
+                desc: 'View important literature quotes',
+                href: '/settings/snippets',
+                icon: Bookmark,
+              },
+              {
+                label: 'Scientific Citations',
+                desc: 'Export BibTeX & RIS bibliography',
+                href: '/settings/citations',
+                icon: Quote,
+              },
+              {
+                label: 'Help & Support',
+                desc: 'FAQ, manuals & contact support',
+                href: '/settings/support',
+                icon: LifeBuoy,
+              },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className="flex items-center gap-3 py-2.5 group"
+                >
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--bg-subtle)] text-[var(--secondary)] group-hover:bg-[var(--primary-fixed)] transition-colors">
+                    <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-semibold text-[var(--text-primary)] group-hover:text-[var(--secondary)] transition-colors">
+                      {item.label}
+                    </div>
+                    <div className="text-[11px] text-[var(--text-secondary)] truncate">
+                      {item.desc}
+                    </div>
+                  </div>
+                  <ChevronRight
+                    className="h-4 w-4 shrink-0 text-[var(--text-secondary)] group-hover:translate-x-0.5 transition-transform"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                </Link>
+              );
+            })}
           </div>
-          {[
-            { label: 'Document Library', desc: 'Manage research documents', href: '/settings/library', icon: 'M3 3h4v18H3zM9 3h4v18H9zM15 3l4 1-1 17-4-1' },
-            { label: 'Saved Snippets', desc: 'View important notes', href: '/settings/snippets', icon: 'M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z' },
-            { label: 'Scientific Citations', desc: 'Export references bibliography', href: '/settings/citations', icon: 'M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V20c0 1 0 1 1 1z' },
-            { label: 'Help & Support', desc: 'FAQ & Contact support', href: '/settings/support', icon: 'M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01' },
-          ].map(item => (
-            <Link key={item.href} href={item.href} style={{ textDecoration: 'none' }}>
-              <div style={{
-                display: 'flex', alignItems: 'center', gap: '10px',
-                padding: '10px 0',
-                borderBottom: '1px solid var(--surface-container-high)',
-                cursor: 'pointer',
-                transition: 'opacity 0.12s',
-              }}
-                onMouseEnter={e => (e.currentTarget.style.opacity = '0.7')}
-                onMouseLeave={e => (e.currentTarget.style.opacity = '1')}
-              >
-                <div style={{
-                  width: '28px', height: '28px', flexShrink: 0,
-                  background: 'var(--surface-container)',
-                  borderRadius: 'var(--radius-sm)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  color: 'var(--primary-container)',
-                }}>
-                  <Icon path={item.icon} size={13} />
-                </div>
-                <div>
-                  <div style={{ fontSize: '13px', fontWeight: 500, color: 'var(--on-surface)' }}>{item.label}</div>
-                  <div style={{ fontSize: '11.5px', color: 'var(--on-surface-variant)', marginTop: '1px' }}>{item.desc}</div>
-                </div>
-                <span style={{ marginLeft: 'auto', color: 'var(--on-surface-variant)', fontSize: '14px' }}>›</span>
-              </div>
-            </Link>
-          ))}
-        </div>
+        </Card>
       </div>
     </div>
   );

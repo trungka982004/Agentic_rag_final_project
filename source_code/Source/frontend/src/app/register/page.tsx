@@ -1,280 +1,330 @@
 'use client';
 
-import { useState, FormEvent } from 'react';
+import { FormEvent, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { apiRegister, apiLogin } from '@/services/api';
+import {
+  AlertCircle,
+  ArrowRight,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  FlaskConical,
+  Moon,
+  Sun,
+} from 'lucide-react';
+import { apiLogin, apiRegister } from '@/services/api';
+import { useTheme } from '@/lib/theme';
+import { Button, Input } from '@/components/ui';
+
+interface FieldErrors {
+  email?: string;
+  password?: string;
+  confirm?: string;
+}
+
+const ONBOARDING_STEPS = [
+  'Upload and index your PDF papers into a private vector library.',
+  'Run multi-step Agentic RAG queries with verifiable page citations.',
+  'Draft and export LaTeX / BibTeX manuscripts directly from Studio.',
+];
 
 export default function RegisterPage() {
   const router = useRouter();
+  const { theme, toggleTheme, mounted } = useTheme();
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
-  const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [errorSummary, setErrorSummary] = useState('');
   const [loading, setLoading] = useState(false);
+  const errorSummaryRef = useRef<HTMLDivElement>(null);
+
+  const focusErrorSummary = () => {
+    requestAnimationFrame(() => {
+      errorSummaryRef.current?.focus();
+    });
+  };
+
+  function validate(): FieldErrors {
+    const errors: FieldErrors = {};
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail) {
+      errors.email = 'Email address is required.';
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      errors.email = 'Enter a valid email address.';
+    }
+    if (!password) {
+      errors.password = 'Password is required.';
+    } else if (password.length < 6) {
+      errors.password = 'Password must be at least 6 characters.';
+    }
+    if (!confirm) {
+      errors.confirm = 'Please confirm your password.';
+    } else if (password !== confirm) {
+      errors.confirm = 'Confirm password does not match.';
+    }
+    return errors;
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    setError('');
-    if (password !== confirm) {
-      setError('Confirm password does not match.');
+    setErrorSummary('');
+
+    const errors = validate();
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      setErrorSummary('Please fix the highlighted fields to create your account.');
+      focusErrorSummary();
       return;
     }
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters.');
-      return;
-    }
+
     setLoading(true);
     try {
-      await apiRegister(email, password);
-      const tokens = await apiLogin(email, password);
+      const normalizedEmail = email.trim();
+      await apiRegister(normalizedEmail, password);
+      const tokens = await apiLogin(normalizedEmail, password);
       localStorage.setItem('access_token', tokens.access_token);
       router.push('/chat');
-    } catch (err: any) {
-      const detail = err?.response?.data?.detail ?? 'Registration failed. Email might already be in use.';
-      setError(detail);
+    } catch (err: unknown) {
+      const detail =
+        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ??
+        'Registration failed. Email might already be in use.';
+      setErrorSummary(detail);
+      focusErrorSummary();
     } finally {
       setLoading(false);
     }
   }
 
+  const isDark = mounted && theme === 'dark';
+
   return (
-    <div style={{
-      minHeight: '100vh',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      background: 'var(--surface-container-low)',
-    }}>
-      {/* Card */}
-      <div style={{
-        width: '100%',
-        maxWidth: '420px',
-        background: 'var(--surface-container-lowest)',
-        border: '1px solid var(--outline-variant)',
-        borderRadius: 'var(--radius-lg)',
-        padding: '40px 36px',
-        boxShadow: 'var(--shadow-2)',
-      }}>
-        {/* Header */}
-        <div style={{ textAlign: 'center', marginBottom: '32px' }}>
-          {/* Logo box */}
-          <div style={{
-            width: '44px', height: '44px',
-            background: 'var(--primary-container)',
-            borderRadius: 'var(--radius-md)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            margin: '0 auto 16px',
-          }}>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
-              stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M9.5 2a6 6 0 0 1 5.5 8.5M9.5 2A6 6 0 0 0 4 8.5c0 3.1 2 5.7 4.8 6.5M9.5 2v3M15 10.5A6 6 0 0 1 9.5 17M15 10.5A6 6 0 0 0 21 8.5c0-3.3-2.7-6-6-6M15 10.5v3M9.5 17v5M9.5 17H5m4.5 5H5m9.5-7v5m0-5h4m-4 5h4" />
-            </svg>
+    <div className="min-h-dvh w-full bg-[var(--bg-canvas)] text-[var(--text-primary)] grid grid-cols-1 lg:grid-cols-12">
+      {/* Left Editorial Panel (Desktop) */}
+      <section
+        aria-label="SciStudio workspace introduction"
+        className="hidden lg:flex lg:col-span-7 flex-col justify-between border-r border-[var(--border-default)] bg-[var(--bg-surface)] p-12 xl:p-16 relative overflow-hidden"
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-[0.04]"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, var(--text-primary) 1px, transparent 1px), linear-gradient(to bottom, var(--text-primary) 1px, transparent 1px)',
+            backgroundSize: '48px 48px',
+          }}
+        />
+
+        <div className="relative z-10 flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-[var(--radius-md)] bg-[var(--primary)] text-[var(--on-primary)]">
+            <FlaskConical className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
           </div>
-          <div style={{
-            fontFamily: 'var(--font-display)',
-            fontSize: '11px',
-            fontWeight: 600,
-            letterSpacing: '0.1em',
-            textTransform: 'uppercase',
-            color: 'var(--on-surface-variant)',
-            marginBottom: '4px',
-          }}>
-            Intelligent Research Agent
+          <div>
+            <div className="text-sm font-semibold tracking-tight text-[var(--text-primary)]">
+              SciStudio
+            </div>
+            <div className="font-mono text-[11px] uppercase tracking-[0.12em] text-[var(--text-secondary)]">
+              Academic Research IDE
+            </div>
           </div>
-          <h1 style={{
-            fontFamily: 'var(--font-display)',
-            fontSize: '22px',
-            fontWeight: 700,
-            color: 'var(--on-surface)',
-            margin: 0,
-          }}>
-            Create Account
-          </h1>
-          <p style={{ fontSize: '13.5px', color: 'var(--on-surface-variant)', marginTop: '6px' }}>
-            Begin your research journey
-          </p>
         </div>
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <div>
-            <label htmlFor="reg-email" style={{
-              display: 'block',
-              fontSize: '13px',
-              fontWeight: 500,
-              color: 'var(--on-surface)',
-              marginBottom: '6px',
-            }}>Email</label>
-            <input
-              id="reg-email"
-              type="email"
-              value={email}
-              onChange={e => setEmail(e.target.value)}
-              placeholder="you@example.com"
-              required
-              className="input"
-            />
+        <div className="relative z-10 my-12 max-w-xl">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[var(--border-default)] bg-[var(--bg-subtle)] px-3 py-1 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--text-secondary)]">
+            New Researcher Onboarding
           </div>
+          <h1 className="mt-6 font-serif text-4xl xl:text-[42px] font-semibold leading-[1.15] tracking-tight text-[var(--text-primary)]">
+            Build your verified research knowledge base in minutes.
+          </h1>
+          <p className="mt-4 text-base leading-relaxed text-[var(--text-secondary)]">
+            Create your SciStudio workspace to organize papers, run agentic literature reviews, and
+            author publication-ready manuscripts.
+          </p>
 
-          <div>
-            <label htmlFor="reg-password" style={{
-              display: 'block',
-              fontSize: '13px',
-              fontWeight: 500,
-              color: 'var(--on-surface)',
-              marginBottom: '6px',
-            }}>Password</label>
-            <div style={{ position: 'relative' }}>
-              <input
-                id="reg-password"
-                type={showPassword ? 'text' : 'password'}
-                value={password}
-                onChange={e => setPassword(e.target.value)}
-                placeholder="••••••••"
-                required
-                className="input"
-                style={{ paddingRight: '40px', width: '100%' }}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                style={{
-                  position: 'absolute',
-                  right: '12px',
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  background: 'none',
-                  border: 'none',
-                  cursor: 'pointer',
-                  color: 'var(--on-surface-variant)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  padding: '4px',
-                }}
-              >
-                {showPassword ? (
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
-                    <line x1="1" y1="1" x2="23" y2="23" />
-                  </svg>
-                ) : (
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                    <circle cx="12" cy="12" r="3" />
-                  </svg>
-                )}
-              </button>
+          <ul className="mt-10 flex flex-col gap-4 border-t border-[var(--border-default)] pt-8">
+            {ONBOARDING_STEPS.map((step) => (
+              <li key={step} className="flex items-start gap-3 text-sm text-[var(--text-primary)]">
+                <CheckCircle2
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[var(--status-success)]"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
+                <span>{step}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="relative z-10 flex items-center justify-between border-t border-[var(--border-default)] pt-6 font-mono text-[11px] text-[var(--text-secondary)]">
+          <span>SCISTUDIO // AGENTIC RAG WORKSPACE</span>
+          <span>PRIVATE CORPUS · BIBTEX EXPORT</span>
+        </div>
+      </section>
+
+      {/* Right Form Panel */}
+      <main className="lg:col-span-5 flex flex-col justify-between p-6 sm:p-10 lg:p-12">
+        <div className="flex items-center justify-between">
+          <div className="flex lg:hidden items-center gap-2.5">
+            <div className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--primary)] text-[var(--on-primary)]">
+              <FlaskConical className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             </div>
+            <span className="text-sm font-semibold tracking-tight">SciStudio</span>
+          </div>
+          <div className="hidden lg:block" />
+
+          <button
+            type="button"
+            onClick={toggleTheme}
+            aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
+            className="inline-flex h-9 items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+          >
+            {isDark ? (
+              <Sun className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+            ) : (
+              <Moon className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+            )}
+            <span>{isDark ? 'Light' : 'Dark'}</span>
+          </button>
+        </div>
+
+        <div className="mx-auto my-auto w-full max-w-sm py-8">
+          <div className="mb-7">
+            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--secondary)]">
+              Create Workspace
+            </p>
+            <h2 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-[var(--text-primary)]">
+              Create account
+            </h2>
+            <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
+              Start your academic research workspace with SciStudio.
+            </p>
           </div>
 
-          <div>
-            <label htmlFor="reg-confirm" style={{
-              display: 'block',
-              fontSize: '13px',
-              fontWeight: 500,
-              color: 'var(--on-surface)',
-              marginBottom: '6px',
-            }}>Confirm Password</label>
-            <div style={{ position: 'relative' }}>
-              <input
-                id="reg-confirm"
-                type={showConfirm ? 'text' : 'password'}
-                value={confirm}
-                onChange={e => setConfirm(e.target.value)}
-                placeholder="••••••••"
-                required
-                className="input"
-                style={{ paddingRight: '40px', width: '100%' }}
-              />
-              <button
-                type="button"
-                onClick={() => setShowConfirm(!showConfirm)}
-                style={{
-                  position: 'absolute',
-                  right: '12px',
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  background: 'none',
-                  border: 'none',
-                  cursor: 'pointer',
-                  color: 'var(--on-surface-variant)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  padding: '4px',
-                }}
-              >
-                {showConfirm ? (
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
-                    <line x1="1" y1="1" x2="23" y2="23" />
-                  </svg>
-                ) : (
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                    <circle cx="12" cy="12" r="3" />
-                  </svg>
-                )}
-              </button>
-            </div>
-          </div>
-
-          {error && (
-            <div style={{
-              padding: '10px 14px',
-              background: 'var(--error-container)',
-              border: '1px solid rgba(186,26,26,0.2)',
-              borderRadius: 'var(--radius-sm)',
-              color: 'var(--error)',
-              fontSize: '13px',
-            }}>
-              {error}
+          {errorSummary && (
+            <div
+              ref={errorSummaryRef}
+              role="alert"
+              tabIndex={-1}
+              className="mb-5 flex items-start gap-2.5 rounded-[var(--radius-md)] border border-[var(--status-danger)]/30 bg-[var(--status-danger-bg)] px-3.5 py-3 text-xs font-medium text-[var(--status-danger)] outline-none"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+              <span>{errorSummary}</span>
             </div>
           )}
 
-          <button
-            id="register-submit-btn"
-            type="submit"
-            disabled={loading}
-            className="btn btn-primary"
-            style={{
-              width: '100%',
-              padding: '11px',
-              marginTop: '4px',
-              justifyContent: 'center',
-            }}
-          >
-            {loading ? (
-              <>
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                  strokeWidth="2" style={{ animation: 'spin 1s linear infinite' }}>
-                  <path d="M21 12a9 9 0 1 1-6.219-8.56" />
-                </svg>
-                Registering...
-              </>
-            ) : 'Create Account'}
-          </button>
-        </form>
+          <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+            <Input
+              id="reg-email"
+              name="email"
+              type="email"
+              label="Email"
+              autoComplete="email"
+              placeholder="researcher@university.edu"
+              value={email}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
+              }}
+              error={fieldErrors.email}
+              required
+            />
 
-        <p style={{
-          textAlign: 'center',
-          marginTop: '20px',
-          fontSize: '13px',
-          color: 'var(--on-surface-variant)',
-        }}>
-          Already have an account?{' '}
-          <Link href="/login" style={{
-            color: 'var(--primary-container)',
-            fontWeight: 600,
-            textDecoration: 'none',
-          }}>
-            Sign In
-          </Link>
-        </p>
-      </div>
+            <Input
+              id="reg-password"
+              name="password"
+              type={showPassword ? 'text' : 'password'}
+              label="Password"
+              hint="Minimum 6 characters."
+              autoComplete="new-password"
+              placeholder="Create a password"
+              value={password}
+              onChange={(e) => {
+                setPassword(e.target.value);
+                if (fieldErrors.password) setFieldErrors((prev) => ({ ...prev, password: undefined }));
+              }}
+              error={fieldErrors.password}
+              required
+              rightElement={
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-pressed={showPassword}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  ) : (
+                    <Eye className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                </button>
+              }
+            />
+
+            <Input
+              id="reg-confirm"
+              name="confirm"
+              type={showConfirm ? 'text' : 'password'}
+              label="Confirm Password"
+              autoComplete="new-password"
+              placeholder="Re-enter your password"
+              value={confirm}
+              onChange={(e) => {
+                setConfirm(e.target.value);
+                if (fieldErrors.confirm) setFieldErrors((prev) => ({ ...prev, confirm: undefined }));
+              }}
+              error={fieldErrors.confirm}
+              required
+              rightElement={
+                <button
+                  type="button"
+                  onClick={() => setShowConfirm((prev) => !prev)}
+                  aria-label={showConfirm ? 'Hide confirm password' : 'Show confirm password'}
+                  aria-pressed={showConfirm}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+                >
+                  {showConfirm ? (
+                    <EyeOff className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  ) : (
+                    <Eye className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                </button>
+              }
+            />
+
+            <Button
+              id="register-submit-btn"
+              type="submit"
+              variant="primary"
+              size="lg"
+              fullWidth
+              loading={loading}
+              rightIcon={<ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />}
+              className="mt-2"
+            >
+              {loading ? 'Creating account...' : 'Create Account'}
+            </Button>
+          </form>
+
+          <p className="mt-6 text-center text-sm text-[var(--text-secondary)]">
+            Already have an account?{' '}
+            <Link
+              href="/login"
+              className="font-semibold text-[var(--secondary)] hover:underline underline-offset-4"
+            >
+              Sign in
+            </Link>
+          </p>
+        </div>
+
+        <div className="text-center lg:text-left font-mono text-[11px] text-[var(--text-secondary)]">
+          By registering, you initialize a private SciStudio library.
+        </div>
+      </main>
     </div>
   );
 }

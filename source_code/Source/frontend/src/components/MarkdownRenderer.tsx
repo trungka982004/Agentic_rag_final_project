@@ -1,103 +1,100 @@
 'use client';
 
+import React, { lazy, Suspense, memo, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import 'katex/dist/katex.min.css';
-import { lazy, Suspense, memo } from 'react';
 import type { Components } from 'react-markdown';
+import { Check, Copy, Loader2 } from 'lucide-react';
 
 const MermaidRenderer = lazy(() => import('./MermaidRenderer'));
 
 interface MarkdownRendererProps {
   content: string;
-  /** When true, animate text in as if being typed */
+  /** When true, show an active streaming cursor at the end */
   streaming?: boolean;
+  /** Optional extra classes on the container */
+  className?: string;
+}
+
+function CodeBlock({ lang, code }: { lang: string; code: string }) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Ignore clipboard permission errors
+    }
+  };
+
+  return (
+    <div className="my-3 overflow-hidden rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[#0F172A] shadow-[var(--shadow-1)] font-sans">
+      <div className="flex items-center justify-between border-b border-[#1E293B] bg-[#1E293B] px-3.5 py-1.5 text-[11px] font-medium text-[#CBD5E1]">
+        <span className="font-mono uppercase tracking-wider">{lang || 'code'}</span>
+        <button
+          type="button"
+          onClick={handleCopy}
+          aria-label={copied ? 'Copied code' : 'Copy code'}
+          className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] px-2 py-0.5 text-[11px] text-[#CBD5E1] transition-colors hover:bg-[#334155] hover:text-white cursor-pointer"
+        >
+          {copied ? (
+            <>
+              <Check className="h-3 w-3 text-[#4ADE80]" strokeWidth={2} aria-hidden="true" />
+              <span>Copied</span>
+            </>
+          ) : (
+            <>
+              <Copy className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+              <span>Copy</span>
+            </>
+          )}
+        </button>
+      </div>
+      <pre className="m-0 overflow-x-auto bg-[#0F172A] px-4 py-3.5">
+        <code className="border-0 bg-transparent p-0 font-mono text-[13px] leading-[1.6] text-[#F1F5F9]">
+          {code}
+        </code>
+      </pre>
+    </div>
+  );
 }
 
 const components: Components = {
-  // Code blocks — detect mermaid fences
   code({ node, className, children, ...props }) {
     const lang = className?.replace('language-', '') ?? '';
     const code = String(children).replace(/\n$/, '');
-    // A code block has a parent of `pre`; inline code does not
     const isBlock = node?.position
       ? String(children).includes('\n') || !!className
-      : !!className;
+      : !!className || code.includes('\n');
 
     if (isBlock && lang === 'mermaid') {
       return (
-        <Suspense fallback={
-          <div style={{
-            padding: '12px',
-            color: 'var(--text-muted)',
-            fontSize: '0.85em',
-            fontStyle: 'italic'
-          }}>
-            Loading renderer...
-          </div>
-        }>
+        <Suspense
+          fallback={
+            <div className="flex items-center gap-2 py-3 text-xs font-sans text-[var(--text-secondary)]">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+              <span>Loading diagram renderer...</span>
+            </div>
+          }
+        >
           <MermaidRenderer chart={code} />
         </Suspense>
       );
     }
 
     if (isBlock) {
-      return (
-        <div style={{ position: 'relative', margin: '0.75em 0' }}>
-          {lang && (
-            <div style={{
-              position: 'absolute',
-              top: '8px',
-              right: '12px',
-              fontSize: '0.7em',
-              color: 'var(--text-muted)',
-              fontFamily: 'JetBrains Mono, monospace',
-              textTransform: 'uppercase',
-              letterSpacing: '0.05em',
-              pointerEvents: 'none',
-            }}>
-              {lang}
-            </div>
-          )}
-          <pre style={{
-            background: '#0d1117',
-            border: '1px solid var(--border-muted)',
-            borderRadius: 'var(--radius-md)',
-            padding: '1.25em',
-            overflowX: 'auto',
-            margin: 0,
-          }}>
-            <code
-              style={{
-                color: '#e6edf3',
-                fontFamily: 'JetBrains Mono, Fira Code, monospace',
-                fontSize: '0.875em',
-                background: 'transparent',
-                border: 'none',
-                padding: 0,
-              }}
-            >
-              {code}
-            </code>
-          </pre>
-        </div>
-      );
+      return <CodeBlock lang={lang} code={code} />;
     }
 
-    // Inline code
     return (
       <code
-        style={{
-          background: 'rgba(125,211,252,0.08)',
-          color: 'var(--text-code)',
-          fontFamily: 'JetBrains Mono, monospace',
-          fontSize: '0.85em',
-          padding: '0.15em 0.4em',
-          borderRadius: '4px',
-          border: '1px solid rgba(125,211,252,0.15)',
-        }}
+        className="rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-[0.86em] text-[var(--text-primary)]"
         {...props}
       >
         {children}
@@ -105,18 +102,13 @@ const components: Components = {
     );
   },
 
-  // Links
   a({ href, children, ...props }) {
     return (
       <a
         href={href}
         target="_blank"
         rel="noopener noreferrer"
-        style={{
-          color: 'var(--text-accent)',
-          textDecoration: 'none',
-          borderBottom: '1px solid rgba(147,197,253,0.35)',
-        }}
+        className="font-sans text-[var(--secondary)] underline decoration-[var(--secondary)]/40 underline-offset-2 transition-colors hover:decoration-[var(--secondary)]"
         {...props}
       >
         {children}
@@ -124,49 +116,31 @@ const components: Components = {
     );
   },
 
-  // Tables
   table({ children, ...props }) {
     return (
-      <div style={{ overflowX: 'auto', margin: '0.75em 0' }}>
-        <table
-          style={{
-            width: '100%',
-            borderCollapse: 'collapse',
-            fontSize: '0.875em',
-          }}
-          {...props}
-        >
+      <div className="my-3 overflow-x-auto rounded-[var(--radius-md)] border border-[var(--border-default)] font-sans">
+        <table className="w-full border-collapse text-sm" {...props}>
           {children}
         </table>
       </div>
     );
   },
+
   th({ children, ...props }) {
     return (
       <th
-        style={{
-          background: 'var(--bg-elevated)',
-          color: 'var(--text-accent)',
-          padding: '0.6em 1em',
-          textAlign: 'left',
-          borderBottom: '1px solid var(--border-muted)',
-          fontWeight: 500,
-          fontSize: '0.875em',
-        }}
+        className="border-b border-[var(--border-default)] bg-[var(--bg-subtle)] px-3.5 py-2 text-left text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]"
         {...props}
       >
         {children}
       </th>
     );
   },
+
   td({ children, ...props }) {
     return (
       <td
-        style={{
-          padding: '0.5em 1em',
-          borderBottom: '1px solid var(--border-subtle)',
-          color: 'var(--text-secondary)',
-        }}
+        className="border-b border-[var(--border-default)]/60 px-3.5 py-2.5 text-sm text-[var(--text-primary)]"
         {...props}
       >
         {children}
@@ -174,18 +148,10 @@ const components: Components = {
     );
   },
 
-  // Blockquote
   blockquote({ children, ...props }) {
     return (
       <blockquote
-        style={{
-          borderLeft: '3px solid var(--accent-primary)',
-          padding: '0.5em 1em',
-          margin: '0.75em 0',
-          background: 'var(--accent-primary-dim)',
-          borderRadius: '0 var(--radius-sm) var(--radius-sm) 0',
-          color: 'var(--text-secondary)',
-        }}
+        className="my-3 rounded-r-[var(--radius-sm)] border-l-[3px] border-[var(--accent-citation)] bg-[var(--accent-citation-bg)] px-4 py-2.5 font-serif text-[14.5px] leading-relaxed text-[var(--text-primary)]"
         {...props}
       >
         {children}
@@ -193,8 +159,6 @@ const components: Components = {
     );
   },
 
-  // Override pre to avoid wrapping everything in a prose styled pre tag,
-  // since our custom code component already provides its own <pre> wrapping.
   pre({ children }) {
     return <>{children}</>;
   },
@@ -203,9 +167,19 @@ const components: Components = {
 const MarkdownRenderer = memo(function MarkdownRenderer({
   content,
   streaming = false,
+  className = '',
 }: MarkdownRendererProps) {
   return (
-    <div className="prose-chat" style={{ position: 'relative' }}>
+    <div
+      className={[
+        'prose relative max-w-none font-serif text-[15.5px] leading-[1.75] text-[var(--text-primary)]',
+        '[&_.katex]:text-[var(--text-primary)] [&_.katex]:text-[1.02em]',
+        '[&_.katex-display]:my-3 [&_.katex-display]:overflow-x-auto [&_.katex-display]:rounded-[var(--radius-md)] [&_.katex-display]:border [&_.katex-display]:border-[var(--border-default)] [&_.katex-display]:bg-[var(--bg-subtle)] [&_.katex-display]:px-4 [&_.katex-display]:py-3',
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
       <ReactMarkdown
         remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[rehypeKatex]}
@@ -215,15 +189,8 @@ const MarkdownRenderer = memo(function MarkdownRenderer({
       </ReactMarkdown>
       {streaming && (
         <span
-          style={{
-            display: 'inline-block',
-            width: '2px',
-            height: '1em',
-            background: 'var(--accent-primary)',
-            marginLeft: '2px',
-            verticalAlign: 'text-bottom',
-            animation: 'pulse-dot 1s infinite',
-          }}
+          aria-hidden="true"
+          className="ml-0.5 inline-block h-[1em] w-0.5 align-text-bottom bg-[var(--secondary)] animate-pulse"
         />
       )}
     </div>

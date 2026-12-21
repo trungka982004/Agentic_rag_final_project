@@ -3,18 +3,21 @@
 import React, { useState } from 'react';
 import { useStudioStore } from '@/lib/studioStore';
 import { apiCreateSection } from '@/services/api';
+import { Badge, Button } from '@/components/ui';
 import {
   FileText,
   Plus,
   BookOpen,
   ChevronRight,
-  FolderOpen,
-  Settings,
-  Layers,
-  GraduationCap
+  GraduationCap,
+  PanelLeftClose,
 } from 'lucide-react';
 
-export const ProjectSidebar: React.FC = () => {
+interface ProjectSidebarProps {
+  onCollapse?: () => void;
+}
+
+export const ProjectSidebar: React.FC<ProjectSidebarProps> = ({ onCollapse }) => {
   const {
     currentProject,
     sections,
@@ -39,7 +42,6 @@ export const ProjectSidebar: React.FC = () => {
         order_index: order,
         content_markdown: `## ${newSectionTitle.trim()}\n\nWrite content here...`,
       });
-      // In practice, store will be refreshed or we update directly
       setActiveSectionId(res.id);
       setNewSectionTitle('');
       setIsAddingSection(false);
@@ -51,58 +53,89 @@ export const ProjectSidebar: React.FC = () => {
   const totalWords = sections.reduce((acc, s) => acc + (s.word_count || 0), 0);
 
   return (
-    <aside className="h-full bg-neutral-900 border-r border-neutral-800 flex flex-col select-none text-neutral-300 flex-shrink-0" style={{ width: `${zone1Width}px` }}>
+    <aside
+      aria-label="Paper outline and project sections"
+      className="flex h-full shrink-0 flex-col border-r border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-primary)] select-none"
+      style={{ width: `${zone1Width}px` }}
+    >
       {/* Project Title Header */}
-      <div className="p-4 border-b border-neutral-800">
-        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-purple-400 mb-1">
-          <GraduationCap className="w-4 h-4" />
-          <span>Academic Studio</span>
+      <div className="border-b border-[var(--border-default)] p-3.5">
+        <div className="mb-1.5 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[var(--secondary)]">
+            <GraduationCap className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>Academic Outline</span>
+          </div>
+          {onCollapse && (
+            <button
+              type="button"
+              onClick={onCollapse}
+              aria-label="Collapse outline sidebar"
+              title="Collapse outline sidebar"
+              className="inline-flex h-6 w-6 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+            >
+              <PanelLeftClose className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+            </button>
+          )}
         </div>
-        <h1 className="text-sm font-semibold text-white truncate" title={currentProject?.title}>
+        <h1
+          className="truncate text-sm font-semibold text-[var(--text-primary)]"
+          title={currentProject?.title}
+        >
           {currentProject?.title || 'Untitled Academic Paper'}
         </h1>
-        <div className="flex items-center gap-2 mt-2">
-          <span className="text-[10px] px-1.5 py-0.5 rounded bg-neutral-800 text-neutral-400 border border-neutral-700 font-mono">
-            {currentProject?.template_type || 'IEEE Conf'}
-          </span>
-          <span className="text-[10px] text-neutral-500 font-mono">
-            {totalWords.toLocaleString()} total words
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <Badge variant="default" size="sm" className="font-mono text-[10px]">
+            {currentProject?.template_type || 'ieee_conference'}
+          </Badge>
+          <span className="font-mono text-[11px] text-[var(--text-secondary)]">
+            {totalWords.toLocaleString()} words
           </span>
         </div>
       </div>
 
       {/* Sections Outline */}
-      <div className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-        <div className="flex items-center justify-between px-2 mb-2">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">
+      <nav aria-label="Manuscript sections" className="flex-1 space-y-1 overflow-y-auto px-2.5 py-3">
+        <div className="mb-2 flex items-center justify-between px-2">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
             Paper Sections
           </span>
           <button
+            type="button"
             onClick={() => setIsAddingSection(true)}
-            className="p-1 hover:bg-neutral-800 rounded text-neutral-400 hover:text-white transition-colors"
+            aria-label="Add new section"
             title="Add new section"
+            className="inline-flex h-6 w-6 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
           </button>
         </div>
 
-        {sections.map((section, idx) => {
+        {sections.map((section) => {
           const isActive = section.id === activeSectionId;
           return (
             <button
               key={section.id}
+              type="button"
               onClick={() => setActiveSectionId(section.id)}
-              className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium transition-colors text-left group ${
+              aria-current={isActive ? 'true' : undefined}
+              className={[
+                'group flex w-full items-center justify-between rounded-[var(--radius-md)] border px-2.5 py-2 text-left text-xs transition-colors cursor-pointer',
                 isActive
-                  ? 'bg-purple-600/20 text-purple-200 border border-purple-500/30'
-                  : 'hover:bg-neutral-800/70 text-neutral-400 hover:text-neutral-200'
-              }`}
+                  ? 'border-[var(--primary-fixed-dim)] bg-[var(--primary-fixed)] font-semibold text-[var(--secondary)]'
+                  : 'border-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]',
+              ].join(' ')}
             >
-              <div className="flex items-center gap-2 truncate">
-                <FileText className={`w-3.5 h-3.5 flex-shrink-0 ${isActive ? 'text-purple-400' : 'text-neutral-500'}`} />
+              <div className="flex min-w-0 items-center gap-2">
+                <FileText
+                  className={`h-3.5 w-3.5 shrink-0 ${
+                    isActive ? 'text-[var(--secondary)]' : 'text-[var(--text-secondary)]'
+                  }`}
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
                 <span className="truncate">{section.title}</span>
               </div>
-              <span className="text-[10px] font-mono text-neutral-500 group-hover:text-neutral-400 ml-1">
+              <span className="ml-2 shrink-0 font-mono text-[10px] text-[var(--text-secondary)]">
                 {section.word_count || 0}w
               </span>
             </button>
@@ -110,45 +143,64 @@ export const ProjectSidebar: React.FC = () => {
         })}
 
         {isAddingSection && (
-          <form onSubmit={handleAddSection} className="mt-2 p-1.5 bg-neutral-800/80 rounded-lg border border-neutral-700">
+          <form
+            onSubmit={handleAddSection}
+            className="mt-2 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-subtle)] p-2"
+          >
+            <label htmlFor="new-section-title" className="sr-only">
+              New section title
+            </label>
             <input
+              id="new-section-title"
               type="text"
               value={newSectionTitle}
               onChange={(e) => setNewSectionTitle(e.target.value)}
               placeholder="e.g., 5. Discussion"
-              className="w-full bg-neutral-900 text-xs px-2 py-1.5 rounded text-white border border-neutral-700 focus:outline-none focus:border-purple-500"
+              className="w-full rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 focus:border-[var(--ring-focus)] focus:outline-none focus:ring-2 focus:ring-[var(--ring-focus)]/20"
               autoFocus
             />
-            <div className="flex justify-end gap-1 mt-1.5">
-              <button
+            <div className="mt-2 flex justify-end gap-1.5">
+              <Button
                 type="button"
-                onClick={() => setIsAddingSection(false)}
-                className="px-2 py-0.5 text-[10px] text-neutral-400 hover:text-white"
+                variant="ghost"
+                size="sm"
+                className="h-7 px-2 text-[11px]"
+                onClick={() => {
+                  setIsAddingSection(false);
+                  setNewSectionTitle('');
+                }}
               >
                 Cancel
-              </button>
-              <button
-                type="submit"
-                className="px-2.5 py-0.5 text-[10px] bg-purple-600 hover:bg-purple-500 text-white rounded font-medium"
-              >
+              </Button>
+              <Button type="submit" variant="primary" size="sm" className="h-7 px-2.5 text-[11px]">
                 Add
-              </button>
+              </Button>
             </div>
           </form>
         )}
-      </div>
+      </nav>
 
       {/* Bibliography & References Tab Button */}
-      <div className="p-3 border-t border-neutral-800 space-y-1">
+      <div className="border-t border-[var(--border-default)] p-2.5">
         <button
+          type="button"
           onClick={() => setZone3View('references')}
-          className="w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium text-neutral-400 hover:text-white hover:bg-neutral-800 transition-colors"
+          className="flex w-full items-center justify-between rounded-[var(--radius-md)] px-2.5 py-2 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
         >
           <div className="flex items-center gap-2">
-            <BookOpen className="w-3.5 h-3.5 text-amber-400" />
-            <span>Bibliography ({references.length})</span>
+            <BookOpen
+              className="h-3.5 w-3.5 shrink-0 text-[var(--accent-citation)]"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
+            <span>Bibliography</span>
           </div>
-          <ChevronRight className="w-3.5 h-3.5 text-neutral-600" />
+          <div className="flex items-center gap-1">
+            <Badge variant="citation" size="sm">
+              {references.length}
+            </Badge>
+            <ChevronRight className="h-3.5 w-3.5 text-[var(--text-secondary)]" strokeWidth={1.75} aria-hidden="true" />
+          </div>
         </button>
       </div>
     </aside>

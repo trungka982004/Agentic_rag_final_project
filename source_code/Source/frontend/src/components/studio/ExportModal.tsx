@@ -1,18 +1,15 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useStudioStore } from '@/lib/studioStore';
+import { Modal, Button, Badge } from '@/components/ui';
 import {
-  Download,
   FileText,
   Archive,
   BookOpen,
   FileCode2,
-  X,
-  Check,
   Loader2,
-  ExternalLink,
-  Sparkles
+  AlertCircle,
 } from 'lucide-react';
 
 interface ExportModalProps {
@@ -24,17 +21,6 @@ export const ExportModal: React.FC<ExportModalProps> = ({ isOpen, onClose }) => 
   const { currentProject } = useStudioStore();
   const [downloadingType, setDownloadingType] = useState<string | null>(null);
   const [downloadError, setDownloadError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [isOpen, onClose]);
-
-  if (!isOpen) return null;
 
   const projectId = currentProject?.id || 'demo-proj-001';
   const templateLabel = currentProject?.template_type || 'ieee_conference';
@@ -116,141 +102,131 @@ export const ExportModal: React.FC<ExportModalProps> = ({ isOpen, onClose }) => 
     );
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in duration-200"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="export-modal-title"
+    <Modal
+      open={isOpen}
+      onClose={onClose}
+      title="Export & Compile Paper"
+      description={`Template: ${templateLabel}`}
+      size="md"
+      footer={
+        <div className="flex w-full items-center justify-between gap-3">
+          <span className="text-[11px] text-[var(--text-secondary)]">
+            Local-first export (pre-warmed Tectonic / PyMuPDF draft)
+          </span>
+          <Button variant="outline" size="sm" onClick={onClose}>
+            Close
+          </Button>
+        </div>
+      }
     >
-      <div className="bg-neutral-900 border border-neutral-800 rounded-2xl w-full max-w-md shadow-2xl overflow-hidden text-neutral-200">
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-neutral-800 bg-neutral-950/60">
-          <div className="flex items-center gap-2">
-            <span className="p-1 rounded bg-purple-600/20 text-purple-400 border border-purple-500/30">
-              <Download className="w-4 h-4" />
-            </span>
-            <div>
-              <h3 id="export-modal-title" className="text-sm font-semibold text-white">Export &amp; Compile Paper</h3>
-              <p className="text-[10px] font-mono text-neutral-400">Template: {templateLabel}</p>
+      <div className="space-y-2.5">
+        {downloadError && (
+          <div
+            role="alert"
+            className="flex items-start gap-2 rounded-[var(--radius-md)] border border-[var(--status-danger)]/30 bg-[var(--status-danger-bg)] p-3 text-xs text-[var(--status-danger)]"
+          >
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+            <span>{downloadError}</span>
+          </div>
+        )}
+
+        <button
+          type="button"
+          onClick={handleDownloadPdf}
+          disabled={downloadingType !== null}
+          className="group flex w-full items-center gap-3 rounded-[var(--radius-md)] border border-[var(--primary)]/35 bg-[var(--primary-fixed)] p-3.5 text-left transition-colors hover:border-[var(--secondary)] hover:bg-[var(--primary-fixed-dim)]/30 disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+        >
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] bg-[var(--primary)] text-[var(--on-primary)]">
+            {downloadingType === 'pdf' ? (
+              <Loader2 className="h-5 w-5 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+            ) : (
+              <FileText className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold text-[var(--text-primary)] group-hover:text-[var(--secondary)] transition-colors">
+                Compile PDF (Tectonic / Draft)
+              </span>
+              <Badge variant="secondary" size="sm">
+                Recommended
+              </Badge>
+            </div>
+            <div className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+              In-app autonomous compilation with two-column layout &amp; citations
             </div>
           </div>
-          <button
-            onClick={onClose}
-            aria-label="Close export modal"
-            className="p-1 hover:bg-neutral-800 rounded-lg text-neutral-400 hover:text-white transition-colors"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+        </button>
 
-        {/* Export Options */}
-        <div className="p-6 space-y-3">
-          {downloadError && (
-            <div className="p-3 rounded-lg bg-red-950/60 border border-red-800/70 text-xs text-red-200">
-              {downloadError}
+        <button
+          type="button"
+          onClick={handleDownloadOverleaf}
+          disabled={downloadingType !== null}
+          className="group flex w-full items-center gap-3 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-canvas)] p-3.5 text-left transition-colors hover:border-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+        >
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] bg-[var(--status-success-bg)] text-[var(--status-success)]">
+            {downloadingType === 'overleaf' ? (
+              <Loader2 className="h-5 w-5 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+            ) : (
+              <Archive className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-semibold text-[var(--text-primary)]">
+              Overleaf Project Bundle (.ZIP)
             </div>
-          )}
-          <button
-            onClick={handleDownloadPdf}
-            disabled={downloadingType !== null}
-            className="w-full flex items-center gap-3 p-3.5 rounded-xl bg-purple-600/10 hover:bg-purple-600/20 border border-purple-500/30 text-left transition-colors group disabled:opacity-60"
-          >
-            <div className="p-2 rounded-lg bg-purple-600 text-white">
-              {downloadingType === 'pdf' ? (
-                <Loader2 className="w-5 h-5 animate-spin" />
-              ) : (
-                <FileText className="w-5 h-5" />
-              )}
+            <div className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+              Includes main.tex, references.bib, and IEEEtran conference styles
             </div>
-            <div className="flex-1">
-              <div className="text-xs font-semibold text-white group-hover:text-purple-300 transition-colors">
-                Compile PDF (Tectonic / Draft)
-              </div>
-              <div className="text-[11px] text-neutral-400">
-                In-app autonomous compilation with two-column layout & citations
-              </div>
-            </div>
-          </button>
+          </div>
+        </button>
 
-          <button
-            onClick={handleDownloadOverleaf}
-            disabled={downloadingType !== null}
-            className="w-full flex items-center gap-3 p-3.5 rounded-xl bg-neutral-950/80 hover:bg-neutral-800 border border-neutral-800 text-left transition-colors group disabled:opacity-60"
-          >
-            <div className="p-2 rounded-lg bg-emerald-600 text-white">
-              {downloadingType === 'overleaf' ? (
-                <Loader2 className="w-5 h-5 animate-spin" />
-              ) : (
-                <Archive className="w-5 h-5" />
-              )}
+        <button
+          type="button"
+          onClick={handleDownloadLatex}
+          disabled={downloadingType !== null}
+          className="group flex w-full items-center gap-3 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-canvas)] p-3.5 text-left transition-colors hover:border-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+        >
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] bg-[var(--primary-fixed)] text-[var(--secondary)]">
+            {downloadingType === 'latex' ? (
+              <Loader2 className="h-5 w-5 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+            ) : (
+              <FileCode2 className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-semibold text-[var(--text-primary)]">
+              Raw LaTeX Source (.tex)
             </div>
-            <div className="flex-1">
-              <div className="text-xs font-semibold text-white group-hover:text-emerald-300 transition-colors">
-                Overleaf Project Bundle (.ZIP)
-              </div>
-              <div className="text-[11px] text-neutral-400">
-                Includes main.tex, references.bib, and IEEEtran conference styles
-              </div>
+            <div className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+              Direct main.tex generated for IEEEtran, Springer (sn-jnl), or Elsevier (elsarticle)
             </div>
-          </button>
+          </div>
+        </button>
 
-          <button
-            onClick={handleDownloadLatex}
-            disabled={downloadingType !== null}
-            className="w-full flex items-center gap-3 p-3.5 rounded-xl bg-neutral-950/80 hover:bg-neutral-800 border border-neutral-800 text-left transition-colors group disabled:opacity-60"
-          >
-            <div className="p-2 rounded-lg bg-sky-600 text-white">
-              {downloadingType === 'latex' ? (
-                <Loader2 className="w-5 h-5 animate-spin" />
-              ) : (
-                <FileCode2 className="w-5 h-5" />
-              )}
+        <button
+          type="button"
+          onClick={handleDownloadBibtex}
+          disabled={downloadingType !== null}
+          className="group flex w-full items-center gap-3 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-canvas)] p-3.5 text-left transition-colors hover:border-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+        >
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[var(--radius-md)] bg-[var(--accent-citation-bg)] text-[var(--accent-citation)]">
+            {downloadingType === 'bibtex' ? (
+              <Loader2 className="h-5 w-5 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+            ) : (
+              <BookOpen className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-semibold text-[var(--text-primary)]">
+              BibTeX Bibliography (.bib)
             </div>
-            <div className="flex-1">
-              <div className="text-xs font-semibold text-white group-hover:text-sky-300 transition-colors">
-                Raw LaTeX Source (.tex)
-              </div>
-              <div className="text-[11px] text-neutral-400">
-                Direct main.tex generated for IEEEtran, Springer (sn-jnl), or Elsevier (elsarticle)
-              </div>
+            <div className="mt-0.5 text-[11px] text-[var(--text-secondary)]">
+              Clean bibliography file with all validated paper references
             </div>
-          </button>
-
-          <button
-            onClick={handleDownloadBibtex}
-            disabled={downloadingType !== null}
-            className="w-full flex items-center gap-3 p-3.5 rounded-xl bg-neutral-950/80 hover:bg-neutral-800 border border-neutral-800 text-left transition-colors group disabled:opacity-60"
-          >
-            <div className="p-2 rounded-lg bg-amber-600 text-white">
-              {downloadingType === 'bibtex' ? (
-                <Loader2 className="w-5 h-5 animate-spin" />
-              ) : (
-                <BookOpen className="w-5 h-5" />
-              )}
-            </div>
-            <div className="flex-1">
-              <div className="text-xs font-semibold text-white group-hover:text-amber-300 transition-colors">
-                BibTeX Bibliography (.bib)
-              </div>
-              <div className="text-[11px] text-neutral-400">
-                Clean bibliography file with all validated paper references
-              </div>
-            </div>
-          </button>
-        </div>
-
-        {/* Footer */}
-        <div className="px-6 py-3 bg-neutral-950/60 border-t border-neutral-800 flex items-center justify-between text-[11px] text-neutral-500">
-          <span>Local-first export (pre-warmed Tectonic / PyMuPDF draft)</span>
-          <button
-            onClick={onClose}
-            className="px-3 py-1 rounded bg-neutral-800 hover:bg-neutral-700 text-neutral-300 font-medium transition-colors"
-          >
-            Close
-          </button>
-        </div>
+          </div>
+        </button>
       </div>
-    </div>
+    </Modal>
   );
 };
-

@@ -1,21 +1,33 @@
 'use client';
 
-import { useState } from 'react';
+import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
-
-// Stitch screen: "Saved Snippets"
-// Card grid with: quoted text (reading-serif), source, tags, "View full context" link, copy/delete actions
-// Top: search bar + filter chips (All, Self-Attention, Transformer, LLM, NLP)
-// Bottom: "Add new snippet" empty card + "Open Document Library" button
+import {
+  Badge,
+  Button,
+  Card,
+  Input,
+} from '@/components/ui';
+import {
+  CheckCircle2,
+  ChevronRight,
+  Copy,
+  Download,
+  FileText,
+  Plus,
+  Search,
+  Trash2,
+} from 'lucide-react';
 
 const FILTER_CHIPS = ['All', 'Self-Attention', 'Transformer', 'LLM', 'NLP'];
 
-const SAMPLE_SNIPPETS = [
+const INITIAL_SNIPPETS = [
   {
     id: 1,
     source: 'Attention Is All You Need.pdf',
     author: 'Vaswani et al. (2017)',
-    quote: '"The dominant sequence transduction models are based on complex recurrent or convolutional neural networks that include an encoder and a decoder. The best performing models also connect the encoder and decoder through an attention mechanism. We propose a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence and convolutions entirely."',
+    quote:
+      '"The dominant sequence transduction models are based on complex recurrent or convolutional neural networks that include an encoder and a decoder. The best performing models also connect the encoder and decoder through an attention mechanism. We propose a new simple network architecture, the Transformer, based solely on attention mechanisms, dispensing with recurrence and convolutions entirely."',
     note: 'This is a key thesis on the importance of the pure self-attention mechanism in the Transformer architecture, showing clear performance gains in parallel training over sequence learning.',
     tags: ['Self-Attention', 'Architecture'],
   },
@@ -23,7 +35,8 @@ const SAMPLE_SNIPPETS = [
     id: 2,
     source: 'BERT: Pre-training of Deep Bidirectional Transformers.pdf',
     author: 'Devlin et al. (2018)',
-    quote: '"Unlike recent language representation models, BERT is designed to pre-train deep bidirectional representations from unlabeled text by jointly conditioning on both left and right context in all layers. As a result, the pre-trained BERT model can be fine-tuned with just one additional output layer."',
+    quote:
+      '"Unlike recent language representation models, BERT is designed to pre-train deep bidirectional representations from unlabeled text by jointly conditioning on both left and right context in all layers. As a result, the pre-trained BERT model can be fine-tuned with just one additional output layer."',
     note: 'The key distinction from previous models is the deep bidirectional representations rather than unidirectional ones, allowing BERT to jointly condition on both left and right contexts.',
     tags: ['Bidirectional', 'Pre-training'],
   },
@@ -31,9 +44,9 @@ const SAMPLE_SNIPPETS = [
 
 export default function SavedSnippetsPage() {
   const router = useRouter();
+  const [snippets, setSnippets] = useState(INITIAL_SNIPPETS);
   const [search, setSearch] = useState('');
   const [activeFilter, setActiveFilter] = useState('All');
-
   const [showToast, setShowToast] = useState('');
 
   const showNotification = (msg: string) => {
@@ -41,234 +54,192 @@ export default function SavedSnippetsPage() {
     setTimeout(() => setShowToast(''), 3000);
   };
 
-  const filtered = SAMPLE_SNIPPETS.filter(s =>
-    activeFilter === 'All' || s.tags.includes(activeFilter)
-  ).filter(s =>
-    !search || s.quote.toLowerCase().includes(search.toLowerCase()) ||
-    s.source.toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = snippets
+    .filter((s) => activeFilter === 'All' || s.tags.includes(activeFilter))
+    .filter(
+      (s) =>
+        !search ||
+        s.quote.toLowerCase().includes(search.toLowerCase()) ||
+        s.source.toLowerCase().includes(search.toLowerCase())
+    );
 
   return (
-    <div style={{
-      maxWidth: '960px',
-      margin: '0 auto',
-      width: '100%',
-      position: 'relative'
-    }}>
+    <div className="space-y-6 max-w-5xl relative">
       {/* Toast Notification */}
       {showToast && (
-        <div style={{
-          position: 'fixed', bottom: '24px', left: '50%', transform: 'translateX(-50%)',
-          background: 'var(--success-container)', color: 'var(--success)',
-          padding: '12px 24px', borderRadius: 'var(--radius-md)',
-          boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
-          display: 'flex', alignItems: 'center', gap: '8px', zIndex: 100,
-          fontWeight: 600, fontSize: '14px', fontFamily: 'var(--font-display)'
-        }}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-            <polyline points="20 6 9 17 4 12" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          {showToast}
+        <div
+          role="status"
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-[var(--radius-md)] border border-[var(--status-success)]/30 bg-[var(--status-success-bg)] px-4 py-2.5 text-sm font-semibold text-[var(--status-success)] shadow-[var(--shadow-2)]"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+          <span>{showToast}</span>
         </div>
       )}
 
       {/* Header */}
-      <div style={{
-        display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start',
-        marginBottom: '24px',
-      }}>
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 700, color: 'var(--on-surface)' }}>
+          <h1 className="text-xl font-bold tracking-tight text-[var(--text-primary)]">
             Saved Snippets
           </h1>
-          <p style={{ color: 'var(--on-surface-variant)', fontSize: '14px', marginTop: '4px' }}>
-            Manage and organize important snippets from your research papers.
+          <p className="text-sm text-[var(--text-secondary)] mt-1">
+            Manage and organize important literature excerpts and notes from your research papers.
           </p>
         </div>
-        <button 
-          className="btn btn-secondary" 
-          id="snippets-export-btn" 
-          style={{ gap: '6px' }}
+
+        <Button
+          variant="outline"
+          size="sm"
+          id="snippets-export-btn"
+          leftIcon={<Download className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />}
           onClick={() => showNotification('Successfully exported all snippet data')}
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
           Export Data
-        </button>
+        </Button>
       </div>
 
-      {/* Search + filter chips */}
-      <div style={{ marginBottom: '20px' }}>
-        <input
-          id="snippets-search"
-          className="input input-search"
-          placeholder="Search in snippets..."
-          value={search}
-          onChange={e => setSearch(e.target.value)}
-          style={{ maxWidth: '400px', marginBottom: '12px' }}
-        />
-        <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-          {FILTER_CHIPS.map(chip => (
-            <button
-              key={chip}
-              onClick={() => setActiveFilter(chip)}
-              style={{
-                padding: '4px 14px',
-                borderRadius: 'var(--radius-sm)',
-                border: '1px solid',
-                fontSize: '13px',
-                fontFamily: 'var(--font-label)',
-                fontWeight: 500,
-                cursor: 'pointer',
-                transition: 'all 0.15s',
-                background: activeFilter === chip ? 'var(--primary-container)' : 'var(--surface-container-lowest)',
-                color: activeFilter === chip ? 'var(--on-primary)' : 'var(--on-surface-variant)',
-                borderColor: activeFilter === chip ? 'var(--primary-container)' : 'var(--outline-variant)',
-              }}
-            >
-              {chip}
-            </button>
-          ))}
+      {/* Search + Filter Chips */}
+      <div className="space-y-3">
+        <div className="max-w-md">
+          <Input
+            id="snippets-search"
+            size="sm"
+            placeholder="Search in snippets..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            leftElement={<Search className="h-3.5 w-3.5" strokeWidth={1.75} />}
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter snippets by tag">
+          {FILTER_CHIPS.map((chip) => {
+            const active = activeFilter === chip;
+            return (
+              <button
+                key={chip}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setActiveFilter(chip)}
+                className={[
+                  'rounded-[var(--radius-sm)] border px-3 py-1 text-xs font-medium transition-colors cursor-pointer',
+                  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ring-focus)]',
+                  active
+                    ? 'border-[var(--primary)] bg-[var(--primary)] text-[var(--on-primary)]'
+                    : 'border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]',
+                ].join(' ')}
+              >
+                {chip}
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* Snippet cards grid */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '16px' }}>
-        {filtered.map(snippet => (
-          <div key={snippet.id} className="card">
-            {/* Actions */}
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '4px', marginBottom: '10px' }}>
-              <button 
-                className="btn-icon" 
-                title="Copy" 
-                id={`snippet-copy-${snippet.id}`}
-                onClick={() => {
-                  navigator.clipboard?.writeText(snippet.quote);
-                  showNotification('Snippet content copied to clipboard');
-                }}
-              >
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2M8 4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2H8z" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </button>
-              <button 
-                className="btn-icon" 
-                title="Delete" 
-                id={`snippet-delete-${snippet.id}`}
-                style={{ color: 'var(--error)' }}
-                onClick={() => showNotification('Snippet removed from library')}
-              >
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                  <path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </button>
+      {/* Snippet Cards Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {filtered.map((snippet) => (
+          <Card key={snippet.id} padding="md" className="flex flex-col gap-3">
+            {/* Top row: Source + Actions */}
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)] min-w-0">
+                <FileText className="h-3.5 w-3.5 shrink-0 text-[var(--secondary)]" strokeWidth={1.75} aria-hidden="true" />
+                <span className="truncate font-medium">
+                  {snippet.source} · {snippet.author}
+                </span>
+              </div>
+              <div className="flex items-center gap-1 shrink-0">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7"
+                  title="Copy"
+                  aria-label={`Copy snippet from ${snippet.source}`}
+                  id={`snippet-copy-${snippet.id}`}
+                  onClick={() => {
+                    navigator.clipboard?.writeText(snippet.quote);
+                    showNotification('Snippet content copied to clipboard');
+                  }}
+                >
+                  <Copy className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 text-[var(--status-danger)] hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger)]"
+                  title="Delete"
+                  aria-label={`Delete snippet from ${snippet.source}`}
+                  id={`snippet-delete-${snippet.id}`}
+                  onClick={() => {
+                    setSnippets((prev) => prev.filter((s) => s.id !== snippet.id));
+                    showNotification('Snippet removed from library');
+                  }}
+                >
+                  <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                </Button>
+              </div>
             </div>
 
-            {/* Source */}
-            <div style={{ fontSize: '11.5px', color: 'var(--on-surface-variant)', marginBottom: '8px' }}>
-              📄 {snippet.source} · {snippet.author}
-            </div>
-
-            {/* Quote — reading-serif Stitch spec */}
-            <blockquote style={{
-              fontFamily: 'var(--font-serif)',
-              fontSize: '13.5px',
-              lineHeight: '1.7',
-              color: 'var(--on-surface)',
-              borderLeft: '3px solid var(--primary-container)',
-              paddingLeft: '12px',
-              marginBottom: '10px',
-              fontStyle: 'italic',
-            }}>
+            {/* Serif Quote */}
+            <blockquote className="font-serif text-sm italic leading-relaxed text-[var(--text-primary)] border-l-3 border-[var(--primary)] pl-3">
               {snippet.quote}
             </blockquote>
 
-            {/* Note */}
+            {/* Researcher Note */}
             {snippet.note && (
-              <div style={{
-                background: 'var(--surface-container-low)',
-                borderRadius: 'var(--radius-sm)',
-                padding: '8px 10px',
-                marginBottom: '10px',
-              }}>
-                <div style={{ fontSize: '10.5px', fontFamily: 'var(--font-label)', fontWeight: 600, color: 'var(--primary-container)', marginBottom: '3px' }}>
-                  RESEARCHER NOTE
+              <div className="rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-subtle)] px-3 py-2.5">
+                <div className="text-[10px] font-semibold uppercase tracking-[0.06em] text-[var(--secondary)] mb-1">
+                  Researcher Note
                 </div>
-                <div style={{ fontSize: '12px', color: 'var(--on-surface-variant)', lineHeight: '1.5' }}>
+                <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
                   {snippet.note}
-                </div>
+                </p>
               </div>
             )}
 
-            {/* Tags + "View context" */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap' }}>
-                {snippet.tags.map(tag => (
-                  <span key={tag} className="chip">{tag}</span>
+            {/* Footer: Tags + View Context */}
+            <div className="flex flex-wrap items-center justify-between gap-2 mt-auto pt-2 border-t border-[var(--border-default)]">
+              <div className="flex flex-wrap gap-1.5">
+                {snippet.tags.map((tag) => (
+                  <Badge key={tag} variant="secondary" size="sm">
+                    {tag}
+                  </Badge>
                 ))}
               </div>
-              <button 
-                style={{
-                  background: 'none', border: 'none',
-                  color: 'var(--primary-container)',
-                  fontSize: '12px', cursor: 'pointer',
-                  fontFamily: 'var(--font-label)', fontWeight: 500,
-                  textDecoration: 'underline', textUnderlineOffset: '2px',
-                  whiteSpace: 'nowrap',
-                }}
-                onClick={() => router.push(`/settings/library?highlight_doc=${encodeURIComponent(snippet.source)}`)}
+              <button
+                type="button"
+                onClick={() =>
+                  router.push(`/settings/library?highlight_doc=${encodeURIComponent(snippet.source)}`)
+                }
+                className="inline-flex items-center gap-0.5 text-xs font-medium text-[var(--secondary)] hover:underline cursor-pointer"
               >
-                View full context ›
+                <span>View full context</span>
+                <ChevronRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
               </button>
             </div>
-          </div>
+          </Card>
         ))}
 
-        {/* "Add new snippet" card */}
-        <div style={{
-          border: '1.5px dashed var(--outline-variant)',
-          borderRadius: 'var(--radius-md)',
-          padding: '24px',
-          display: 'flex', flexDirection: 'column',
-          alignItems: 'center', justifyContent: 'center',
-          textAlign: 'center',
-          gap: '12px',
-          background: 'var(--surface-container-low)',
-          cursor: 'pointer',
-          transition: 'border-color 0.15s, background 0.15s',
-        }}
-          onMouseEnter={e => {
-            (e.currentTarget as HTMLElement).style.borderColor = 'var(--primary-container)';
-            (e.currentTarget as HTMLElement).style.background = 'var(--primary-fixed)';
-          }}
-          onMouseLeave={e => {
-            (e.currentTarget as HTMLElement).style.borderColor = 'var(--outline-variant)';
-            (e.currentTarget as HTMLElement).style.background = 'var(--surface-container-low)';
-          }}
-        >
-          <div style={{
-            width: '36px', height: '36px',
-            borderRadius: '50%',
-            border: '2px solid var(--outline-variant)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            color: 'var(--on-surface-variant)', fontSize: '20px',
-          }}>+</div>
+        {/* Add New Snippet Card */}
+        <div className="flex flex-col items-center justify-center gap-3 rounded-[var(--radius-md)] border-2 border-dashed border-[var(--border-default)] bg-[var(--bg-subtle)]/60 p-6 text-center hover:border-[var(--primary)] hover:bg-[var(--primary-fixed)]/35 transition-colors">
+          <div className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)] text-[var(--text-secondary)]">
+            <Plus className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+          </div>
           <div>
-            <div style={{ fontSize: '14px', fontWeight: 600, color: 'var(--on-surface)', marginBottom: '4px' }}>
+            <div className="text-sm font-semibold text-[var(--text-primary)]">
               Add new snippet
             </div>
-            <div style={{ fontSize: '12.5px', color: 'var(--on-surface-variant)' }}>
-              You can drag and select text while reading documents to add them here.
-            </div>
+            <p className="text-xs text-[var(--text-secondary)] mt-1 max-w-xs">
+              Drag and select text while reading documents in the library to save excerpts here.
+            </p>
           </div>
-          <button 
-            className="btn btn-primary" 
+          <Button
+            variant="primary"
+            size="sm"
             id="snippets-open-library-btn"
             onClick={() => router.push('/settings/library?action=add_snippet')}
           >
             Open Document Library
-          </button>
+          </Button>
         </div>
       </div>
     </div>

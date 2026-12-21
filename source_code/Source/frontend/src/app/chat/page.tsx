@@ -1,80 +1,108 @@
 'use client';
 
-// /chat — empty state when no session is selected
+import { useState, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
+import {
+  BookOpen,
+  FileSpreadsheet,
+  FlaskConical,
+  Globe,
+  Plus,
+  Terminal,
+} from 'lucide-react';
+import { apiCreateSession } from '@/services/api';
+import { Button } from '@/components/ui';
+
+const CAPABILITIES = [
+  {
+    icon: BookOpen,
+    label: 'Local RAG Corpus',
+    desc: 'Query indexed PDF papers with grounded citations',
+  },
+  {
+    icon: Globe,
+    label: 'Web Search Fallback',
+    desc: 'Retrieve up-to-date literature when local sources are missing',
+  },
+  {
+    icon: Terminal,
+    label: 'Python REPL',
+    desc: 'Execute numerical verification and data analysis',
+  },
+  {
+    icon: FileSpreadsheet,
+    label: 'Workspace Export',
+    desc: 'Publish structured reports to Google Docs and Sheets',
+  },
+];
+
 export default function ChatIndexPage() {
+  const router = useRouter();
+  const [creating, setCreating] = useState(false);
+
+  const handleStartConversation = useCallback(async () => {
+    if (creating) return;
+    setCreating(true);
+    try {
+      const session = await apiCreateSession('New Conversation');
+      window.dispatchEvent(new CustomEvent('chat-session-created', { detail: session }));
+      router.push(`/chat/${session.id}`);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setCreating(false);
+    }
+  }, [creating, router]);
+
   return (
-    <div style={{
-      flex: 1,
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'center',
-      justifyContent: 'center',
-      gap: '20px',
-      textAlign: 'center',
-      padding: '40px',
-      color: 'var(--text-muted)',
-    }}>
-      {/* Decorative orb */}
-      <div style={{
-        width: '100px',
-        height: '100px',
-        borderRadius: '50%',
-        background: 'radial-gradient(circle at 40% 35%, rgba(59,130,246,0.25) 0%, rgba(139,92,246,0.12) 60%, transparent 100%)',
-        border: '1px solid var(--border-subtle)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        fontSize: '2.4em',
-        boxShadow: '0 0 40px rgba(59,130,246,0.15)',
-        animation: 'glow-pulse 3s infinite',
-      }}>
-        🧠
-      </div>
+    <div className="flex flex-1 flex-col items-center justify-center overflow-y-auto bg-[var(--bg-canvas)] px-6 py-10 text-center">
+      <div className="mx-auto flex w-full max-w-xl flex-col items-center gap-6">
+        <div className="flex h-16 w-16 items-center justify-center rounded-[var(--radius-xl)] border border-[var(--primary-fixed-dim)] bg-[var(--primary-fixed)] text-[var(--secondary)] shadow-[var(--shadow-1)]">
+          <FlaskConical className="h-8 w-8" strokeWidth={1.75} aria-hidden="true" />
+        </div>
 
-      <div>
-        <h2 style={{
-          fontSize: '1.15em',
-          fontWeight: 600,
-          marginBottom: '8px',
-          background: 'linear-gradient(135deg, #93c5fd, #a78bfa)',
-          WebkitBackgroundClip: 'text',
-          WebkitTextFillColor: 'transparent',
-        }}>
-          Select or create a conversation
-        </h2>
-        <p style={{ fontSize: '0.85em', color: 'var(--text-muted)', maxWidth: '320px', lineHeight: 1.6 }}>
-          Select a conversation from the sidebar, or click{' '}
-          <strong style={{ color: 'var(--text-secondary)' }}>New Conversation</strong>{' '}
-          to start asking questions.
-        </p>
-      </div>
+        <div className="space-y-2">
+          <h1 className="text-2xl font-semibold tracking-tight text-[var(--text-primary)]">
+            Select or start a research session
+          </h1>
+          <p className="mx-auto max-w-md text-sm leading-relaxed text-[var(--text-secondary)]">
+            Choose an existing thread from the sidebar, attach a PDF from your corpus, or create a new conversation to begin.
+          </p>
+        </div>
 
-      {/* Feature highlights */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(2, 1fr)',
-        gap: '12px',
-        maxWidth: '480px',
-        marginTop: '8px',
-      }}>
-        {[
-          { icon: '📚', label: 'Local RAG', desc: 'Query academic documents' },
-          { icon: '🌐', label: 'Web Search', desc: 'Fallback when no local data is found' },
-          { icon: '🐍', label: 'Python REPL', desc: 'Execute code and perform calculations' },
-          { icon: '📊', label: 'Google Export', desc: 'Export reports to Docs/Sheets' },
-        ].map(f => (
-          <div key={f.label} style={{
-            padding: '14px',
-            background: 'var(--bg-surface)',
-            border: '1px solid var(--border-subtle)',
-            borderRadius: 'var(--radius-md)',
-            textAlign: 'left',
-          }}>
-            <div style={{ fontSize: '1.2em', marginBottom: '4px' }}>{f.icon}</div>
-            <div style={{ fontSize: '0.78em', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '2px' }}>{f.label}</div>
-            <div style={{ fontSize: '0.72em', color: 'var(--text-muted)' }}>{f.desc}</div>
-          </div>
-        ))}
+        <Button
+          variant="primary"
+          size="md"
+          loading={creating}
+          onClick={handleStartConversation}
+          leftIcon={<Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />}
+        >
+          Start New Conversation
+        </Button>
+
+        <div className="mt-2 grid w-full grid-cols-1 gap-3 sm:grid-cols-2">
+          {CAPABILITIES.map((item) => {
+            const Icon = item.icon;
+            return (
+              <div
+                key={item.label}
+                className="flex items-start gap-3 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 text-left shadow-[var(--shadow-1)]"
+              >
+                <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--bg-subtle)] text-[var(--secondary)]">
+                  <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-[var(--text-primary)]">
+                    {item.label}
+                  </div>
+                  <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+                    {item.desc}
+                  </p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

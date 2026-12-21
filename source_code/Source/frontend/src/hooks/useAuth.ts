@@ -21,7 +21,31 @@ export function useAuth() {
     }
   }, []);
 
-  useEffect(() => { fetchMe(); }, [fetchMe]);
+  useEffect(() => {
+    let active = true;
+    const token = localStorage.getItem('access_token');
+    if (!token) {
+      Promise.resolve().then(() => {
+        if (active) setLoading(false);
+      });
+      return () => {
+        active = false;
+      };
+    }
+    apiGetMe()
+      .then((me) => {
+        if (active) setUser(me);
+      })
+      .catch(() => {
+        localStorage.removeItem('access_token');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const logout = useCallback(() => {
     localStorage.removeItem('access_token');

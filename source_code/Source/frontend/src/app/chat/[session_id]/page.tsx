@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, use } from 'react';
+import { useEffect, useState, use } from 'react';
 import { useWebSocket } from '@/hooks/useWebSocket';
 import { useAuth } from '@/hooks/useAuth';
 import { apiGetSession } from '@/services/api';
@@ -14,6 +14,7 @@ interface PageProps {
 export default function SessionPage({ params }: PageProps) {
   const { session_id } = use(params);
   const { user } = useAuth();
+  const [sessionTitle, setSessionTitle] = useState<string | undefined>(undefined);
 
   const {
     messages,
@@ -23,25 +24,37 @@ export default function SessionPage({ params }: PageProps) {
     loadHistory,
   } = useWebSocket(session_id);
 
+  // Sync WebSocket connection status to ChatLayout's AppShell statusBadge
+  useEffect(() => {
+    window.dispatchEvent(
+      new CustomEvent('chat-ws-status', { detail: { isConnected } })
+    );
+  }, [isConnected]);
+
   // Load historical messages when switching sessions
   useEffect(() => {
     let cancelled = false;
     async function load() {
       try {
         const session = await apiGetSession(session_id);
-        if (!cancelled && session.messages) {
-          const history = session.messages.map((m: Message) => ({
-            ...m,
-            isStreaming: false as const,
-          }));
-          loadHistory(history);
+        if (!cancelled) {
+          setSessionTitle(session.title);
+          if (session.messages) {
+            const history = session.messages.map((m: Message) => ({
+              ...m,
+              isStreaming: false as const,
+            }));
+            loadHistory(history);
+          }
         }
       } catch {
         // session may not exist yet — OK
       }
     }
     load();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [session_id, loadHistory]);
 
   return (
@@ -51,7 +64,7 @@ export default function SessionPage({ params }: PageProps) {
       isThinking={isThinking}
       onSend={sendMessage}
       user={user}
-      sessionTitle={undefined}
+      sessionTitle={sessionTitle}
     />
   );
 }

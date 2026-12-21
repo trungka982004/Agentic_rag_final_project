@@ -73,8 +73,8 @@ export interface ProfileUpdateInput {
   avatar_url?: string;
 }
 
-export async function apiUpdateProfile(data: ProfileUpdateInput): Promise<any> {
-  const res = await api.put('/api/profile', data);
+export async function apiUpdateProfile(data: ProfileUpdateInput): Promise<unknown> {
+  const res = await api.put<unknown>('/api/profile', data);
   return res.data;
 }
 
@@ -128,25 +128,25 @@ export async function apiListDocuments(): Promise<DocumentInfo[]> {
   return res.data;
 }
 
-export async function apiUploadDocument(file: File, domain: string): Promise<any> {
+export async function apiUploadDocument(file: File, domain: string): Promise<unknown> {
   const formData = new FormData();
   formData.append('file', file);
   formData.append('domain', domain);
-  const res = await api.post('/api/documents/upload', formData, {
+  const res = await api.post<unknown>('/api/documents/upload', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
   });
   return res.data;
 }
 
-export async function apiDeleteDocumentsBulk(ids: string[]): Promise<any> {
-  const res = await api.delete('/api/documents/bulk', {
+export async function apiDeleteDocumentsBulk(ids: string[]): Promise<unknown> {
+  const res = await api.delete<unknown>('/api/documents/bulk', {
     data: { ids },
   });
   return res.data;
 }
 
-export async function apiReassignDocument(id: string, targetDomain: string): Promise<any> {
-  const res = await api.post('/api/documents/reassign', { id, target_domain: targetDomain });
+export async function apiReassignDocument(id: string, targetDomain: string): Promise<unknown> {
+  const res = await api.post<unknown>('/api/documents/reassign', { id, target_domain: targetDomain });
   return res.data;
 }
 

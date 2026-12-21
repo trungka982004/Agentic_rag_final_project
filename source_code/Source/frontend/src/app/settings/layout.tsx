@@ -1,150 +1,204 @@
 'use client';
 
-import { useEffect } from 'react';
+import React, { useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { useAuth } from '@/hooks/useAuth';
-import TopBar from '@/components/TopBar';
+import { AppShell } from '@/components/layout/AppShell';
+import {
+  Bookmark,
+  GraduationCap,
+  Library,
+  LifeBuoy,
+  Loader2,
+  Quote,
+  Settings,
+  SlidersHorizontal,
+  User,
+} from 'lucide-react';
 
-const Icon = ({ path, size = 16 }: { path: string; size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
-    stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-    <path d={path} />
-  </svg>
-);
+interface SettingsNavItem {
+  label: string;
+  href: string;
+  subtitle: string;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number; 'aria-hidden'?: boolean }>;
+}
 
-const ICONS = {
-  user: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8',
-  school: 'M22 10v6M2 10l10-5 10 5-10 5z M6 12v5c3 3 9 3 12 0v-5',
-  library: 'M3 3h4v18H3zM9 3h4v18H9zM15 3l4 1-1 17-4-1',
-  bookmark: 'M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z',
-  quote: 'M3 21c3 0 7-1 7-8V5c0-1.25-.756-2.017-2-2H4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2 1 0 1 0 1 1v1c0 1-1 2-2 2s-1 .008-1 1.031V20c0 1 0 1 1 1zM15 21c3 0 7-1 7-8V5c0-1.25-.757-2.017-2-2h-4c-1.25 0-2 .75-2 1.972V11c0 1.25.75 2 2 2h.75c0 2.25.25 4-2.75 4v3c0 1 0 1 1 1z',
-  config: 'M4 6h16M4 12h16M4 18h7',
-  support: 'M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01',
-  general: 'M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
-};
+interface SettingsNavGroup {
+  group: string;
+  items: SettingsNavItem[];
+}
 
-const SETTINGS_NAV = [
+const SETTINGS_NAV: SettingsNavGroup[] = [
   {
-    group: 'Your Profile',
+    group: 'Corpus & Knowledge',
     items: [
-      { label: 'Personal Information',   icon: ICONS.user,    href: '/settings/profile' },
+      {
+        label: 'Document Library',
+        href: '/settings/library',
+        subtitle: 'Manage PDF corpus & RAG knowledge bases',
+        icon: Library,
+      },
+      {
+        label: 'Scientific Citations',
+        href: '/settings/citations',
+        subtitle: 'Bibliography management & BibTeX / RIS export',
+        icon: Quote,
+      },
+      {
+        label: 'Snippets',
+        href: '/settings/snippets',
+        subtitle: 'Saved literature quotes & researcher notes',
+        icon: Bookmark,
+      },
     ],
   },
   {
-    group: 'Project Data',
+    group: 'Workspace & Account',
     items: [
-      { label: 'Document Library',   icon: ICONS.library,  href: '/settings/library' },
-      { label: 'Scientific Citations',  icon: ICONS.quote,    href: '/settings/citations' },
-    ],
-  },
-  {
-    group: 'System',
-    items: [
-      { label: 'General Settings',       icon: ICONS.general,  href: '/settings' },
-      { label: 'System Config',    icon: ICONS.config,   href: '/settings/config' },
+      {
+        label: 'Profile',
+        href: '/settings/profile',
+        subtitle: 'Academic identity, research areas & security',
+        icon: User,
+      },
+      {
+        label: 'Academic Preferences',
+        href: '/settings/academic',
+        subtitle: 'Zotero, Mendeley, Google Scholar & ORCID sync',
+        icon: GraduationCap,
+      },
+      {
+        label: 'System Config',
+        href: '/settings/config',
+        subtitle: 'LLM parameters, RAG performance & offline mode',
+        icon: SlidersHorizontal,
+      },
+      {
+        label: 'General & Theme',
+        href: '/settings',
+        subtitle: 'Workspace overview, appearance & chat exports',
+        icon: Settings,
+      },
+      {
+        label: 'Support',
+        href: '/settings/support',
+        subtitle: 'FAQs, documentation & technical assistance',
+        icon: LifeBuoy,
+      },
     ],
   },
 ];
 
+function getActivePageMeta(pathname: string): { title: string; subtitle: string } {
+  for (const section of SETTINGS_NAV) {
+    for (const item of section.items) {
+      if (pathname === item.href) {
+        return { title: item.label, subtitle: item.subtitle };
+      }
+    }
+  }
+  return {
+    title: 'Settings & Knowledge',
+    subtitle: 'Manage corpus, preferences and workspace configuration',
+  };
+}
+
 export default function SettingsLayout({ children }: { children: React.ReactNode }) {
   const { user, loading, logout } = useAuth();
   const router = useRouter();
-  const pathname = usePathname();
+  const pathname = usePathname() || '/settings';
 
   useEffect(() => {
-    if (!loading && !user) router.replace('/login');
+    if (!loading && !user) {
+      router.replace('/login');
+    }
   }, [loading, user, router]);
 
   if (loading || !user) {
     return (
-      <div style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        height: '100vh', background: 'var(--surface)',
-        gap: '10px', color: 'var(--on-surface-variant)', fontSize: '14px',
-      }}>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-          strokeWidth="2" style={{ animation: 'spin 1s linear infinite' }}>
-          <path d="M21 12a9 9 0 1 1-6.219-8.56" />
-        </svg>
-        Loading...
+      <div className="flex h-dvh w-full items-center justify-center gap-2.5 bg-[var(--bg-canvas)] text-sm text-[var(--text-secondary)]">
+        <Loader2 className="h-4 w-4 animate-spin text-[var(--primary)]" strokeWidth={1.75} aria-hidden="true" />
+        <span>Loading workspace...</span>
       </div>
     );
   }
 
-  return (
-    <div style={{
-      display: 'flex',
-      height: '100vh',
-      background: 'var(--surface)',
-    }}>
-      {/* Settings Sidebar */}
-      <aside style={{
-        width: 'var(--sidebar-width)',
-        minWidth: 'var(--sidebar-width)',
-        height: '100vh',
-        display: 'flex',
-        flexDirection: 'column',
-        background: 'var(--surface-container-low)',
-        borderRight: '1px solid var(--outline-variant)',
-      }}>
-        {/* Brand */}
-        <div style={{
-          display: 'flex', alignItems: 'center', gap: '10px',
-          padding: '14px 16px',
-          borderBottom: '1px solid var(--outline-variant)',
-          flexShrink: 0,
-        }}>
-          <div style={{
-            width: '32px', height: '32px',
-            background: 'var(--primary-container)',
-            borderRadius: 'var(--radius-sm)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}>
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
-              stroke="white" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M9.5 2a6 6 0 0 1 5.5 8.5M9.5 2A6 6 0 0 0 4 8.5c0 3.1 2 5.7 4.8 6.5M9.5 2v3M15 10.5A6 6 0 0 1 9.5 17M15 10.5A6 6 0 0 0 21 8.5c0-3.3-2.7-6-6-6M15 10.5v3M9.5 17v5M9.5 17H5m4.5 5H5m9.5-7v5m0-5h4m-4 5h4" />
-            </svg>
-          </div>
-          <div>
-            <div style={{ fontFamily: 'var(--font-display)', fontSize: '13px', fontWeight: 700, color: 'var(--on-surface)' }}>
-              Intelligent Research Agent
-            </div>
-            <div style={{ fontSize: '11px', color: 'var(--on-surface-variant)' }}>
-              Scholar Intelligence System
-            </div>
-          </div>
-        </div>
+  const pageMeta = getActivePageMeta(pathname);
 
-        <div style={{ flex: 1, overflowY: 'auto', padding: '8px' }}>
-          {SETTINGS_NAV.map(section => (
-            <div key={section.group}>
-              <div className="sidebar-section-label">{section.group}</div>
-              {section.items.map(item => (
+  return (
+    <AppShell
+      fullBleed={false}
+      title={pageMeta.title}
+      subtitle={pageMeta.subtitle}
+      userEmail={user.email}
+      onLogout={logout}
+    >
+      <div className="mx-auto flex w-full max-w-7xl flex-col lg:flex-row gap-6 px-4 py-6 md:px-6">
+        {/* Secondary Settings Navigation */}
+        <aside
+          aria-label="Settings and knowledge navigation"
+          className="w-full lg:w-60 lg:shrink-0"
+        >
+          {/* Mobile / Tablet horizontal scroll pills */}
+          <nav className="flex lg:hidden items-center gap-1.5 overflow-x-auto pb-2 border-b border-[var(--border-default)]">
+            {SETTINGS_NAV.flatMap((section) => section.items).map((item) => {
+              const Icon = item.icon;
+              const active = pathname === item.href;
+              return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`sidebar-nav-item ${pathname === item.href ? 'sidebar-nav-item--active' : ''}`}
+                  aria-current={active ? 'page' : undefined}
+                  className={[
+                    'inline-flex shrink-0 items-center gap-1.5 rounded-[var(--radius-sm)] px-3 py-1.5 text-xs font-medium transition-colors',
+                    active
+                      ? 'bg-[var(--primary-fixed)] text-[var(--secondary)] font-semibold'
+                      : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]',
+                  ].join(' ')}
                 >
-                  <Icon path={item.icon} size={15} />
-                  {item.label}
+                  <Icon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden={true} />
+                  <span>{item.label}</span>
                 </Link>
-              ))}
-            </div>
-          ))}
-        </div>
-      </aside>
+              );
+            })}
+          </nav>
 
-      {/* Main content */}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-        {/* TopBar with Library / Settings tabs */}
-        <TopBar user={user} isConnected={true} />
+          {/* Desktop 2-group vertical nav */}
+          <nav className="hidden lg:flex flex-col gap-5 sticky top-6 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-3 shadow-[var(--shadow-1)]">
+            {SETTINGS_NAV.map((section) => (
+              <div key={section.group} className="space-y-1">
+                <div className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-secondary)]">
+                  {section.group}
+                </div>
+                {section.items.map((item) => {
+                  const Icon = item.icon;
+                  const active = pathname === item.href;
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      aria-current={active ? 'page' : undefined}
+                      className={[
+                        'flex items-center gap-2.5 rounded-[var(--radius-sm)] px-2.5 py-2 text-xs font-medium transition-colors',
+                        active
+                          ? 'bg-[var(--primary-fixed)] text-[var(--secondary)] font-semibold'
+                          : 'text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]',
+                      ].join(' ')}
+                    >
+                      <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden={true} />
+                      <span className="truncate">{item.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            ))}
+          </nav>
+        </aside>
 
-        {/* Page content */}
-        <main style={{ flex: 1, overflowY: 'auto', padding: '28px 32px' }}>
-          {children}
-        </main>
+        {/* Active Settings Sub-page */}
+        <div className="min-w-0 flex-1">{children}</div>
       </div>
-    </div>
+    </AppShell>
   );
 }

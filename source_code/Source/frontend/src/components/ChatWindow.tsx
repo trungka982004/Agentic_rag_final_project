@@ -1,28 +1,33 @@
 'use client';
 
-import { useEffect, useRef, useState, useCallback, KeyboardEvent } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useCallback, KeyboardEvent } from 'react';
+import {
+  AlertCircle,
+  BookOpen,
+  FileText,
+  GitBranch,
+  Globe,
+  Loader2,
+  PanelRightClose,
+  PanelRightOpen,
+  Paperclip,
+  Send,
+  Sigma,
+  Sparkles,
+  UploadCloud,
+  X,
+} from 'lucide-react';
 import type { DisplayMessage, User, ExportLink } from '@/types';
+import { apiUploadDocument } from '@/services/api';
 import MessageBubble from './MessageBubble';
 import AgentThoughtBar from './AgentThoughtBar';
 import ScientificConsole from './ScientificConsole';
-import { apiUploadDocument } from '@/services/api';
-
-const Icon = ({ path, size = 16 }: { path: string; size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
-    stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-    <path d={path} />
-  </svg>
-);
-const ICONS = {
-  send: 'M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z',
-  brain: 'M9.5 2a6 6 0 0 1 5.5 8.5M9.5 2A6 6 0 0 0 4 8.5c0 3.1 2 5.7 4.8 6.5M9.5 2v3M15 10.5A6 6 0 0 1 9.5 17M15 10.5A6 6 0 0 0 21 8.5c0-3.3-2.7-6-6-6M15 10.5v3M9.5 17v5M9.5 17H5m4.5 5H5m9.5-7v5m0-5h4m-4 5h4',
-};
 
 const SUGGESTIONS = [
-  { icon: '📚', text: 'Explain quicksort algorithm' },
-  { icon: '🌐', text: 'Compare TCP and UDP' },
-  { icon: '🐍', text: 'Draw microservices architecture using Mermaid' },
-  { icon: '∫', text: 'Solve differential equation $\\frac{dy}{dx} = 2x$' },
+  { icon: BookOpen, text: 'Explain quicksort algorithm and its time complexity' },
+  { icon: Globe, text: 'Compare TCP and UDP for low-latency streaming' },
+  { icon: GitBranch, text: 'Draw a microservices architecture using Mermaid' },
+  { icon: Sigma, text: 'Solve differential equation $\\frac{dy}{dx} = 2x$' },
 ];
 
 interface Props {
@@ -39,28 +44,34 @@ export default function ChatWindow({
   isConnected,
   isThinking,
   onSend,
-  user,
-  sessionTitle,
 }: Props) {
   const [input, setInput] = useState('');
   const [selectedMessageId, setSelectedMessageId] = useState<string | null>(null);
-  const [localMessages, setLocalMessages] = useState<DisplayMessage[]>([]);
+  const [exportLinkOverrides, setExportLinkOverrides] = useState<Record<string, ExportLink[]>>({});
   const [uploadingFile, setUploadingFile] = useState(false);
   const [attachedFile, setAttachedFile] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [consoleOpen, setConsoleOpen] = useState(true);
+
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Listen for document attachment event from Sidebar
   useEffect(() => {
     const handleAttach = (e: Event) => {
-      const customEvent = e as CustomEvent;
-      if (customEvent.detail && customEvent.detail.name) {
+      const customEvent = e as CustomEvent<{ name?: string }>;
+      if (customEvent.detail?.name) {
         const fileName = customEvent.detail.name;
+        setUploadError(null);
         setAttachedFile(fileName);
-        setInput(prev => {
+        setInput((prev) => {
           const base = prev.trim();
           if (base) return `${base} (related to document ${fileName})`;
           return `Summarize document ${fileName} for me.`;
         });
+        textareaRef.current?.focus();
       }
     };
     window.addEventListener('attach-document-to-chat', handleAttach);
@@ -69,55 +80,65 @@ export default function ChatWindow({
     };
   }, []);
 
-  const handleChatFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (!files || files.length === 0) return;
-    const file = files[0];
-    if (!file.name.endsWith('.pdf')) {
-      alert('Only PDF format files are supported.');
+  const uploadPdfFile = useCallback(async (file: File) => {
+    setUploadError(null);
+    if (!file.name.toLowerCase().endsWith('.pdf')) {
+      setUploadError('Only PDF files (.pdf) are supported.');
       return;
     }
     setUploadingFile(true);
     setAttachedFile(null);
     try {
-      const activeDomain = (typeof window !== 'undefined' ? localStorage.getItem('active_domain') : '') || 'it';
+      const activeDomain =
+        (typeof window !== 'undefined' ? window.localStorage.getItem('active_domain') : '') || 'it';
       await apiUploadDocument(file, activeDomain);
       setAttachedFile(file.name);
-      // Auto-populate chat input with a nice prompt asking to summarize this document
-      setInput(prev => {
+      setInput((prev) => {
         const base = prev.trim();
         if (base) return `${base} (related to document ${file.name})`;
         return `Summarize document ${file.name} for me.`;
       });
-      // Trigger event to sync sidebar
       window.dispatchEvent(new Event('document-uploaded'));
     } catch (err) {
       console.error(err);
-      alert('Document upload failed.');
+      setUploadError('Document upload failed. Please try again.');
     } finally {
       setUploadingFile(false);
-      e.target.value = '';
     }
+  }, []);
+
+  const handleChatFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    await uploadPdfFile(files[0]);
+    e.target.value = '';
   };
 
-  useEffect(() => {
-    setLocalMessages(messages);
-  }, [messages]);
+  const localMessages = useMemo(
+    () =>
+      messages.map((m) => {
+        if (m.id && exportLinkOverrides[m.id]) {
+          const links = exportLinkOverrides[m.id];
+          return {
+            ...m,
+            export_links: links,
+            exportLinks: links,
+          };
+        }
+        return m;
+      }),
+    [messages, exportLinkOverrides]
+  );
 
-  const bottomRef = useRef<HTMLDivElement>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-
-  /* Auto-scroll */
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, isThinking]);
 
-  /* Auto-resize textarea */
   useEffect(() => {
     const ta = textareaRef.current;
     if (!ta) return;
     ta.style.height = 'auto';
-    ta.style.height = Math.min(ta.scrollHeight, 160) + 'px';
+    ta.style.height = `${Math.min(ta.scrollHeight, 160)}px`;
   }, [input]);
 
   const handleSend = useCallback(() => {
@@ -126,6 +147,7 @@ export default function ChatWindow({
     onSend(text, attachedFile);
     setInput('');
     setAttachedFile(null);
+    setUploadError(null);
   }, [input, isThinking, isConnected, onSend, attachedFile]);
 
   const handleDragOver = useCallback((e: React.DragEvent) => {
@@ -137,496 +159,309 @@ export default function ChatWindow({
   const handleDragLeave = useCallback((e: React.DragEvent) => {
     e.preventDefault();
     e.stopPropagation();
+    if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
     setIsDragging(false);
   }, []);
 
-  const handleDrop = useCallback(async (e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(false);
+  const handleDrop = useCallback(
+    async (e: React.DragEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setIsDragging(false);
+      setUploadError(null);
 
-    // 1. Try to read internal PDF filename from drag-and-drop source
-    const internalFileName = e.dataTransfer.getData('text/plain');
-    if (internalFileName && internalFileName.endsWith('.pdf')) {
-      setAttachedFile(internalFileName);
-      setInput(prev => {
-        const base = prev.trim();
-        if (base) return `${base} (related to document ${internalFileName})`;
-        return `Summarize document ${internalFileName} for me.`;
-      });
-      return;
-    }
-
-    // 2. Try to read external local file dragged from OS
-    const files = e.dataTransfer.files;
-    if (files && files.length > 0) {
-      const file = files[0];
-      if (!file.name.endsWith('.pdf')) {
-        alert('Only PDF format files are supported.');
+      const internalFileName = e.dataTransfer.getData('text/plain');
+      if (internalFileName && internalFileName.toLowerCase().endsWith('.pdf')) {
+        setAttachedFile(internalFileName);
+        setInput((prev) => {
+          const base = prev.trim();
+          if (base) return `${base} (related to document ${internalFileName})`;
+          return `Summarize document ${internalFileName} for me.`;
+        });
+        textareaRef.current?.focus();
         return;
       }
-      setUploadingFile(true);
-      setAttachedFile(null);
-      try {
-        const activeDomain = (typeof window !== 'undefined' ? localStorage.getItem('active_domain') : '') || 'it';
-        await apiUploadDocument(file, activeDomain);
-        setAttachedFile(file.name);
-        setInput(prev => {
-          const base = prev.trim();
-          if (base) return `${base} (related to document ${file.name})`;
-          return `Summarize document ${file.name} for me.`;
-        });
-        window.dispatchEvent(new Event('document-uploaded'));
-      } catch (err) {
-        console.error(err);
-        alert('Document upload failed.');
-      } finally {
-        setUploadingFile(false);
-      }
-    }
-  }, []);
 
-  const handleKey = useCallback((e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      handleSend();
-    }
-  }, [handleSend]);
+      const files = e.dataTransfer.files;
+      if (files && files.length > 0) {
+        await uploadPdfFile(files[0]);
+      }
+    },
+    [uploadPdfFile]
+  );
+
+  const handleKey = useCallback(
+    (e: KeyboardEvent<HTMLTextAreaElement>) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        handleSend();
+      }
+    },
+    [handleSend]
+  );
 
   const handleUpdateMessageLinks = useCallback((msgId: string, links: ExportLink[]) => {
-    setLocalMessages(prev => prev.map(m => {
-      if (m.id === msgId) {
-        return {
-          ...m,
-          export_links: links,
-          exportLinks: links,
-        };
-      }
-      return m;
+    setExportLinkOverrides((prev) => ({
+      ...prev,
+      [msgId]: links,
     }));
   }, []);
 
-  const agentMessages = localMessages.filter(m => m.role === 'agent');
+  const agentMessages = localMessages.filter((m) => m.role === 'agent');
   const lastAgentMessage = agentMessages[agentMessages.length - 1] || null;
-  const selectedMessage = selectedMessageId 
-    ? localMessages.find(m => m.id === selectedMessageId) || null
+  const selectedMessage = selectedMessageId
+    ? localMessages.find((m) => m.id === selectedMessageId) || null
     : lastAgentMessage;
 
   const isEmpty = localMessages.length === 0;
+  const canSend = Boolean(input.trim()) && !isThinking && isConnected;
 
   return (
-    <div style={{
-      display: 'flex',
-      height: '100%',
-      width: '100%',
-      background: 'var(--surface)',
-      overflow: 'hidden',
-    }}>
-      {/* Center Column: Chat View */}
-      <div style={{
-        flex: 1,
-        display: 'flex',
-        flexDirection: 'column',
-        height: '100%',
-        minWidth: 0,
-        overflow: 'hidden',
-        position: 'relative',
-      }}
-      onDragOver={handleDragOver}
-      onDragLeave={handleDragLeave}
-      onDrop={handleDrop}
+    <div className="flex h-full w-full min-h-0 overflow-hidden bg-[var(--bg-canvas)]">
+      {/* Center Column: Research Conversation */}
+      <div
+        className="relative flex min-w-0 flex-1 flex-col overflow-hidden"
+        onDragOver={handleDragOver}
+        onDragLeave={handleDragLeave}
+        onDrop={handleDrop}
       >
-        {isDragging && (
-          <div style={{
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            background: 'rgba(255, 255, 255, 0.85)',
-            backdropFilter: 'blur(8px)',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 50,
-            border: '2px dashed var(--primary)',
-            borderRadius: 'var(--radius-lg)',
-            margin: '12px',
-            pointerEvents: 'none',
-          }}>
-            <div style={{
-              fontSize: '48px',
-              marginBottom: '16px',
-            }}>
-              📥
-            </div>
-            <h3 style={{
-              fontSize: '18px',
-              fontWeight: 600,
-              color: 'var(--primary)',
-              marginBottom: '8px',
-              fontFamily: 'var(--font-display)',
-            }}>
-              Drop documents here
-            </h3>
-            <p style={{
-              fontSize: '14px',
-              color: 'var(--on-surface-variant)',
-              maxWidth: '300px',
-              textAlign: 'center',
-            }}>
-              Supports direct drag &amp; drop from Scientific Library or your computer (PDF format)
-            </p>
-          </div>
-        )}
-        {/* ─── Message list ─── */}
-        <div style={{
-          flex: 1,
-          overflowY: 'auto',
-          padding: isEmpty ? '0' : '20px 24px',
-        }}>
-          {isEmpty ? (
-            /* ─── Empty state ─── */
-            <div style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              height: '100%',
-              textAlign: 'center',
-              padding: '40px 24px',
-              gap: '24px',
-            }}>
-            <div style={{
-              width: '72px', height: '72px',
-              background: 'var(--primary-fixed)',
-              border: '1px solid var(--primary-fixed-dim)',
-              borderRadius: 'var(--radius-xl)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'var(--primary-container)',
-            }}>
-              <Icon path={ICONS.brain} size={32} />
-            </div>
-            <div>
-              <h2 style={{
-                fontFamily: 'var(--font-display)',
-                fontSize: '20px',
-                fontWeight: 700,
-                color: 'var(--on-surface)',
-                marginBottom: '8px',
-              }}>
-                Agentic RAG Research Assistant
-              </h2>
-              <p style={{
-                color: 'var(--on-surface-variant)',
-                fontSize: '14px',
-                maxWidth: '400px',
-                lineHeight: '1.6',
-              }}>
-                Ask questions about IT, Mathematics, Physics, or Electronics
-              </p>
-            </div>
-
-            {/* Suggestion chips — Stitch "quick prompt" style */}
-            <div style={{
-              display: 'grid',
-              gridTemplateColumns: '1fr 1fr',
-              gap: '10px',
-              maxWidth: '500px',
-              width: '100%',
-            }}>
-              {SUGGESTIONS.map(s => (
-                <button
-                  key={s.text}
-                  onClick={() => { setInput(s.text); textareaRef.current?.focus(); }}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '10px',
-                    padding: '12px 14px',
-                    background: 'var(--surface-container-lowest)',
-                    border: '1px solid var(--outline-variant)',
-                    borderRadius: 'var(--radius-md)',
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                    transition: 'border-color 0.15s, background 0.15s',
-                    fontSize: '13px',
-                    color: 'var(--on-surface)',
-                    fontFamily: 'var(--font-body)',
-                  }}
-                  onMouseEnter={e => {
-                    (e.currentTarget as HTMLElement).style.borderColor = 'var(--primary-container)';
-                    (e.currentTarget as HTMLElement).style.background = 'var(--primary-fixed)';
-                  }}
-                  onMouseLeave={e => {
-                    (e.currentTarget as HTMLElement).style.borderColor = 'var(--outline-variant)';
-                    (e.currentTarget as HTMLElement).style.background = 'var(--surface-container-lowest)';
-                  }}
-                >
-                  <span style={{ fontSize: '18px', flexShrink: 0 }}>{s.icon}</span>
-                  <span style={{ lineHeight: '1.4' }}>{s.text}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : (
-          /* ─── Message list ─── */
-          <div style={{ maxWidth: '800px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-            {localMessages.map((msg, i) => (
-              <div key={msg.id ?? i} className="animate-fade-up">
-                {msg.isStreaming && msg.activeNodes && msg.activeNodes.length > 0 && (
-                  <AgentThoughtBar nodes={msg.activeNodes} isStreaming={msg.isStreaming} />
-                )}
-                <MessageBubble 
-                  message={msg} 
-                  isSelected={msg.id === selectedMessage?.id}
-                  onSelect={() => {
-                    if (msg.role === 'agent' && msg.id) {
-                      setSelectedMessageId(msg.id);
-                    }
-                  }}
-                />
-              </div>
-            ))}
-
-            {/* Typing indicator */}
-            {isThinking && (
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '8px',
-                padding: '12px 0',
-              }}>
-                <div style={{
-                  width: '28px', height: '28px',
-                  background: 'var(--primary-fixed)',
-                  borderRadius: 'var(--radius-sm)',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  color: 'var(--primary-container)',
-                  flexShrink: 0,
-                }}>
-                  <Icon path={ICONS.brain} size={14} />
-                </div>
-                <div style={{
-                  background: 'var(--surface-container-lowest)',
-                  border: '1px solid var(--outline-variant)',
-                  borderRadius: 'var(--radius-md)',
-                  padding: '10px 14px',
-                  display: 'flex',
-                  gap: '4px',
-                  alignItems: 'center',
-                }}>
-                  {[0, 1, 2].map(i => (
-                    <span key={i} className="typing-dot"
-                      style={{ animationDelay: `${i * 0.2}s` }} />
-                  ))}
-                </div>
-              </div>
+        {/* Console Toggle Floating Action (Desktop/Tablet) */}
+        <div className="pointer-events-none absolute right-4 top-3 z-20 hidden lg:flex">
+          <button
+            type="button"
+            onClick={() => setConsoleOpen((prev) => !prev)}
+            aria-label={consoleOpen ? 'Hide scientific console' : 'Show scientific console'}
+            title={consoleOpen ? 'Hide scientific console' : 'Show scientific console'}
+            className="pointer-events-auto inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-surface)]/95 px-2.5 py-1.5 text-xs font-medium text-[var(--text-secondary)] shadow-[var(--shadow-1)] backdrop-blur-sm transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer"
+          >
+            {consoleOpen ? (
+              <PanelRightClose className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+            ) : (
+              <PanelRightOpen className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
             )}
-            <div ref={bottomRef} />
-          </div>
-        )}
-      </div>
-
-      {/* ─── Input bar — matches Stitch style ─── */}
-      <div style={{
-        flexShrink: 0,
-        padding: '12px 24px 16px',
-        background: 'var(--surface)',
-        borderTop: isEmpty ? 'none' : '1px solid var(--surface-container-high)',
-        maxWidth: isEmpty ? '600px' : '100%',
-        margin: isEmpty ? '0 auto' : undefined,
-        width: '100%',
-        boxSizing: 'border-box',
-      }}>
-        {/* Upload status chips */}
-        {uploadingFile && (
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '6px 12px',
-            background: 'var(--surface-container-low)',
-            border: '1px solid var(--outline-variant)',
-            borderRadius: 'var(--radius-sm)',
-            marginBottom: '8px',
-            fontSize: '12px',
-            color: 'var(--warning)',
-            width: 'fit-content',
-            fontFamily: 'var(--font-label)',
-          }}>
-            <div style={{
-              display: 'inline-block',
-              width: '10px', height: '10px',
-              border: '2px solid var(--warning)',
-              borderTopColor: 'transparent',
-              borderRadius: '50%',
-              animation: 'spin 0.8s linear infinite',
-            }} />
-            <span>Uploading and analyzing document...</span>
-          </div>
-        )}
-
-        {attachedFile && (
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '6px 12px',
-            background: 'var(--success-container)',
-            border: '1px solid var(--success)',
-            borderRadius: 'var(--radius-sm)',
-            marginBottom: '8px',
-            fontSize: '12px',
-            color: 'var(--success)',
-            width: 'fit-content',
-            fontFamily: 'var(--font-label)',
-          }}>
-            <span>📄 {attachedFile} (Uploaded and indexed)</span>
-            <button
-              onClick={() => setAttachedFile(null)}
-              style={{
-                border: 'none',
-                background: 'transparent',
-                color: 'var(--success)',
-                cursor: 'pointer',
-                fontSize: '14px',
-                padding: 0,
-                display: 'flex',
-                alignItems: 'center',
-                fontWeight: 'bold',
-              }}
-            >
-              &times;
-            </button>
-          </div>
-        )}
-
-        <div className="chat-input-bar" style={{
-          display: 'flex',
-          alignItems: 'flex-end',
-          gap: '8px',
-          padding: '10px 12px 10px 16px',
-        }}>
-          {/* Attachment button */}
-          <button
-            onClick={() => document.getElementById('chat-file-upload')?.click()}
-            disabled={uploadingFile || !isConnected}
-            title="Attach PDF document"
-            style={{
-              width: '34px',
-              height: '34px',
-              borderRadius: 'var(--radius-sm)',
-              background: 'transparent',
-              color: 'var(--on-surface-variant)',
-              border: 'none',
-              cursor: uploadingFile || !isConnected ? 'not-allowed' : 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-              transition: 'background 0.15s, color 0.15s',
-              marginBottom: '3px',
-            }}
-            onMouseEnter={e => {
-              if (!uploadingFile && isConnected) {
-                e.currentTarget.style.background = 'var(--surface-container-high)';
-                e.currentTarget.style.color = 'var(--primary)';
-              }
-            }}
-            onMouseLeave={e => {
-              e.currentTarget.style.background = 'transparent';
-              e.currentTarget.style.color = 'var(--on-surface-variant)';
-            }}
-          >
-            <Icon path="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" size={18} />
-          </button>
-
-          <input
-            id="chat-file-upload"
-            type="file"
-            accept=".pdf"
-            style={{ display: 'none' }}
-            disabled={uploadingFile || !isConnected}
-            onChange={handleChatFileUpload}
-          />
-
-          <textarea
-            id="chat-input"
-            ref={textareaRef}
-            value={input}
-            onChange={e => setInput(e.target.value)}
-            onKeyDown={handleKey}
-            placeholder="Type a question... (Enter to send, Shift+Enter for new line)"
-            rows={1}
-            disabled={!isConnected}
-            style={{
-              flex: 1,
-              resize: 'none',
-              border: 'none',
-              outline: 'none',
-              background: 'transparent',
-              font: 'inherit',
-              fontSize: '14px',
-              lineHeight: '1.6',
-              color: 'var(--on-surface)',
-              minHeight: '24px',
-              maxHeight: '160px',
-              overflowY: 'auto',
-            }}
-          />
-          <button
-            id="chat-send-btn"
-            onClick={handleSend}
-            disabled={!input.trim() || isThinking || !isConnected}
-            style={{
-              width: '34px', height: '34px',
-              borderRadius: 'var(--radius-sm)',
-              background: input.trim() && !isThinking && isConnected
-                ? 'var(--primary-container)' : 'var(--surface-container-high)',
-              color: input.trim() && !isThinking && isConnected
-                ? 'var(--on-primary)' : 'var(--on-surface-variant)',
-              border: 'none',
-              cursor: input.trim() && !isThinking && isConnected ? 'pointer' : 'default',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              flexShrink: 0,
-              transition: 'background 0.15s',
-            }}
-          >
-            <Icon path={ICONS.send} size={16} />
+            <span>Console</span>
           </button>
         </div>
 
-        {/* Hint */}
-        {!isConnected && (
-          <p style={{
-            textAlign: 'center',
-            fontSize: '12px',
-            color: 'var(--error)',
-            marginTop: '6px',
-          }}>
-            The system can make mistakes. Please verify important information.
-          </p>
+        {/* Drag-and-Drop PDF Overlay */}
+        {isDragging && (
+          <div className="pointer-events-none absolute inset-3 z-40 flex flex-col items-center justify-center rounded-[var(--radius-lg)] border-2 border-dashed border-[var(--secondary)] bg-[var(--bg-surface)]/90 px-6 text-center backdrop-blur-sm">
+            <div className="mb-3 flex h-14 w-14 items-center justify-center rounded-[var(--radius-lg)] bg-[var(--primary-fixed)] text-[var(--secondary)]">
+              <UploadCloud className="h-7 w-7" strokeWidth={1.75} aria-hidden="true" />
+            </div>
+            <h3 className="mb-1 text-base font-semibold text-[var(--text-primary)]">
+              Drop PDF document to attach
+            </h3>
+            <p className="max-w-xs text-xs leading-relaxed text-[var(--text-secondary)]">
+              Drag from your Scientific Library or drop a local PDF file to index and query it.
+            </p>
+          </div>
         )}
-      </div>
-    </div>
 
-    {/* Right Column: Scientific Console */}
-    <div style={{
-      width: '380px',
-      minWidth: '380px',
-      height: '100%',
-      flexShrink: 0,
-    }}>
-      <ScientificConsole
-        selectedMessage={selectedMessage}
-        onUpdateMessageLinks={handleUpdateMessageLinks}
-        allMessages={localMessages}
-      />
+        {/* Message List / Empty State */}
+        <div className={['min-h-0 flex-1 overflow-y-auto', isEmpty ? 'p-0' : 'px-4 py-5 md:px-6'].join(' ')}>
+          {isEmpty ? (
+            <div className="mx-auto flex h-full max-w-2xl flex-col items-center justify-center gap-6 px-6 py-10 text-center">
+              <div className="flex h-14 w-14 items-center justify-center rounded-[var(--radius-lg)] border border-[var(--primary-fixed-dim)] bg-[var(--primary-fixed)] text-[var(--secondary)]">
+                <Sparkles className="h-7 w-7" strokeWidth={1.75} aria-hidden="true" />
+              </div>
+
+              <div className="space-y-2">
+                <h2 className="text-xl font-semibold tracking-tight text-[var(--text-primary)]">
+                  SciStudio Research Assistant
+                </h2>
+                <p className="mx-auto max-w-md text-sm leading-relaxed text-[var(--text-secondary)]">
+                  Query indexed academic papers, verify formulas, generate Mermaid architecture diagrams, or run Python analysis.
+                </p>
+              </div>
+
+              <div className="grid w-full max-w-xl grid-cols-1 gap-2.5 sm:grid-cols-2">
+                {SUGGESTIONS.map((s) => {
+                  const Icon = s.icon;
+                  return (
+                    <button
+                      key={s.text}
+                      type="button"
+                      onClick={() => {
+                        setInput(s.text);
+                        textareaRef.current?.focus();
+                      }}
+                      className="group flex items-start gap-3 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3.5 py-3 text-left transition-colors duration-150 hover:border-[var(--secondary)] hover:bg-[var(--primary-fixed)] cursor-pointer"
+                    >
+                      <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-[var(--bg-subtle)] text-[var(--text-secondary)] transition-colors group-hover:bg-[var(--bg-surface)] group-hover:text-[var(--secondary)]">
+                        <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                      </span>
+                      <span className="text-xs font-medium leading-relaxed text-[var(--text-primary)]">
+                        {s.text}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="mx-auto flex max-w-[820px] flex-col gap-1.5">
+              {localMessages.map((msg, i) => (
+                <div key={msg.id ?? i} className="animate-fade-up">
+                  {msg.isStreaming && msg.activeNodes && msg.activeNodes.length > 0 && (
+                    <AgentThoughtBar nodes={msg.activeNodes} isStreaming={msg.isStreaming} />
+                  )}
+                  <MessageBubble
+                    message={msg}
+                    isSelected={msg.id === selectedMessage?.id}
+                    onSelect={() => {
+                      if (msg.role === 'agent' && msg.id) {
+                        setSelectedMessageId(msg.id);
+                      }
+                    }}
+                  />
+                </div>
+              ))}
+
+              {isThinking && (
+                <div className="my-2 flex items-center gap-2.5" aria-live="polite" aria-label="Assistant is thinking">
+                  <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--primary-fixed-dim)] bg-[var(--primary-fixed)] text-[var(--secondary)]">
+                    <Sparkles className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  </div>
+                  <div className="flex items-center gap-1.5 rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3.5 py-2.5">
+                    <span className="typing-dot" />
+                    <span className="typing-dot" />
+                    <span className="typing-dot" />
+                  </div>
+                </div>
+              )}
+              <div ref={bottomRef} />
+            </div>
+          )}
+        </div>
+
+        {/* Sticky Composer */}
+        <div
+          className={[
+            'shrink-0 bg-[var(--bg-canvas)] px-4 pb-4 pt-3 md:px-6',
+            isEmpty ? '' : 'border-t border-[var(--border-default)]',
+          ].join(' ')}
+        >
+          <div className="mx-auto max-w-[820px]">
+            {/* Upload / Attachment / Error Chips */}
+            {uploadingFile && (
+              <div className="mb-2 inline-flex items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--status-warning)]/30 bg-[var(--status-warning-bg)] px-3 py-1.5 text-xs font-medium text-[var(--status-warning)]">
+                <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>Uploading and indexing PDF document...</span>
+              </div>
+            )}
+
+            {uploadError && (
+              <div
+                role="alert"
+                className="mb-2 inline-flex items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--status-danger)]/30 bg-[var(--status-danger-bg)] px-3 py-1.5 text-xs font-medium text-[var(--status-danger)]"
+              >
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span>{uploadError}</span>
+                <button
+                  type="button"
+                  onClick={() => setUploadError(null)}
+                  aria-label="Dismiss upload error"
+                  className="ml-1 hover:opacity-75 cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                </button>
+              </div>
+            )}
+
+            {attachedFile && (
+              <div className="mb-2 inline-flex items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--status-success)]/30 bg-[var(--status-success-bg)] px-3 py-1.5 text-xs font-medium text-[var(--status-success)]">
+                <FileText className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <span className="max-w-[280px] truncate">{attachedFile}</span>
+                <span className="opacity-80">(Attached)</span>
+                <button
+                  type="button"
+                  onClick={() => setAttachedFile(null)}
+                  aria-label={`Remove attached file ${attachedFile}`}
+                  className="ml-0.5 rounded p-0.5 transition-colors hover:bg-[var(--status-success)]/15 cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                </button>
+              </div>
+            )}
+
+            {/* Input Container */}
+            <div className="flex items-end gap-2 rounded-[var(--radius-lg)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-2.5 shadow-[var(--shadow-1)] transition-colors focus-within:border-[var(--ring-focus)] focus-within:ring-2 focus-within:ring-[var(--ring-focus)]/20">
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={uploadingFile || !isConnected}
+                aria-label="Attach PDF document"
+                title="Attach PDF document"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+              >
+                <Paperclip className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              </button>
+
+              <input
+                ref={fileInputRef}
+                id="chat-file-upload"
+                type="file"
+                accept=".pdf"
+                className="hidden"
+                disabled={uploadingFile || !isConnected}
+                onChange={handleChatFileUpload}
+              />
+
+              <textarea
+                id="chat-input"
+                ref={textareaRef}
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={handleKey}
+                placeholder={
+                  isConnected
+                    ? 'Ask a research question... (Enter to send, Shift+Enter for new line)'
+                    : 'Reconnecting to research engine...'
+                }
+                aria-label="Research message input"
+                rows={1}
+                disabled={!isConnected}
+                className="max-h-40 min-h-[28px] flex-1 resize-none border-0 bg-transparent py-1 font-sans text-sm leading-relaxed text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none disabled:opacity-60"
+              />
+
+              <button
+                id="chat-send-btn"
+                type="button"
+                onClick={handleSend}
+                disabled={!canSend}
+                aria-label="Send message"
+                title="Send message"
+                className={[
+                  'flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] transition-colors',
+                  canSend
+                    ? 'bg-[var(--primary)] text-[var(--on-primary)] hover:bg-[var(--primary-hover)] cursor-pointer'
+                    : 'bg-[var(--bg-subtle)] text-[var(--text-secondary)] opacity-60 cursor-not-allowed',
+                ].join(' ')}
+              >
+                <Send className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              </button>
+            </div>
+
+            {!isConnected && (
+              <p className="mt-2 text-center text-xs text-[var(--status-warning)]">
+                Connection interrupted. Attempting to reconnect automatically...
+              </p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Right Column: Scientific Console */}
+      {consoleOpen && (
+        <div className="hidden h-full w-[380px] shrink-0 lg:block">
+          <ScientificConsole
+            selectedMessage={selectedMessage}
+            onUpdateMessageLinks={handleUpdateMessageLinks}
+            allMessages={localMessages}
+          />
+        </div>
+      )}
     </div>
-  </div>
   );
 }

@@ -1,11 +1,22 @@
 'use client';
 
-// Stitch screen: "Scientific Citations"
-// Table: # | Author | Title | Journal | Year | Cited by | Actions
-// Search + filter chips + pagination
-
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import api from '@/services/api';
+import {
+  Badge,
+  Button,
+  Card,
+  Input,
+  Skeleton,
+} from '@/components/ui';
+import {
+  CheckCircle2,
+  Copy,
+  Download,
+  Save,
+  Search,
+  Trash2,
+} from 'lucide-react';
 
 interface CitationRow {
   id: string;
@@ -26,7 +37,6 @@ export default function ScientificCitationsPage() {
   const [search, setSearch] = useState('');
   const [format, setFormat] = useState('APA');
   const [selected, setSelected] = useState<string[]>([]);
-  
   const [showToast, setShowToast] = useState('');
 
   const showNotification = (msg: string) => {
@@ -70,16 +80,19 @@ export default function ScientificCitationsPage() {
       }
     }
     loadReferences();
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, []);
 
   const toggleSelect = (id: string) =>
-    setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
+    setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
 
-  const filtered = citations.filter(c =>
-    !search ||
-    c.title.toLowerCase().includes(search.toLowerCase()) ||
-    c.authors.toLowerCase().includes(search.toLowerCase())
+  const filtered = citations.filter(
+    (c) =>
+      !search ||
+      c.title.toLowerCase().includes(search.toLowerCase()) ||
+      c.authors.toLowerCase().includes(search.toLowerCase())
   );
 
   const downloadFile = (content: string, filename: string, type: string) => {
@@ -105,18 +118,25 @@ export default function ScientificCitationsPage() {
     const type = 'text/plain';
 
     if (exportFormat === 'BibTeX') {
-      content = items.map(c => `@article{ref${c.id},
-  title={${c.title}},
-  author={${c.authors}},
-  journal={${c.journal}},
-  year={${c.year}}
-}`).join('\n\n');
+      content = items
+        .map(
+          (c) =>
+            `@article{ref${c.id},\n  title={${c.title}},\n  author={${c.authors}},\n  journal={${c.journal}},\n  year={${c.year}}\n}`
+        )
+        .join('\n\n');
       filename = 'citations.bib';
     } else if (exportFormat === 'RIS') {
-      content = items.map(c => `TY  - JOUR\nTI  - ${c.title}\nAU  - ${c.authors}\nJO  - ${c.journal}\nPY  - ${c.year}\nER  - `).join('\n\n');
+      content = items
+        .map(
+          (c) =>
+            `TY  - JOUR\nTI  - ${c.title}\nAU  - ${c.authors}\nJO  - ${c.journal}\nPY  - ${c.year}\nER  - `
+        )
+        .join('\n\n');
       filename = 'citations.ris';
     } else {
-      content = items.map(c => `[${c.id}] ${c.authors} (${c.year}). ${c.title}. ${c.journal}.`).join('\n');
+      content = items
+        .map((c) => `[${c.id}] ${c.authors} (${c.year}). ${c.title}. ${c.journal}.`)
+        .join('\n');
       filename = `citations_${exportFormat.toLowerCase()}.txt`;
     }
 
@@ -125,281 +145,280 @@ export default function ScientificCitationsPage() {
   };
 
   return (
-    <div style={{
-      maxWidth: '960px',
-      margin: '0 auto',
-      width: '100%',
-      position: 'relative',
-    }}>
+    <div className="space-y-6 max-w-5xl relative">
       {/* Toast Notification */}
       {showToast && (
-        <div style={{
-          position: 'fixed', bottom: '24px', left: '50%', transform: 'translateX(-50%)',
-          background: 'var(--success-container)', color: 'var(--success)',
-          padding: '12px 24px', borderRadius: 'var(--radius-md)',
-          boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
-          display: 'flex', alignItems: 'center', gap: '8px', zIndex: 100,
-          fontWeight: 600, fontSize: '14px', fontFamily: 'var(--font-display)'
-        }}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-            <polyline points="20 6 9 17 4 12" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          {showToast}
+        <div
+          role="status"
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-[var(--radius-md)] border border-[var(--status-success)]/30 bg-[var(--status-success-bg)] px-4 py-2.5 text-sm font-semibold text-[var(--status-success)] shadow-[var(--shadow-2)]"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+          <span>{showToast}</span>
         </div>
       )}
 
       {/* Header */}
-      <div style={{
-        display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start',
-        marginBottom: '24px',
-      }}>
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '22px', fontWeight: 700, color: 'var(--on-surface)' }}>
+          <h1 className="text-xl font-bold tracking-tight text-[var(--text-primary)]">
             Scientific Citations
           </h1>
-          <p style={{ color: 'var(--on-surface-variant)', fontSize: '14px', marginTop: '4px' }}>
+          <p className="text-sm text-[var(--text-secondary)] mt-1">
             Manage your reference list and export citations bibliography according to academic standards.
           </p>
         </div>
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-          {/* Format selector */}
-          <div style={{ display: 'flex', gap: '3px' }}>
-            {CITE_FORMATS.map(f => (
-              <button key={f} onClick={() => setFormat(f)} style={{
-                padding: '5px 10px',
-                border: '1px solid var(--outline-variant)',
-                borderRadius: 'var(--radius-sm)',
-                background: format === f ? 'var(--primary-container)' : 'transparent',
-                color: format === f ? 'var(--on-primary)' : 'var(--on-surface-variant)',
-                fontSize: '12.5px', fontFamily: 'var(--font-label)', fontWeight: 500,
-                cursor: 'pointer',
-              }}>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            className="inline-flex items-center rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-surface)] p-0.5"
+            role="group"
+            aria-label="Citation style format"
+          >
+            {CITE_FORMATS.map((f) => (
+              <button
+                key={f}
+                type="button"
+                onClick={() => setFormat(f)}
+                className={[
+                  'rounded-[calc(var(--radius-sm)-2px)] px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer',
+                  format === f
+                    ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
+                ].join(' ')}
+              >
                 {f}
               </button>
             ))}
           </div>
-          <button 
-            className="btn btn-primary" 
-            id="citations-export-btn" 
-            style={{ gap: '6px', fontSize: '13px' }}
+
+          <Button
+            variant="primary"
+            size="sm"
+            id="citations-export-btn"
             onClick={() => handleExport(format, filtered)}
+            leftIcon={<Download className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />}
           >
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
             Export Bibliography
-          </button>
+          </Button>
         </div>
       </div>
 
       {/* Search */}
-      <input
-        id="citations-search"
-        className="input input-search"
-        placeholder="Search author or title..."
-        value={search}
-        onChange={e => setSearch(e.target.value)}
-        style={{ maxWidth: '400px', marginBottom: '16px' }}
-      />
-
-      {/* Table */}
-      <div style={{
-        background: 'var(--surface-container-lowest)',
-        border: '1px solid var(--outline-variant)',
-        borderRadius: 'var(--radius-md)',
-        overflow: 'hidden',
-        marginBottom: '12px',
-      }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead>
-            <tr style={{ background: 'var(--surface-container-low)' }}>
-              <th style={{ width: '36px', padding: '10px 12px', textAlign: 'center' }}>
-                <input type="checkbox"
-                  onChange={e => setSelected(e.target.checked ? citations.map(c => c.id) : [])}
-                  checked={selected.length === citations.length && citations.length > 0}
-                />
-              </th>
-              {['#', 'AUTHOR', 'TITLE', 'JOURNAL', 'YEAR', 'CITED BY', ''].map((h, i) => (
-                <th key={i} style={{
-                  padding: '10px 14px', textAlign: 'left',
-                  fontFamily: 'var(--font-label)', fontSize: '11px', fontWeight: 600,
-                  color: 'var(--on-surface-variant)', letterSpacing: '0.06em',
-                  borderBottom: '1px solid var(--outline-variant)',
-                  whiteSpace: 'nowrap',
-                }}>
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {filtered.map((c, i) => (
-              <tr key={c.id} style={{
-                borderBottom: i < filtered.length - 1 ? '1px solid var(--surface-container-high)' : 'none',
-                background: selected.includes(c.id) ? 'var(--primary-fixed)' : 'transparent',
-                transition: 'background 0.12s',
-              }}
-                onMouseEnter={e => !selected.includes(c.id) && ((e.currentTarget as HTMLElement).style.background = 'var(--surface-container-low)')}
-                onMouseLeave={e => !selected.includes(c.id) && ((e.currentTarget as HTMLElement).style.background = '')}
-              >
-                <td style={{ padding: '10px 12px', textAlign: 'center' }}>
-                  <input type="checkbox"
-                    checked={selected.includes(c.id)}
-                    onChange={() => toggleSelect(c.id)}
-                  />
-                </td>
-                <td style={{ padding: '10px 14px', fontSize: '12.5px', color: 'var(--on-surface-variant)', fontWeight: 500 }}>
-                  [{c.id}]
-                </td>
-                <td style={{ padding: '10px 14px', fontSize: '12.5px', color: 'var(--on-surface-variant)' }}>
-                  {c.authors}
-                </td>
-                <td style={{ padding: '10px 14px' }}>
-                  <div style={{ fontSize: '13px', fontWeight: 500, color: 'var(--on-surface)', lineHeight: '1.4' }}>
-                    {c.title}
-                  </div>
-                </td>
-                <td style={{ padding: '10px 14px' }}>
-                  <span className="chip">{c.journal}</span>
-                </td>
-                <td style={{ padding: '10px 14px', fontSize: '12.5px', color: 'var(--on-surface-variant)' }}>
-                  {c.year}
-                </td>
-                <td style={{ padding: '10px 14px', fontSize: '12.5px', fontWeight: 600, color: 'var(--primary-container)' }}>
-                  {c.cited.toLocaleString()}
-                </td>
-                <td style={{ padding: '10px 8px' }}>
-                  <div style={{ display: 'flex', gap: '2px' }}>
-                    <button 
-                      className="btn-icon" 
-                      title="Copy Citation" 
-                      id={`cite-copy-${c.id}`}
-                      onClick={() => {
-                        const text = `[${c.id}] ${c.authors} (${c.year}). ${c.title}. ${c.journal}.`;
-                        navigator.clipboard?.writeText(text);
-                        showNotification(`Copied citation [${c.id}]`);
-                      }}
-                    >
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2M8 4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2H8z" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
-                    </button>
-                    <button 
-                      className="btn-icon" 
-                      title="Delete" 
-                      id={`cite-delete-${c.id}`} 
-                      style={{ color: 'var(--error)' }}
-                      onClick={() => showNotification(`Deleted citation [${c.id}]`)}
-                    >
-                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" strokeLinecap="round" strokeLinejoin="round" />
-                      </svg>
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      <div className="max-w-md">
+        <Input
+          id="citations-search"
+          size="sm"
+          placeholder="Search author or title..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          leftElement={<Search className="h-3.5 w-3.5" strokeWidth={1.75} />}
+        />
       </div>
 
-      {/* Selection info */}
+      {/* Table */}
+      <Card padding="none" className="overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full border-collapse text-xs text-left">
+            <thead>
+              <tr className="bg-[var(--bg-subtle)] border-b border-[var(--border-default)] text-[var(--text-secondary)]">
+                <th className="w-10 px-3 py-2.5 text-center">
+                  <input
+                    type="checkbox"
+                    aria-label="Select all citations"
+                    onChange={(e) =>
+                      setSelected(e.target.checked ? citations.map((c) => c.id) : [])
+                    }
+                    checked={selected.length === citations.length && citations.length > 0}
+                    className="cursor-pointer accent-[var(--primary)]"
+                  />
+                </th>
+                {['#', 'AUTHOR', 'TITLE', 'JOURNAL', 'YEAR', 'CITED BY', ''].map((h, i) => (
+                  <th
+                    key={i}
+                    className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap"
+                  >
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border-default)]">
+              {loading ? (
+                Array.from({ length: 4 }).map((_, idx) => (
+                  <tr key={idx}>
+                    <td colSpan={8} className="px-4 py-3">
+                      <Skeleton height={18} width="100%" />
+                    </td>
+                  </tr>
+                ))
+              ) : filtered.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={8}
+                    className="px-4 py-10 text-center text-xs text-[var(--text-secondary)]"
+                  >
+                    No scientific citations found. Add references in Studio or adjust your search.
+                  </td>
+                </tr>
+              ) : (
+                filtered.map((c) => {
+                  const isSelected = selected.includes(c.id);
+                  return (
+                    <tr
+                      key={c.id}
+                      className={[
+                        'transition-colors',
+                        isSelected
+                          ? 'bg-[var(--primary-fixed)]/45'
+                          : 'hover:bg-[var(--bg-subtle)]/60',
+                      ].join(' ')}
+                    >
+                      <td className="px-3 py-2.5 text-center">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select citation ${c.id}`}
+                          checked={isSelected}
+                          onChange={() => toggleSelect(c.id)}
+                          className="cursor-pointer accent-[var(--primary)]"
+                        />
+                      </td>
+                      <td className="px-3 py-2.5 font-mono tabular-nums text-[var(--text-secondary)]">
+                        [{c.id}]
+                      </td>
+                      <td className="px-3 py-2.5 text-[var(--text-secondary)]">{c.authors}</td>
+                      <td className="px-3 py-2.5 font-medium text-[var(--text-primary)] leading-snug">
+                        {c.title}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <Badge variant="default" size="sm">
+                          {c.journal}
+                        </Badge>
+                      </td>
+                      <td className="px-3 py-2.5 font-mono tabular-nums text-[var(--text-secondary)]">
+                        {c.year}
+                      </td>
+                      <td className="px-3 py-2.5 font-mono tabular-nums font-semibold text-[var(--secondary)]">
+                        {c.cited.toLocaleString()}
+                      </td>
+                      <td className="px-2 py-2.5">
+                        <div className="flex items-center gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7"
+                            title="Copy Citation"
+                            aria-label={`Copy citation ${c.id}`}
+                            id={`cite-copy-${c.id}`}
+                            onClick={() => {
+                              const text = `[${c.id}] ${c.authors} (${c.year}). ${c.title}. ${c.journal}.`;
+                              navigator.clipboard?.writeText(text);
+                              showNotification(`Copied citation [${c.id}]`);
+                            }}
+                          >
+                            <Copy className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 text-[var(--status-danger)] hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger)]"
+                            title="Delete"
+                            aria-label={`Delete citation ${c.id}`}
+                            id={`cite-delete-${c.id}`}
+                            onClick={() => showNotification(`Deleted citation [${c.id}]`)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+
+      {/* Selection Bar */}
       {selected.length > 0 && (
-        <div style={{
-          background: 'var(--primary-fixed)',
-          border: '1px solid var(--primary-fixed-dim)',
-          borderRadius: 'var(--radius-sm)',
-          padding: '10px 14px',
-          display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-          fontSize: '13px', color: 'var(--primary-container)',
-          marginBottom: '12px',
-        }}>
-          <span>Selected <strong>{selected.length}</strong> citations</span>
-          <div style={{ display: 'flex', gap: '8px' }}>
-            <button 
-              className="btn btn-secondary" 
-              style={{ fontSize: '12px', padding: '5px 12px' }}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-[var(--primary-fixed-dim)] bg-[var(--primary-fixed)]/60 px-4 py-2.5 text-xs text-[var(--text-primary)]">
+          <span>
+            Selected <strong className="font-mono tabular-nums">{selected.length}</strong> citations
+          </span>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
               onClick={() => {
-                const selectedItems = citations.filter(c => selected.includes(c.id));
-                const text = selectedItems.map(c => `[${c.bibtex_key}] ${c.authors} (${c.year}). ${c.title}. ${c.journal}.`).join('\n');
+                const selectedItems = citations.filter((c) => selected.includes(c.id));
+                const text = selectedItems
+                  .map((c) => `[${c.bibtex_key}] ${c.authors} (${c.year}). ${c.title}. ${c.journal}.`)
+                  .join('\n');
                 navigator.clipboard?.writeText(text);
                 showNotification(`Copied ${selected.length} citations in ${format} format`);
               }}
             >
               Copy {format}
-            </button>
-            <button 
-              className="btn btn-primary" 
-              style={{ fontSize: '12px', padding: '5px 12px' }}
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
               onClick={() => {
-                const selectedItems = citations.filter(c => selected.includes(c.id));
+                const selectedItems = citations.filter((c) => selected.includes(c.id));
                 handleExport(format, selectedItems);
               }}
             >
               Export Selection
-            </button>
+            </Button>
           </div>
         </div>
       )}
 
-      {/* Bottom action bar — matches Stitch design */}
-      <div style={{
-        display: 'flex', gap: '8px', flexWrap: 'wrap',
-        paddingTop: '14px',
-        borderTop: '1px solid var(--outline-variant)',
-      }}>
-        <button
-          className="btn btn-secondary"
+      {/* Bottom Action Bar */}
+      <div className="flex flex-wrap items-center gap-2 pt-4 border-t border-[var(--border-default)]">
+        <Button
+          variant="outline"
+          size="sm"
           id="citations-copy-all-btn"
-          style={{ fontSize: '12.5px', gap: '6px' }}
+          leftIcon={<Copy className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />}
           onClick={() => {
-            const text = filtered.map(c =>
-              `[${c.id}] ${c.authors} (${c.year}). ${c.title}. ${c.journal}.`
-            ).join('\n');
+            const text = filtered
+              .map((c) => `[${c.id}] ${c.authors} (${c.year}). ${c.title}. ${c.journal}.`)
+              .join('\n');
             navigator.clipboard?.writeText(text);
             showNotification(`Copied all ${filtered.length} citations`);
           }}
         >
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2M8 4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2H8z" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
           Copy All
-        </button>
-        <button
-          className="btn btn-secondary"
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
           id="citations-export-bibtex-btn"
-          style={{ fontSize: '12.5px', gap: '6px' }}
+          leftIcon={<Download className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />}
           onClick={() => handleExport('BibTeX')}
         >
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
           Export BibTeX
-        </button>
-        <button
-          className="btn btn-secondary"
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
           id="citations-export-ris-btn"
-          style={{ fontSize: '12.5px', gap: '6px' }}
+          leftIcon={<Download className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />}
           onClick={() => handleExport('RIS')}
         >
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
           Export EndNote (RIS)
-        </button>
-        <button
-          className="btn btn-primary"
+        </Button>
+        <Button
+          variant="primary"
+          size="sm"
           id="citations-save-btn"
-          style={{ fontSize: '12.5px', gap: '6px', marginLeft: 'auto' }}
+          className="ml-auto"
+          leftIcon={<Save className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />}
           onClick={() => showNotification('Saved bibliography to system')}
         >
-          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" strokeLinecap="round" strokeLinejoin="round" />
-            <polyline points="17 21 17 13 7 13 7 21" />
-            <polyline points="7 3 7 8 15 8" />
-          </svg>
           Save Bibliography
-        </button>
+        </Button>
       </div>
     </div>
   );

@@ -2,7 +2,9 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { HelpCircle, SquarePen } from 'lucide-react';
 import type { User } from '@/types';
+import { Badge } from '@/components/ui';
 
 interface Props {
   user: User | null;
@@ -11,115 +13,91 @@ interface Props {
   sessionId?: string;
 }
 
-const Icon = ({ path, size = 16 }: { path: string; size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
-    stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-    <path d={path} />
-  </svg>
-);
-
-const ICONS = {
-  bell: 'M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0',
-  help: 'M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01',
-  settings: 'M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
-  edit: 'M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z',
-};
-
-export default function TopBar({ user, title, isConnected, sessionId }: Props) {
-  const pathname = usePathname();
+export default function TopBar({ user, title, isConnected }: Props) {
+  const pathname = usePathname() || '';
   const isChat = pathname.startsWith('/chat');
   const isSettings = pathname.startsWith('/settings');
 
+  const initial =
+    user?.profile?.name?.[0]?.toUpperCase() || user?.email?.[0]?.toUpperCase() || 'U';
+
   return (
-    <header style={{
-      height: 'var(--topbar-height)',
-      background: 'var(--surface-container-lowest)',
-      borderBottom: '1px solid var(--outline-variant)',
-      display: 'flex',
-      alignItems: 'center',
-      paddingLeft: '20px',
-      paddingRight: '16px',
-      gap: '12px',
-      flexShrink: 0,
-    }}>
-      {/* Left: title */}
-      <div style={{ flex: 1, overflow: 'hidden' }}>
+    <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-[var(--border-default)] bg-[var(--bg-surface)] px-4">
+      {/* Left: Title & Connection */}
+      <div className="flex min-w-0 flex-1 items-center gap-2.5">
         {title && (
-          <div style={{
-            fontFamily: 'var(--font-display)',
-            fontSize: '14px',
-            fontWeight: 600,
-            color: 'var(--on-surface)',
-            whiteSpace: 'nowrap',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-          }}>
+          <div className="truncate text-sm font-semibold text-[var(--text-primary)]">
             {title}
           </div>
         )}
         {isConnected !== undefined && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginTop: '1px' }}>
-            <span style={{
-              width: '6px', height: '6px',
-              borderRadius: '50%',
-              background: isConnected ? 'var(--success)' : 'var(--on-surface-variant)',
-              display: 'inline-block',
-            }} />
-            <span style={{ fontSize: '11.5px', color: 'var(--on-surface-variant)' }}>
-              {isConnected ? 'Connected' : 'Reconnecting...'}
-            </span>
-          </div>
+          <Badge variant={isConnected ? 'success' : 'warning'} size="sm" dot>
+            {isConnected ? 'Connected' : 'Reconnecting'}
+          </Badge>
         )}
       </div>
 
-      {/* Center: nav tabs — Library / Settings */}
-      <nav className="nav-tabs" style={{ height: 'var(--topbar-height)' }}>
+      {/* Center: Navigation Tabs */}
+      <nav aria-label="Workspace tabs" className="flex h-full items-stretch gap-1">
         <Link
           href="/chat"
-          className={`nav-tab ${isChat ? 'nav-tab--active' : ''}`}
+          className={[
+            'flex items-center border-b-2 px-3 text-xs font-semibold transition-colors',
+            isChat
+              ? 'border-[var(--secondary)] text-[var(--secondary)]'
+              : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
+          ].join(' ')}
         >
-          Library
+          Research Chat
         </Link>
         <Link
           href="/settings"
-          className={`nav-tab ${isSettings ? 'nav-tab--active' : ''}`}
+          className={[
+            'flex items-center border-b-2 px-3 text-xs font-semibold transition-colors',
+            isSettings
+              ? 'border-[var(--secondary)] text-[var(--secondary)]'
+              : 'border-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
+          ].join(' ')}
         >
           Settings
         </Link>
       </nav>
 
-      {/* Right: status + action icons + avatar */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-        {/* Status badge */}
-        <span className={`status-badge ${isConnected !== false ? 'status-badge--active' : ''}`}
-          style={{ marginRight: '8px', fontSize: '10.5px' }}>
-          {isConnected !== false ? 'ACTIVE' : 'OFFLINE'}
-        </span>
-
-        <button className="btn-icon" title="Help" id="topbar-help-btn">
-          <Icon path={ICONS.help} size={17} />
+      {/* Right: Actions & Profile */}
+      <div className="flex shrink-0 items-center gap-1.5">
+        <button
+          id="topbar-help-btn"
+          type="button"
+          title="Help"
+          aria-label="Help"
+          className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer"
+        >
+          <HelpCircle className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
         </button>
-        <button className="btn-icon" title="Edit" id="topbar-edit-btn">
-          <Icon path={ICONS.edit} size={17} />
-        </button>
-        <Link href="/settings/profile">
-          <div style={{
-            width: '30px', height: '30px',
-            borderRadius: '50%',
-            background: 'var(--primary-container)',
-            color: 'var(--on-primary)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: '12px', fontWeight: 700,
-            cursor: 'pointer',
-            border: '2px solid var(--outline-variant)',
-            overflow: 'hidden',
-          }}>
-            {user?.profile?.avatar_url ? (
-              <img src={user.profile.avatar_url} alt="Avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            ) : (
-              user?.profile?.name?.[0]?.toUpperCase() || user?.email?.[0]?.toUpperCase() || 'U'
-            )}
-          </div>
+        <Link
+          id="topbar-edit-btn"
+          href="/studio"
+          title="Open Studio"
+          aria-label="Open Studio"
+          className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+        >
+          <SquarePen className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+        </Link>
+        <Link
+          href="/settings/profile"
+          aria-label="User profile"
+          className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full border border-[var(--border-default)] bg-[var(--primary)] text-xs font-bold text-[var(--on-primary)]"
+        >
+          {user?.profile?.avatar_url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={user.profile.avatar_url}
+              alt="User avatar"
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            initial
+          )}
         </Link>
       </div>
     </header>

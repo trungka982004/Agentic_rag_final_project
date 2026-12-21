@@ -1,33 +1,15 @@
 'use client';
 
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
-import remarkMath from 'remark-math';
-import rehypeKatex from 'rehype-katex';
-import 'katex/dist/katex.min.css';
+import React from 'react';
+import { ExternalLink, FileText, Sparkles, Table2 } from 'lucide-react';
 import type { DisplayMessage, ExportLink } from '@/types';
-import dynamic from 'next/dynamic';
+import MarkdownRenderer from './MarkdownRenderer';
 
-const MermaidRenderer = dynamic(() => import('./MermaidRenderer'), { ssr: false });
-
-const Icon = ({ path, size = 14 }: { path: string; size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
-    stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-    <path d={path} />
-  </svg>
-);
-
-const ICONS = {
-  brain: 'M9.5 2a6 6 0 0 1 5.5 8.5M9.5 2A6 6 0 0 0 4 8.5c0 3.1 2 5.7 4.8 6.5M9.5 2v3M15 10.5A6 6 0 0 1 9.5 17M15 10.5A6 6 0 0 0 21 8.5c0-3.3-2.7-6-6-6M15 10.5v3M9.5 17v5M9.5 17H5m4.5 5H5m9.5-7v5m0-5h4m-4 5h4',
-  user: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8',
-  copy: 'M8 4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2M8 4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2H8zM12 11v6M9 14h6',
-  external: 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3',
-};
-
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function normalizeExportLinks(rawLinks: any): ExportLink[] {
   if (!rawLinks) return [];
   if (Array.isArray(rawLinks)) {
-    return rawLinks.map(link => ({
+    return rawLinks.map((link) => ({
       type: link.type || (link.title?.toLowerCase().includes('sheet') ? 'google_sheets' : 'google_docs'),
       url: link.url || (typeof link === 'string' ? link : ''),
       title: link.title || (link.title?.toLowerCase().includes('sheet') ? 'Google Sheets' : 'Google Docs'),
@@ -54,8 +36,8 @@ export function normalizeExportLinks(rawLinks: any): ExportLink[] {
   return [];
 }
 
-interface Props { 
-  message: DisplayMessage; 
+interface Props {
+  message: DisplayMessage;
   isSelected?: boolean;
   onSelect?: () => void;
 }
@@ -65,214 +47,82 @@ export default function MessageBubble({ message, isSelected, onSelect }: Props) 
 
   if (isUser) {
     return (
-      <div style={{
-        display: 'flex',
-        justifyContent: 'flex-end',
-        margin: '6px 0',
-      }}>
-        <div style={{
-          maxWidth: '72%',
-          background: 'var(--primary-container)',
-          color: 'var(--on-primary)',
-          borderRadius: 'var(--radius-md) var(--radius-md) var(--radius-sm) var(--radius-md)',
-          padding: '10px 14px',
-          fontSize: '14px',
-          lineHeight: '1.6',
-          fontFamily: 'var(--font-body)',
-          wordBreak: 'break-word',
-        }}>
+      <div className="my-2 flex justify-end">
+        <div className="max-w-[78%] rounded-[var(--radius-lg)] rounded-br-[var(--radius-sm)] bg-[var(--primary)] px-4 py-2.5 font-sans text-sm leading-relaxed text-[var(--on-primary)] shadow-[var(--shadow-1)] break-words whitespace-pre-wrap">
           {message.content}
         </div>
       </div>
     );
   }
 
-  /* ─── Agent response ─── */
+  const rawLinks = message.isStreaming ? message.exportLinks : message.export_links;
+  const links = normalizeExportLinks(rawLinks);
+
   return (
-    <div 
+    <div
       onClick={onSelect}
-      style={{
-        display: 'flex',
-        gap: '10px',
-        margin: '6px 0',
-        alignItems: 'flex-start',
-        cursor: onSelect ? 'pointer' : 'default',
-      }}
+      className={[
+        'my-2 flex items-start gap-2.5',
+        onSelect ? 'cursor-pointer' : 'cursor-default',
+      ].join(' ')}
     >
-      {/* Agent avatar */}
-      <div style={{
-        width: '28px', height: '28px',
-        background: 'var(--primary-fixed)',
-        border: '1px solid var(--primary-fixed-dim)',
-        borderRadius: 'var(--radius-sm)',
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        color: 'var(--primary-container)',
-        flexShrink: 0,
-        marginTop: '2px',
-      }}>
-        <Icon path={ICONS.brain} size={14} />
+      {/* Agent Avatar */}
+      <div
+        aria-hidden="true"
+        className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border border-[var(--primary-fixed-dim)] bg-[var(--primary-fixed)] text-[var(--secondary)]"
+      >
+        <Sparkles className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
       </div>
 
-      {/* Content bubble */}
-      <div style={{
-        flex: 1,
-        background: 'var(--surface-container-lowest)',
-        border: isSelected 
-          ? '1.5px solid var(--primary)' 
-          : '1px solid var(--outline-variant)',
-        borderRadius: 'var(--radius-sm) var(--radius-md) var(--radius-md) var(--radius-md)',
-        padding: '12px 16px',
-        minWidth: 0,
-        boxShadow: isSelected ? '0 2px 8px rgba(34, 139, 34, 0.08)' : 'none',
-        transition: 'border 0.2s, box-shadow 0.2s',
-      }}>
-        {/* Streaming indicator */}
-        {message.isStreaming && (
-          <div style={{ display: 'flex', gap: '4px', marginBottom: '8px' }}>
-            {[0, 1, 2].map(i => (
-              <span key={i} className="typing-dot" style={{ animationDelay: `${i * 0.2}s` }} />
-            ))}
+      {/* Response Card */}
+      <div
+        className={[
+          'min-w-0 flex-1 rounded-[var(--radius-lg)] rounded-tl-[var(--radius-sm)] border bg-[var(--bg-surface)] px-5 py-3.5 transition-colors duration-150',
+          isSelected
+            ? 'border-[var(--secondary)] ring-1 ring-[var(--secondary)]/20 shadow-[var(--shadow-1)]'
+            : 'border-[var(--border-default)] hover:border-[var(--text-secondary)]/50',
+        ].join(' ')}
+      >
+        {message.isStreaming && !message.content && (
+          <div className="mb-2 flex items-center gap-1.5" aria-label="Generating response">
+            <span className="typing-dot" />
+            <span className="typing-dot" />
+            <span className="typing-dot" />
           </div>
         )}
 
+        <MarkdownRenderer content={message.content || ''} streaming={Boolean(message.isStreaming)} />
 
-        {/* Markdown content */}
-        <div className="prose" style={{ fontSize: '14px' }}>
-          <ReactMarkdown
-            remarkPlugins={[remarkGfm, remarkMath]}
-            rehypePlugins={[rehypeKatex]}
-            components={{
-              code({ node, className, children, ...props }) {
-                const lang = className?.replace('language-', '') ?? '';
-                const code = String(children).replace(/\n$/, '');
-                const isBlock = !!className || code.includes('\n');
-
-                if (isBlock && lang === 'mermaid') {
-                  return <MermaidRenderer chart={code} />;
-                }
-
-                if (isBlock) {
-                  return (
-                    <div style={{ position: 'relative', margin: '8px 0' }}>
-                      {lang && (
-                        <div style={{
-                          background: 'var(--surface-container)',
-                          borderBottom: '1px solid var(--outline-variant)',
-                          padding: '4px 14px',
-                          fontSize: '11px',
-                          fontFamily: 'var(--font-label)',
-                          color: 'var(--on-surface-variant)',
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          alignItems: 'center',
-                          borderRadius: 'var(--radius-sm) var(--radius-sm) 0 0',
-                        }}>
-                          <span>{lang}</span>
-                          <button
-                            onClick={(e) => { e.stopPropagation(); navigator.clipboard.writeText(code); }}
-                            className="btn-icon"
-                            style={{ width: '20px', height: '20px' }}
-                            title="Copy"
-                          >
-                            <Icon path={ICONS.copy} size={12} />
-                          </button>
-                        </div>
-                      )}
-                      <pre style={{
-                        background: 'var(--inverse-surface)',
-                        borderRadius: lang
-                          ? '0 0 var(--radius-sm) var(--radius-sm)'
-                          : 'var(--radius-sm)',
-                        padding: '14px 16px',
-                        overflowX: 'auto',
-                        margin: 0,
-                        border: '1px solid var(--outline-variant)',
-                        borderTop: lang ? 'none' : undefined,
-                      }}>
-                        <code style={{
-                          fontFamily: "'Fira Code', 'Fira Mono', monospace",
-                          fontSize: '13px',
-                          color: 'var(--inverse-on-surface)',
-                          lineHeight: '1.6',
-                        }}>
-                          {code}
-                        </code>
-                      </pre>
-                    </div>
-                  );
-                }
-
-                return (
-                  <code style={{
-                    background: 'var(--surface-container)',
-                    border: '1px solid var(--outline-variant)',
-                    borderRadius: 'var(--radius-sm)',
-                    padding: '1px 5px',
-                    fontFamily: "'Fira Code', monospace",
-                    fontSize: '0.88em',
-                  }}>
-                    {children}
-                  </code>
-                );
-              },
-              blockquote({ children }) {
-                return (
-                  <div className="citation">
-                    {children}
-                  </div>
-                );
-              },
-              pre({ children }) {
-                return <>{children}</>;
-              },
-            }}
-          >
-            {message.content || ''}
-          </ReactMarkdown>
-        </div>
-
-        {/* Export links (Google Docs/Sheets) */}
-        {(() => {
-          const rawLinks = message.isStreaming ? message.exportLinks : message.export_links;
-          const links = normalizeExportLinks(rawLinks);
-          if (links.length === 0) return null;
-          return (
-            <div style={{
-              marginTop: '12px',
-              paddingTop: '12px',
-              borderTop: '1px solid var(--surface-container-high)',
-              display: 'flex',
-              gap: '8px',
-              flexWrap: 'wrap',
-            }}>
-              {links.map((link, i) => (
+        {links.length > 0 && (
+          <div className="mt-3.5 flex flex-wrap gap-2 border-t border-[var(--border-default)] pt-3 font-sans">
+            {links.map((link, idx) => {
+              const isDocs = link.type === 'google_docs';
+              return (
                 <a
-                  key={i}
+                  key={`${link.url}-${idx}`}
                   href={link.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="btn"
-                  style={{ 
-                    fontSize: '12.5px', 
-                    padding: '6px 12px', 
-                    gap: '6px',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    background: link.type === 'google_docs' ? 'var(--primary-container)' : 'var(--success-container)',
-                    color: link.type === 'google_docs' ? 'var(--on-primary-container)' : 'var(--success)',
-                    border: 'none',
-                    borderRadius: 'var(--radius-sm)',
-                    fontWeight: 600,
-                  }}
                   onClick={(e) => e.stopPropagation()}
+                  className={[
+                    'inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] px-3 py-1.5 text-xs font-semibold transition-opacity hover:opacity-90',
+                    isDocs
+                      ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                      : 'bg-[var(--status-success-bg)] text-[var(--status-success)] border border-[var(--status-success)]/30',
+                  ].join(' ')}
                 >
-                  <Icon path={ICONS.external} size={13} />
-                  {link.title}
+                  {isDocs ? (
+                    <FileText className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  ) : (
+                    <Table2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                  <span>{link.title}</span>
+                  <ExternalLink className="h-3 w-3 shrink-0 opacity-80" strokeWidth={1.75} aria-hidden="true" />
                 </a>
-              ))}
-            </div>
-          );
-        })()}
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );
