@@ -194,6 +194,10 @@ def main():
     out_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     print(json.dumps(payload, indent=2))
 
+    unit_exit = payload.get("offline_unit_tests", {}).get("exit_code", 1)
+    if unit_exit != 0:
+        sys.exit(unit_exit)
+
 
 if __name__ == "__main__":
     main()

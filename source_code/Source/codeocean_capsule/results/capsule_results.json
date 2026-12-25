@@ -1,14 +1,14 @@
 {
   "scope_note": "CPU-only demo capsule: reproduces offline unit tests, KaTeX masking, BM25 demo retrieval, PyMuPDF bbox extraction/matching, and PyMuPDF draft compile; excludes 7B Ollama LLM generation and 618-paper dense BGE-M3 Recall@5.",
-  "process_rss_mb": 46.97,
+  "process_rss_mb": 46.95,
   "offline_unit_tests": {
     "exit_code": 0,
-    "elapsed_sec": 34.194,
+    "elapsed_sec": 21.927,
     "summary_tail": [
       "ok",
       "",
       "----------------------------------------------------------------------",
-      "Ran 9 tests in 8.881s",
+      "Ran 9 tests in 2.354s",
       "",
       "OK (skipped=1)"
     ]
@@ -19,8 +19,8 @@
   },
   "bm25_cpu": {
     "mode": "cached_it_pickle",
-    "load_sec": 0.7495,
-    "invoke_ms": 63.14,
+    "load_sec": 0.8718,
+    "invoke_ms": 67.52,
     "hits": 3
   },
   "pymupdf_bbox_and_draft": {
@@ -28,8 +28,8 @@
     "pages_scanned": 80,
     "page0_blocks": 66,
     "search_for_hits": 4,
-    "bbox_elapsed_sec": 0.6014,
-    "draft_compile_sec": 0.0199,
-    "draft_pdf_bytes": 2281
+    "bbox_elapsed_sec": 0.6038,
+    "draft_compile_sec": 0.0263,
+    "draft_pdf_bytes": 2738
   }
 }
