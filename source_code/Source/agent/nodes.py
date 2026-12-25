@@ -10,6 +10,7 @@ from typing import List, Dict, Any, Optional, Tuple
 
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
+from langchain_core.runnables import RunnableConfig
 
 from agent.state import GraphState
 from tools.web_search import duckduckgo_search
@@ -19,7 +20,95 @@ from tools.mermaid_renderer import render_mermaid_to_image
 from tools.formatter import format_agent_output, parse_markdown_table
 from tools.query_normalizer import normalize_query
 from langchain_ollama import ChatOllama
-from local_rag import classify_domain, retrieve_context, llm, logger, Config
+from local_rag import classify_domain, retrieve_context, llm, get_llm, logger, Config
+
+# Hard self-correction / retry loop cap per Spec §4.2
+MAX_ITERATIONS: int = 2
+
+
+def enforce_max_iterations(count: int, maximum: int = MAX_ITERATIONS) -> int:
+    """Clamp retry/iteration counter strictly to `MAX_ITERATIONS <= 2` (Spec §4.2)."""
+    hard_cap = min(max(1, int(maximum)), MAX_ITERATIONS)
+    return max(0, min(int(count), hard_cap))
+
+
+def _resolve_node_llm(config: Optional[RunnableConfig] = None):
+    """Resolves per-request ChatOllama from LangGraph configurable preferences (H-13)."""
+    configurable = (config or {}).get("configurable") or {}
+    model = configurable.get("llm_model")
+    temperature = configurable.get("temperature")
+    max_tokens = configurable.get("max_tokens")
+    if model is not None or temperature is not None or max_tokens is not None:
+        return get_llm(model=model, temperature=temperature, max_tokens=max_tokens) or llm
+    return llm
+
+
+def extract_citations_from_documents(documents: List[str], domain: str = "") -> List[Dict[str, Any]]:
+    """Extracts structured source citations from retrieved local PDF and web context chunks (H-11)."""
+    citations: List[Dict[str, Any]] = []
+    seen: set = set()
+    default_domain = (domain or "it").strip().lower()
+
+    source_block_re = re.compile(
+        r"---\s*Source:\s*(.+?)\s*\(Page\s*([^)]+)\)\s*---\s*\n([\s\S]*?)(?=(?:---\s*(?:Source:|Web Search|Expert Search|Python|Offline))|\Z)",
+        re.IGNORECASE,
+    )
+
+    for doc_str in documents or []:
+        if not isinstance(doc_str, str):
+            continue
+        for m in source_block_re.finditer(doc_str):
+            raw_source = m.group(1).strip()
+            raw_page = m.group(2).strip()
+            chunk_body = re.sub(r"\s+", " ", m.group(3)).strip()
+
+            normalized_path = raw_source.replace("\\", "/")
+            doc_name = os.path.basename(normalized_path)
+            doc_domain = default_domain
+            # Infer domain from paths like data/raw/<domain>/<file>.pdf
+            path_parts = [p for p in normalized_path.split("/") if p]
+            if len(path_parts) >= 2:
+                parent_dir = path_parts[-2].lower()
+                if parent_dir not in ("raw", "data", "documents", "."):
+                    doc_domain = parent_dir
+
+            try:
+                page_val: Any = int(raw_page)
+            except ValueError:
+                page_val = raw_page
+
+            dedup_key = (doc_domain, doc_name.lower(), str(page_val))
+            if dedup_key in seen:
+                continue
+            seen.add(dedup_key)
+
+            clean_title = os.path.splitext(doc_name)[0].replace("_", " ").replace("-", " ").strip()
+            citations.append({
+                "title": clean_title or doc_name,
+                "doc_name": doc_name,
+                "domain": doc_domain,
+                "page": page_val,
+                "snippet": chunk_body[:260] + ("..." if len(chunk_body) > 260 else ""),
+                "url": f"/api/documents/{doc_domain}/{doc_name}/pdf",
+            })
+
+        # Extract web URLs from Web/Expert search results if present
+        if "--- Web Search Results ---" in doc_str or "--- Expert Search Results ---" in doc_str:
+            for url_match in re.finditer(r"https?://[^\s\])>\"']+", doc_str):
+                url = url_match.group(0).rstrip(".,;:")
+                if ("web", url) in seen:
+                    continue
+                seen.add(("web", url))
+                citations.append({
+                    "title": url.split("/")[2] if len(url.split("/")) > 2 else url,
+                    "doc_name": None,
+                    "domain": "web",
+                    "page": None,
+                    "snippet": "",
+                    "url": url,
+                })
+
+    return citations
 
 # Constants for query routing heuristics
 EXPERT_KEYWORDS = ["compare", "latest", "news", "trend", "so sánh", "mới nhất", "xu hướng", "tin tức"]
@@ -57,12 +146,13 @@ def parse_json_from_llm(raw_output: str) -> Dict[str, Any]:
         return {}
 
 
-def condense_question(question: str, chat_history: List[Dict[str, Any]]) -> str:
+def condense_question(question: str, chat_history: List[Dict[str, Any]], active_llm=None) -> str:
     """Condenses a follow-up question by resolving context references using chat history.
 
     Args:
         question: The current follow-up question.
         chat_history: List of previous conversation turns.
+        active_llm: Optional per-request LLM instance.
 
     Returns:
         A standalone search-friendly question.
@@ -96,7 +186,7 @@ def condense_question(question: str, chat_history: List[Dict[str, Any]]) -> str:
         "[STANDALONE QUESTION]:"
     )
     
-    chain = prompt | llm | StrOutputParser()
+    chain = prompt | (active_llm or llm) | StrOutputParser()
     try:
         condensed = chain.invoke({"history_str": history_str, "question": question}).strip().strip('"').strip("'")
         logger.info(f"Original Question: '{question}' -> Standalone Question: '{condensed}'")
@@ -106,11 +196,12 @@ def condense_question(question: str, chat_history: List[Dict[str, Any]]) -> str:
         return question
 
 
-def router_node(state: GraphState) -> Dict[str, Any]:
+def router_node(state: GraphState, config: Optional[RunnableConfig] = None) -> Dict[str, Any]:
     """Normalizes the query, domains and routes the pipeline state.
 
     Args:
         state: The current GraphState.
+        config: Optional LangGraph RunnableConfig carrying user LLM settings.
 
     Returns:
         State updates containing domain and routing flag classifications.
@@ -119,16 +210,17 @@ def router_node(state: GraphState) -> Dict[str, Any]:
     question = state["question"]
     chat_history = state.get("chat_history", [])
     preferred_domain = state.get("preferred_domain")
+    active_llm = _resolve_node_llm(config)
 
     # Spell-check, normalization and intent optimization
     original_question = None
-    normalized_q, was_corrected = normalize_query(question, llm)
+    normalized_q, was_corrected = normalize_query(question, active_llm)
     if was_corrected:
         original_question = question
         question = normalized_q
         logger.info(f"Query corrected: '{original_question}' -> '{question}'")
 
-    question = condense_question(question, chat_history)
+    question = condense_question(question, chat_history, active_llm=active_llm)
     
     if preferred_domain and preferred_domain != 'all':
         domain = preferred_domain.strip().lower()
@@ -186,7 +278,10 @@ def retrieve_local_node(state: GraphState) -> Dict[str, Any]:
 
 
 def grade_documents_node(state: GraphState) -> Dict[str, Any]:
-    """Performs keyword overlap matching to check relevance, skipping LLM grader if possible.
+    """Grades local document relevance using FastReranker (bge-reranker-v2-m3 / deterministic) + Unicode keyword coverage.
+
+    Eliminates redundant LLM grading calls (Spec §4.1/§4.2) while preserving high recall on
+    Vietnamese and English scientific queries.
 
     Args:
         state: The current GraphState.
@@ -207,21 +302,51 @@ def grade_documents_node(state: GraphState) -> Dict[str, Any]:
         logger.info(f"Explicit target PDF specified ('{selected_doc}'). Skipping relevance grader.")
         return {"web_fallback": False}
 
-    # Fast token set intersection with stopword filtering (Mathematical Eq. 7 alignment)
+    context_text = documents[0]
+    context_lower = context_text.lower()
+
+    # 1. FastReranker (bge-reranker-v2-m3 local cache or <2ms deterministic scorer, Spec §4.1)
+    reranker_enabled = (
+        state.get("reranker_enabled", True)
+        and os.getenv("RERANKER_ENABLED", "true").strip().lower() not in ("0", "false", "no")
+    )
+    reranker_relevant = False
+    reranker_score = 0.0
+    if reranker_enabled:
+        try:
+            from ai_services.reranker import get_reranker
+            reranker = get_reranker()
+            grade_res = reranker.grade_relevance(question, context_text[:3000], threshold=0.35)
+            reranker_score = float(grade_res.get("score", 0.0))
+            reranker_relevant = bool(grade_res.get("relevant", False))
+            logger.info(
+                f"FastReranker grade_relevance: score={reranker_score:.3f}, "
+                f"relevant={reranker_relevant}, backend={grade_res.get('backend')}, "
+                f"latency={grade_res.get('latency_ms')}ms"
+            )
+            if reranker_relevant:
+                return {"web_fallback": False}
+        except Exception as exc:
+            logger.warning(f"FastReranker grade_relevance skipped ({exc}); using Unicode token overlap.")
+
+    # 2. Fast Unicode-aware token set intersection with stopword filtering (H-10 fix)
     STOPWORDS = {
         "what", "which", "where", "when", "why", "how", "this", "that", "these", "those",
         "with", "from", "have", "has", "had", "been", "were", "will", "would", "should",
         "could", "about", "above", "after", "again", "also", "into", "just", "more", "most",
         "other", "some", "such", "than", "then", "their", "there", "them", "they", "does",
         "described", "paper", "article", "study", "analysis", "system", "method", "using",
-        "nhung", "cac", "cua", "trong", "tren", "duoc", "bang", "cho", "voi", "nay", "kia"
+        "nhung", "cac", "cua", "trong", "tren", "duoc", "bang", "cho", "voi", "nay", "kia",
+        "những", "các", "của", "trên", "được", "bằng", "với", "này", "như", "thế", "nào",
+        "hay", "hoặc", "một", "nhiều", "hơn", "nhất", "còn", "nhưng", "theo", "khi", "nếu",
+        "thì", "tại", "sao", "giải", "thích",
     }
-    context_text = documents[0].lower()
-    question_tokens = set(
-        t for t in re.findall(r"\b[a-zA-Z0-9_\-]{3,}\b", question.lower())
-        if t not in STOPWORDS
-    )
-    context_tokens = set(re.findall(r"\b[a-zA-Z0-9_\-]{3,}\b", context_text))
+    raw_question_tokens = set(re.findall(r"\b[^\W_]{3,}\b", question.lower(), flags=re.UNICODE))
+    question_tokens = {t for t in raw_question_tokens if t not in STOPWORDS}
+    if not question_tokens and raw_question_tokens:
+        # Preserve single vague stopword queries (e.g. 'why') so 0-overlap triggers web fallback
+        question_tokens = raw_question_tokens
+    context_tokens = set(re.findall(r"\b[^\W_]{3,}\b", context_lower, flags=re.UNICODE))
 
     if question_tokens:
         intersection = question_tokens.intersection(context_tokens)
@@ -229,7 +354,7 @@ def grade_documents_node(state: GraphState) -> Dict[str, Any]:
         is_relevant = overlap_ratio >= 0.25
         logger.info(
             f"Token set intersection: {len(intersection)}/{len(question_tokens)} unique tokens matched "
-            f"(ratio={overlap_ratio:.2f}, hits={list(intersection)[:5]}). Relevant={is_relevant}"
+            f"(ratio={overlap_ratio:.2f}, reranker={reranker_score:.3f}, hits={list(intersection)[:5]}). Relevant={is_relevant}"
         )
         if is_relevant:
             return {"web_fallback": False}
@@ -237,7 +362,7 @@ def grade_documents_node(state: GraphState) -> Dict[str, Any]:
         logger.info("No meaningful non-stopword tokens in question. Trusting retrieved documents.")
         return {"web_fallback": False}
 
-    logger.info("Low keyword overlap. Triggering Web Search.")
+    logger.info("Low relevance from both FastReranker and keyword overlap. Triggering Web Search.")
     return {"web_fallback": True}
 
 
@@ -351,22 +476,45 @@ def expert_consult_node(state: GraphState) -> Dict[str, Any]:
     return {"documents": documents}
 
 
-def generate_node(state: GraphState) -> Dict[str, Any]:
-    """Synthesizes the final response using Qwen2.5 based on retrieved contexts.
+def generate_node(state: GraphState, config: Optional[RunnableConfig] = None) -> Dict[str, Any]:
+    """Synthesizes the final response using the configured LLM based on retrieved contexts.
 
     Args:
         state: The current GraphState.
+        config: Optional LangGraph RunnableConfig carrying user LLM preferences.
 
     Returns:
-        State updates containing the generated text and parsed structured data tables.
+        State updates containing the generated text, extracted citations, and structured data tables.
     """
     logger.info("--- GENERATE NODE ---")
     question = state["question"]
     documents = state.get("documents", [])
-    retry_count = state.get("retry_count", 0)
+    retry_count = enforce_max_iterations(state.get("retry_count", 0), maximum=MAX_ITERATIONS)
     chat_history = state.get("chat_history", [])
+    domain = state.get("domain", "it")
+    active_llm = _resolve_node_llm(config)
+
+    # Hard cap per Spec §4.2: never exceed max_iterations <= 2
+    if state.get("retry_count", 0) >= MAX_ITERATIONS and state.get("generation"):
+        logger.info(f"Reached MAX_ITERATIONS ({MAX_ITERATIONS}); preserving existing generation.")
+        return {
+            "generation": state["generation"],
+            "retry_count": MAX_ITERATIONS,
+        }
     
     context = "\n\n".join(documents)
+    citations = extract_citations_from_documents(documents, domain=domain)
+    sources_hint = ""
+    if citations:
+        source_lines = []
+        for idx, c in enumerate(citations[:8], start=1):
+            if c.get("doc_name"):
+                page_suffix = f", p.{c['page']}" if c.get("page") is not None else ""
+                source_lines.append(f"[{idx}] {c['doc_name']}{page_suffix}")
+            elif c.get("url"):
+                source_lines.append(f"[{idx}] {c['url']}")
+        if source_lines:
+            sources_hint = "--- RETRIEVED SOURCES ---\n" + "\n".join(source_lines) + "\n-------------------------\n\n"
     
     history_str = ""
     if chat_history:
@@ -382,20 +530,20 @@ def generate_node(state: GraphState) -> Dict[str, Any]:
     You are a professional technical assistant. Answer the [QUESTION] based on the provided [CONTEXT] and the past [CONVERSATION HISTORY] (if any).
     
     MANDATORY RULES:
-    1. BE DETAILED AND COMPREHENSIVE. You MUST provide a long, fully developed, and rich textual explanation answering the question in detail first. Do not just give a brief summary.
+    1. BE DETAILED AND COMPREHENSIVE. Provide a well-developed, accurate, and clear explanation answering the question in the same language as the user's question.
     2. NEVER mention "Google Forms", "API", or "environment details".
     3. If calculation results are present in [CONTEXT], use them as the primary answer.
     4. If a Python code execution result is present in [CONTEXT], focus on explaining the result and output. DO NOT repeat or rewrite the raw Python code block (```python ... ```) in your answer.
-    5. You MUST ALWAYS provide the detailed textual report first. If a diagram is requested or appropriate, append EXACTLY ONE Mermaid code block wrapped in ```mermaid at the very end of your answer. The Mermaid diagram MUST act ONLY as a visual summary of the detailed text you already provided above. ALWAYS enclose node label text in double quotes inside brackets (e.g. A["Label text (with details)"] --> B["Other label"]) to ensure valid Mermaid syntax. Do not rely on the diagram to convey new information.
-    6. ABSOLUTELY NO TEXT OR EXPLANATION should be generated after the Mermaid code block. The Mermaid block MUST be the absolute final element of your response.
+    5. When factual claims come from [RETRIEVED SOURCES] or [CONTEXT], include concise inline source attributions such as `[filename.pdf, p.X]` and, if sources were used, a brief `Sources` list at the end.
+    6. If a diagram is requested or helpful, include at most ONE Mermaid code block wrapped in ```mermaid. ALWAYS enclose node label text in double quotes inside brackets (e.g. A["Label text (with details)"] --> B["Other label"]) to ensure valid Mermaid syntax.
     7. Do not repeat information redundantly, but ensure the topic is thoroughly explained.
     8. NEVER explain the rules, reference your system instructions, or mention any prompt constraints to the user. Do not output any meta-commentary or reflection notes. Just output the clean final answer.
     9. Return ONLY the final report content.
  
     [CONVERSATION HISTORY]:
     {history}
- 
-    [CONTEXT]:
+
+    {sources_hint}[CONTEXT]:
     {context}
  
     [QUESTION]:
@@ -405,27 +553,48 @@ def generate_node(state: GraphState) -> Dict[str, Any]:
     """
     
     prompt = ChatPromptTemplate.from_template(template)
-    chain = prompt | llm | StrOutputParser()
+    chain = prompt | active_llm | StrOutputParser()
     
     try:
-        response = chain.invoke({"question": question, "context": context, "history": history_str})
+        response = chain.invoke({
+            "question": question,
+            "context": context,
+            "history": history_str,
+            "sources_hint": sources_hint,
+        })
     except Exception as e:
         logger.warning(f"Primary LLM generation failed: {e}. Retrying with CPU fallback LLM (num_gpu=0)...")
         try:
-            fallback_llm = ChatOllama(
+            configurable = (config or {}).get("configurable") or {}
+            fallback_llm = get_llm(
+                model=configurable.get("llm_model"),
+                temperature=configurable.get("temperature"),
+                max_tokens=configurable.get("max_tokens"),
+                num_gpu=0,
+            ) or ChatOllama(
                 model=Config.LLM_MODEL,
                 temperature=Config.TEMPERATURE,
                 num_ctx=Config.CONTEXT_WINDOW,
                 num_predict=Config.MAX_TOKENS,
                 keep_alive=Config.KEEP_ALIVE,
-                num_gpu=0
+                num_gpu=0,
             )
             fallback_chain = prompt | fallback_llm | StrOutputParser()
-            response = fallback_chain.invoke({"question": question, "context": context, "history": history_str})
+            response = fallback_chain.invoke({
+                "question": question,
+                "context": context,
+                "history": history_str,
+                "sources_hint": sources_hint,
+            })
             logger.info("CPU fallback LLM generation succeeded.")
         except Exception as retry_err:
             logger.error(f"Fallback generation also failed: {retry_err}")
-            return {"generation": "Error occurred during generation.", "retry_count": retry_count + 1}
+            return {
+                "generation": "Error occurred during generation.",
+                "sources": citations,
+                "citations": citations,
+                "retry_count": enforce_max_iterations(retry_count + 1, maximum=MAX_ITERATIONS),
+            }
 
     formatted_response = format_agent_output(response)
     
@@ -437,21 +606,25 @@ def generate_node(state: GraphState) -> Dict[str, Any]:
     return {
         "generation": formatted_response,
         "structured_data": structured_data,
-        "retry_count": retry_count + 1
+        "sources": citations,
+        "citations": citations,
+        "retry_count": enforce_max_iterations(retry_count + 1, maximum=MAX_ITERATIONS)
     }
 
 
-def python_repl_node(state: GraphState) -> Dict[str, Any]:
+def python_repl_node(state: GraphState, config: Optional[RunnableConfig] = None) -> Dict[str, Any]:
     """Generates and executes Python code inside a secure REPL environment for computation.
 
     Args:
         state: The current GraphState.
+        config: Optional LangGraph RunnableConfig carrying user LLM preferences.
 
     Returns:
         State updates containing REPL execution logs.
     """
     logger.info("--- PYTHON REPL NODE ---")
     question = state["question"]
+    active_llm = _resolve_node_llm(config)
     
     prompt = ChatPromptTemplate.from_template(
         "You are an expert Python programmer. Write Python code to solve the following problem. "
@@ -462,7 +635,7 @@ def python_repl_node(state: GraphState) -> Dict[str, Any]:
         "Just output the calculated values.\n\n"
         "Problem: {question}"
     )
-    chain = prompt | llm | StrOutputParser()
+    chain = prompt | active_llm | StrOutputParser()
     
     try:
         code = chain.invoke({"question": question}).replace("```python", "").replace("```", "").strip()

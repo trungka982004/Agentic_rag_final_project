@@ -158,20 +158,22 @@ def strip_llm_meta_notes(text: str) -> str:
 
 def strip_trailing_text_after_mermaid(text: str) -> str:
     """
-    If a Mermaid diagram is present, ensure absolutely no text appears after it.
-    This fixes issues where the LLM appends trailing remarks after the diagram.
+    Preserves valid prose and citations appearing after Mermaid blocks (H-11 fix),
+    while ensuring clean newline spacing after closing ``` fences and removing
+    any trailing self-referential LLM meta-notes.
     """
     matches = list(re.finditer(r"```mermaid.*?```", text, flags=re.DOTALL | re.IGNORECASE))
     if not matches:
         return text
-    
-    last_match = matches[-1]
-    end_idx = last_match.end()
-    
-    if text[end_idx:].strip():
-        text = text[:end_idx]
-        
-    return text
+
+    # Ensure there is a clean blank line after a Mermaid fence when prose/citations follow
+    cleaned = re.sub(
+        r"(```mermaid[\s\S]*?```)[ \t]*\n?(?=\S)",
+        r"\1\n\n",
+        text,
+        flags=re.IGNORECASE,
+    )
+    return strip_llm_meta_notes(cleaned)
 
 
 # ---------------------------------------------------------------------------

@@ -41,7 +41,7 @@ def extract_spans_from_pdf(pdf_path: str, domain: str, doc_name: str) -> List[Di
                 if len(b) > 6 and b[6] != 0:
                     continue
 
-                text = b[4].strip()
+                text = b[4].replace("\x00", "").strip()
                 # Ignore noise, short headers/footers, or single page numbers
                 if len(text) < 25:
                     continue

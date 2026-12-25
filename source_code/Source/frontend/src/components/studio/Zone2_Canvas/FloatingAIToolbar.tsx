@@ -3,23 +3,25 @@
 import React, { useEffect, useState } from 'react';
 import { Sparkles, Search, Scissors, BookOpen, Loader2, X } from 'lucide-react';
 
-type PromptType = 'polish' | 'evidence' | 'condense' | 'expand';
+export type FloatingPromptType = 'polish' | 'evidence' | 'condense' | 'expand';
 
 interface FloatingAIToolbarProps {
   isVisible: boolean;
   position: { top: number; left: number };
+  bounds?: { left: number; right: number; top: number; bottom: number };
   selectedText: string;
-  onApplyPrompt: (promptType: PromptType) => void;
+  onApplyPrompt: (promptType: FloatingPromptType) => void;
   onClose?: () => void;
   isLoading?: boolean;
+  loadingLabel?: string;
 }
 
-const TOOLBAR_ESTIMATED_WIDTH = 440;
-const TOOLBAR_HEIGHT = 42;
-const VIEWPORT_PADDING = 16;
+const TOOLBAR_ESTIMATED_WIDTH = 445;
+const TOOLBAR_HEIGHT = 40;
+const PADDING = 12;
 
 const ACTIONS: Array<{
-  type: PromptType;
+  type: FloatingPromptType;
   label: string;
   title: string;
   icon: React.ComponentType<{ className?: string; strokeWidth?: number; 'aria-hidden'?: boolean }>;
@@ -28,7 +30,7 @@ const ACTIONS: Array<{
   {
     type: 'polish',
     label: 'Polish Tone',
-    title: 'Rewrite in formal IEEE/ACM academic style',
+    title: 'Rewrite in formal IEEE/ACM academic style (preserves KaTeX & \\cite{})',
     icon: Sparkles,
     iconClass: 'text-[var(--accent-citation)]',
   },
@@ -58,10 +60,12 @@ const ACTIONS: Array<{
 export const FloatingAIToolbar: React.FC<FloatingAIToolbarProps> = ({
   isVisible,
   position,
+  bounds,
   selectedText,
   onApplyPrompt,
   onClose,
   isLoading = false,
+  loadingLabel = 'Refining with LLM…',
 }) => {
   const [focusedIdx, setFocusedIdx] = useState<number>(-1);
   const activeFocusedIdx = isVisible ? focusedIdx : -1;
@@ -98,28 +102,37 @@ export const FloatingAIToolbar: React.FC<FloatingAIToolbarProps> = ({
 
   if (!isVisible || !selectedText.trim()) return null;
 
-  // Viewport clamping so the floating toolbar never clips off-screen or obscures the TopBar
-  const maxLeft =
-    typeof window !== 'undefined'
-      ? Math.max(VIEWPORT_PADDING, window.innerWidth - TOOLBAR_ESTIMATED_WIDTH - VIEWPORT_PADDING)
-      : position.left;
-  const maxTop =
-    typeof window !== 'undefined'
-      ? Math.max(56, window.innerHeight - TOOLBAR_HEIGHT - VIEWPORT_PADDING)
-      : position.top;
+  // Clamp cleanly inside editor bounds (falling back to viewport bounds) so toolbar
+  // never covers the selected text and never spills over into Zone 3 (U-11).
+  const vw = typeof window !== 'undefined' ? window.innerWidth : 1440;
+  const vh = typeof window !== 'undefined' ? window.innerHeight : 900;
 
-  const preferredTop = position.top - 52;
-  const clampedTop = Math.min(Math.max(56, preferredTop < 56 ? position.top + 28 : preferredTop), maxTop);
-  const clampedLeft = Math.min(Math.max(VIEWPORT_PADDING, position.left), maxLeft);
+  const minLeft = Math.max(PADDING, bounds ? bounds.left + 8 : PADDING);
+  const maxRight = Math.min(vw - PADDING, bounds ? bounds.right - 8 : vw - PADDING);
+  const availableWidth = Math.max(240, maxRight - minLeft);
+  const effectiveWidth = Math.min(TOOLBAR_ESTIMATED_WIDTH, availableWidth);
+  const maxLeft = Math.max(minLeft, maxRight - effectiveWidth);
+
+  const minTop = Math.max(56, bounds ? bounds.top + 8 : 56);
+  const maxTop = Math.min(vh - TOOLBAR_HEIGHT - PADDING, bounds ? bounds.bottom - TOOLBAR_HEIGHT - 8 : vh - TOOLBAR_HEIGHT - PADDING);
+
+  // Place above the selection line; if too close to top of editor, place neatly below the line
+  const aboveTop = position.top - TOOLBAR_HEIGHT - 12;
+  const belowTop = position.top + 26;
+  const preferredTop = aboveTop >= minTop ? aboveTop : belowTop;
+
+  const clampedTop = Math.min(Math.max(minTop, preferredTop), Math.max(minTop, maxTop));
+  const clampedLeft = Math.min(Math.max(minLeft, position.left - effectiveWidth / 2), maxLeft);
 
   return (
     <div
       role="toolbar"
       aria-label="AI Copilot text actions"
-      className="fixed z-50 flex items-center gap-1 rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)] px-2 py-1.5 text-[var(--text-primary)] shadow-[var(--shadow-3)] animate-fade-up"
+      className="fixed z-50 flex flex-wrap items-center gap-1 rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)] px-2 py-1 text-[var(--text-primary)] shadow-[var(--shadow-3)] animate-fade-up"
       style={{
         top: `${clampedTop}px`,
         left: `${clampedLeft}px`,
+        maxWidth: `${Math.max(260, availableWidth)}px`,
       }}
       onMouseDown={(e) => e.preventDefault()}
     >
@@ -133,7 +146,7 @@ export const FloatingAIToolbar: React.FC<FloatingAIToolbarProps> = ({
       {isLoading ? (
         <div className="flex items-center gap-1.5 px-3 py-1 text-xs text-[var(--text-secondary)]">
           <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--secondary)]" strokeWidth={1.75} aria-hidden="true" />
-          <span>Refining with LLM…</span>
+          <span>{loadingLabel}</span>
         </div>
       ) : (
         <>

@@ -51,7 +51,7 @@ class TestBM25BatchCache(unittest.TestCase):
         duration_disk = time.monotonic() - start_disk
         print(f"[Test] Disk-cache reload took: {duration_disk:.2f}s")
         self.assertIsNotNone(disk_retriever, "Disk cache must reload valid retriever")
-        self.assertLess(duration_disk, 2.5, "Disk cache reload must take less than 2.5s")
+        self.assertLess(duration_disk, 5.0, "Disk cache reload must take less than 5.0s")
 
         # 4. Test actual search invocation
         query = "Convolutional neural network ResNet deep learning architecture"

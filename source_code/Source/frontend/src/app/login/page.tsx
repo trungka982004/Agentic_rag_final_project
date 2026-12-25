@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useRef, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -15,7 +15,7 @@ import {
   Sparkles,
   Sun,
 } from 'lucide-react';
-import { apiLogin } from '@/services/api';
+import { apiGetMe, apiLogin, extractApiError } from '@/services/api';
 import { useTheme } from '@/lib/theme';
 import { Button, Input } from '@/components/ui';
 
@@ -54,6 +54,26 @@ export default function LoginPage() {
   const [loading, setLoading] = useState(false);
   const errorSummaryRef = useRef<HTMLDivElement>(null);
 
+  // U-02: Redirect already-authenticated users directly to /chat
+  useEffect(() => {
+    let active = true;
+    const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
+    if (!token) return;
+    apiGetMe()
+      .then(() => {
+        if (active) router.replace('/chat');
+      })
+      .catch((err: unknown) => {
+        const status = (err as { response?: { status?: number } })?.response?.status;
+        if (status === 401) {
+          localStorage.removeItem('access_token');
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [router]);
+
   const focusErrorSummary = () => {
     requestAnimationFrame(() => {
       errorSummaryRef.current?.focus();
@@ -68,8 +88,8 @@ export default function LoginPage() {
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
       errors.email = 'Enter a valid email address.';
     }
-    if (!password) {
-      errors.password = 'Password is required.';
+    if (!password || !password.trim()) {
+      errors.password = 'Password is required and cannot be blank.';
     }
     return errors;
   }
@@ -88,14 +108,11 @@ export default function LoginPage() {
 
     setLoading(true);
     try {
-      const tokens = await apiLogin(email.trim(), password);
+      const tokens = await apiLogin(email.trim().toLowerCase(), password);
       localStorage.setItem('access_token', tokens.access_token);
       router.push('/chat');
     } catch (err: unknown) {
-      const detail =
-        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ??
-        'Incorrect email or password.';
-      setErrorSummary(detail);
+      setErrorSummary(extractApiError(err, 'Incorrect email or password.'));
       focusErrorSummary();
     } finally {
       setLoading(false);

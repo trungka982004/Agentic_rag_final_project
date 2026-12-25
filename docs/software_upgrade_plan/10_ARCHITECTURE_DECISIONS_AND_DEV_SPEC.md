@@ -30,23 +30,27 @@
      * **`📄 Paper PDF (Server)`**: Hiển thị PDF thành phẩm sau khi bấm `Compile PDF` (kèm Compile Logs).
   3. **Fallback thông minh:** Chỉ khi người dùng **đóng Zone 3 (`X`)**, Zone 2 mới hiện nút `Split Live KaTeX` để xem Live ngay tại Zone 2.
 
-### ADR-04: Kiến trúc Biên dịch An toàn cho Server (Server-Safe Compilation)
-* **Quyết định:** Giải quyết triệt để nguy cơ nghẽn/crash server khi đưa lên môi trường triển khai:
+### ADR-04: Kiến trúc Biên dịch & Xử lý An toàn cho Server (Server-Safe Execution)
+* **Quyết định:** Giải quyết triệt để nguy cơ nghẽn/crash server (đã ghi nhận tại `C-06`, `C-18` và góp ý GVHD):
   1. **Manual Compile mặc định:** Nút `Compile PDF` chạy khi bấm. Tùy chọn `Auto-compile` mặc định **TẮT**; nếu bật, bắt buộc debounce **10 giây** sau khi ngừng gõ và tạm dừng nếu lần trước lỗi cú pháp.
   2. **4 Chốt chặn kỹ thuật ở Backend (`export_service.py` & `projects.py`):**
      * **SHA-256 Content Hash Cache:** Tính `sha256(latex_src + bib_src)` trước khi chạy `tectonic`; nếu trùng bản đã compile gần nhất của `project_id`, trả ngay PDF cache (`< 5ms`).
      * **Global Concurrency Cap:** Dùng `asyncio.Semaphore(MAX_CONCURRENT_COMPILES)` (giới hạn `2–4` tiến trình Tectonic song song trên toàn server) hoặc Job Queue.
      * **Single-Flight / Latest-Wins:** Mỗi `project_id` chỉ cho phép tối đa 1 tiến trình compile tại một thời điểm (hủy job cũ nếu có yêu cầu mới).
      * **Cleanup & Resource Guard:** Đưa `shutil.rmtree(temp_dir, ignore_errors=True)` vào khối `finally:` để tránh rò rỉ ổ đĩa khi lỗi; giảm `timeout` xuống `30s–45s`.
+  3. **Sửa lỗi Export Pipeline (`C-17`, `M-13`):** Thay PyMuPDF fallback gắn cứng tiêu đề/trắng Cột 1 bằng dàn trang nhiều trang lấy đúng `project.title`; viết bộ escape LaTeX (`%`, `&`, `_`, `#`, `\`) & chuyển bảng Markdown sang LaTeX chuẩn; đính kèm file `.cls` (như `IEEEtran.cls`) vào Overleaf ZIP.
+  4. **Cô lập Event Loop cho RAG & Ingestion (`C-06`, `C-18`):** Tách `ingest_docs()` sang worker tiến trình riêng và chạy LangGraph node ngoài event loop chính của FastAPI.
 
-### ADR-05: Hoàn thiện AI Copilot, Citation Picker & Vá lỗi Bảo mật/ORM
+### ADR-05: Hoàn thiện AI Copilot, Citation/PDF Verifier & Vá lỗi Bảo mật/500 (Theo QA Audit)
 * **Quyết định:**
-  1. **Inline AI Diff (`Accept / Discard`):** Mọi tác vụ của `FloatingAIToolbar` (`polish`, `condense`, `expand`, `evidence`) phải gọi thật tới `studio_ws.py` / `studio_graph.py` và hiển thị **Diff Preview (đỏ/xanh)** để tác giả xác nhận, không ghi đè thô bạo.
-  2. **Citation Picker:** Thay thế `\cite{vaswani2017attention}` hardcode bằng popover tìm kiếm từ `references` của project (và kho 618 PDF).
-  3. **Vá lỗi Critical/High đã ghi nhận:**
-     * Sửa `get_document_spans` trong `backend/main.py` theo đúng tên cột của `DocumentSpan` (`document_name`, `text_content`, `chunk_id`).
-     * Sửa `ExportModal.tsx` dùng `fetch` kèm `Authorization: Bearer` + `Blob` URL thay cho `window.open(...)`.
-     * Xác thực JWT token tại `WS /api/ws/studio/{project_id}` (`studio_ws.py`).
+  1. **Sửa 3/4 Backend Copilot Nodes (`C-11`) & Nối thật UI (`C-12`):** Đổi `top_k` thành `k` và xử lý chuỗi `str` từ `retrieve_context()` trong `studio_nodes.py`; nối `FloatingAIToolbar` và `Zone3Pane` Copilot với `/api/ws/studio/{project_id}` kèm **Inline AI Diff (`Accept / Discard`)**.
+  2. **Sửa PDF Verifier & LaTeX Preview (`C-13`, `M-10`, `M-11`, `M-12`, `M-16`):** Đồng bộ `SplitPDFViewer` với `activeCitation`, đọc `X-Total-Pages`, sửa Zoom `transformOrigin: 'top left'`, hỗ trợ đa trích dẫn `\cite{a, b}` và `\begin{equation}` trong KaTeX, đồng bộ Light/Dark CSS tokens.
+  3. **Vá Bảo mật & Lỗi HTTP 500 (`C-01`–`C-03`, `C-14`, `C-20`, `H-01`–`H-03`):**
+     * Kiểm tra `section.project_id == project_id` & `reference.project_id == project_id` cho `citations` (`C-01`, `H-02`).
+     * Chặn Path Traversal (`realpath` + `basename` + regex domain) trên `bulk`, `reassign`, `pdf`, `spans` (`C-02`, `H-03`), và thêm `get_current_user` cho `/page-image` (`H-01`).
+     * Chặn Stored XSS trên `/api/profile/avatar` (`C-03`).
+     * Thêm `import re` + dùng `RAW_DATA_PATH` thay `BASE_DIR` trong `/spans` (`C-14`), và ràng buộc `max_length` Pydantic / cắt `slug[:100]` / bắt `IntegrityError` (`C-20`).
+     * Sửa `ExportModal.tsx` dùng `fetch` kèm `Authorization: Bearer` + `Blob` URL và thêm `useAuth()` guard cho `/studio` (`M-04`).
 
 ---
 
@@ -54,9 +58,9 @@
 
 | Giai đoạn | Phạm vi | File mục tiêu | Tiêu chí hoàn thành (Done) |
 | :--- | :--- | :--- | :--- |
-| **Phase 1: Ổn định lõi & Bảo vệ Server** | Vá lỗi 500, Auth & Server-Safe Compile | `backend/main.py`<br>`backend/export_service.py`<br>`backend/routers/projects.py`<br>`backend/routers/studio_ws.py`<br>`frontend/src/components/studio/ExportModal.tsx` | • `/spans` trả về bounding box thật (hết 500).<br>• Compile PDF có SHA-256 Cache, Semaphore, `finally` cleanup.<br>• Export Overleaf ZIP tải được với Bearer token. |
-| **Phase 2: Nâng cấp Zone 1 & Zone 2** | Global Outline + Full Document Editor | `frontend/src/lib/studioStore.ts`<br>`frontend/src/hooks/useAutoSave.ts`<br>`Zone1_Outline/ProjectSidebar.tsx`<br>`Zone2_Canvas/AcademicEditor.tsx` | • File Tree hiển thị `main.tex`, `figures/`, `references.bib`.<br>• Global File Outline nhảy tới đúng dòng.<br>• `Full Document` là mặc định; `Focus Section` có Dropbar. |
-| **Phase 3: Thống nhất Zone 3 & AI Thật** | Unified Preview/PDF + Copilot + Diff | `Zone3_Verifier/Zone3Pane.tsx`<br>`Zone3_Verifier/SplitPDFViewer.tsx`<br>`Zone2_Canvas/FloatingAIToolbar.tsx` | • Tab `Preview/PDF` chuyển mượt giữa Live KaTeX & Paper PDF.<br>• Click `\cite{}` nhảy sang Verifier.<br>• AI Copilot & Floating Toolbar trả về Diff `Accept/Discard` thật. |
+| **Phase 1: Bảo mật, 500s & Server-Safe Compile** | Vá Critical Security, 18 lỗi 500 & Bảo vệ Server | `backend/main.py`<br>`backend/schemas.py`<br>`backend/export_service.py`<br>`backend/routers/projects.py`<br>`agent/studio_nodes.py` | • Đóng IDOR (`C-01`), Path Traversal (`C-02`), Stored XSS (`C-03`), auth `/page-image` (`H-01`).<br>• `/spans` hết 500 (`C-14`); hết 18 lỗi 500 tràn `VARCHAR` (`C-20`).<br>• `studio_nodes.py` sửa `top_k`→`k` (`C-11`).<br>• Compile PDF có SHA-256 Cache, Semaphore, `finally` cleanup, escape LaTeX & `.cls` trong ZIP (`C-17`). |
+| **Phase 2: Nâng cấp Zone 1 & Zone 2** | Global Outline + Full Document Editor + Auto-save | `frontend/src/lib/studioStore.ts`<br>`frontend/src/hooks/useAutoSave.ts`<br>`Zone1_Outline/ProjectSidebar.tsx`<br>`Zone2_Canvas/AcademicEditor.tsx` | • File Tree hiển thị `main.tex`, `figures/`, `references.bib`; `addSection` cập nhật ngay (`C-16`).<br>• Global File Outline nhảy tới đúng dòng.<br>• `Full Document` là mặc định; `Focus Section` có Dropbar; flush `useAutoSave` khi chuyển section (`C-15`). |
+| **Phase 3: Thống nhất Zone 3, Responsive & AI Thật** | Unified Preview/PDF + Verifier + Copilot Diff | `Zone3_Verifier/Zone3Pane.tsx`<br>`Zone3_Verifier/SplitPDFViewer.tsx`<br>`Zone2_Canvas/FloatingAIToolbar.tsx`<br>`frontend/src/app/studio/page.tsx` | • Tab `Preview/PDF` chuyển mượt giữa Live KaTeX (`\begin{equation}`, `\cite{a,b}`) & Paper PDF.<br>• `SplitPDFViewer` mở đúng PDF từ `activeCitation`, hết lỗi zoom/Light-Dark (`C-13`, `M-12`, `M-16`).<br>• Copilot & Floating Toolbar trả về Diff `Accept/Discard` thật (`C-12`); responsive `<1024px` (`H-19`). |
 
 
 ---

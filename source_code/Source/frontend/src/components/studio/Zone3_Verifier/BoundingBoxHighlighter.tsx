@@ -17,14 +17,20 @@ export const BoundingBoxHighlighter: React.FC<BoundingBoxOverlayProps> = ({
 }) => {
   const [x0, y0, x1, y1] = bbox;
 
-  // Convert normalized fractions to percentages
-  const left = `${Math.max(0, Math.min(100, x0 * 100))}%`;
-  const top = `${Math.max(0, Math.min(100, y0 * 100))}%`;
-  const width = `${Math.max(1, Math.min(100, (x1 - x0) * 100))}%`;
-  const height = `${Math.max(1, Math.min(100, (y1 - y0) * 100))}%`;
+  // Clamp normalized fractions strictly inside [0, 1]
+  const clampedX0 = Math.max(0, Math.min(0.98, x0));
+  const clampedY0 = Math.max(0, Math.min(0.98, y0));
+  const clampedX1 = Math.max(clampedX0 + 0.01, Math.min(1, x1));
+  const clampedY1 = Math.max(clampedY0 + 0.01, Math.min(1, y1));
 
-  const isNearTop = y0 < 0.08;
-  const alignRight = x0 > 0.45;
+  const left = `${clampedX0 * 100}%`;
+  const top = `${clampedY0 * 100}%`;
+  const width = `${(clampedX1 - clampedX0) * 100}%`;
+  const height = `${(clampedY1 - clampedY0) * 100}%`;
+
+  // Prevent badge clipping at top or horizontal edges (M-12)
+  const isNearTop = clampedY0 < 0.09;
+  const alignRight = clampedX0 > 0.55;
 
   const colorStyles: Record<
     NonNullable<BoundingBoxOverlayProps['color']>,
@@ -86,14 +92,15 @@ export const BoundingBoxHighlighter: React.FC<BoundingBoxOverlayProps> = ({
       {label && (
         <div
           className={[
-            'absolute px-2 py-0.5 rounded-[var(--radius-sm)] text-[10px] font-mono font-semibold tracking-wide whitespace-nowrap shadow-md flex items-center gap-1.5',
+            'absolute z-40 max-w-[260px] truncate px-2 py-0.5 rounded-[var(--radius-sm)] text-[10px] font-mono font-semibold tracking-wide shadow-md flex items-center gap-1.5',
             alignRight ? 'right-0' : 'left-0',
             isNearTop ? 'top-full mt-1' : '-top-6',
             active.badgeClass,
           ].join(' ')}
+          title={label}
         >
           <span className={`h-1.5 w-1.5 rounded-full shrink-0 ${active.dotClass}`} aria-hidden="true" />
-          <span>{label}</span>
+          <span className="truncate">{label}</span>
         </div>
       )}
     </div>

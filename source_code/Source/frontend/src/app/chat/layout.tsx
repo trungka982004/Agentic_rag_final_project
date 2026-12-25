@@ -5,10 +5,11 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { FileText, PanelLeftClose, PanelLeftOpen, Plus } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
+import type { WSConnectionStatus } from '@/hooks/useWebSocket';
 import { apiListSessions, apiCreateSession } from '@/services/api';
 import type { ChatSession } from '@/types';
 import { AppShell } from '@/components/layout/AppShell';
-import { Badge, Button, Skeleton, SkeletonText } from '@/components/ui';
+import { Badge, Button, Skeleton, SkeletonText, type BadgeVariant } from '@/components/ui';
 import Sidebar from '@/components/Sidebar';
 
 function ChatContentSkeleton() {
@@ -23,6 +24,31 @@ function ChatContentSkeleton() {
   );
 }
 
+function getStatusBadgeProps(
+  isLanding: boolean,
+  wsStatus: WSConnectionStatus
+): { variant: BadgeVariant; label: string } {
+  // Never show a fake green "Connected" badge on /chat landing page where no WS is open (U-07)
+  if (isLanding) {
+    return { variant: 'default', label: 'Ready' };
+  }
+  switch (wsStatus) {
+    case 'connected':
+      return { variant: 'success', label: 'Connected' };
+    case 'connecting':
+      return { variant: 'default', label: 'Connecting' };
+    case 'reconnecting':
+      return { variant: 'warning', label: 'Reconnecting' };
+    case 'not_found':
+      return { variant: 'danger', label: 'Not Found' };
+    case 'unauthorized':
+    case 'disconnected':
+    case 'idle':
+    default:
+      return { variant: 'danger', label: 'Offline' };
+  }
+}
+
 export default function ChatLayout({ children }: { children: React.ReactNode }) {
   const { user, loading, logout } = useAuth();
   const router = useRouter();
@@ -33,7 +59,7 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
   const [creating, setCreating] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
-  const [wsConnected, setWsConnected] = useState<boolean>(true);
+  const [wsStatus, setWsStatus] = useState<WSConnectionStatus>('idle');
 
   // Auth guard
   useEffect(() => {
@@ -66,6 +92,12 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
     setSessions((prev) => prev.filter((s) => s.id !== id));
   }, []);
 
+  const handleSessionRenamed = useCallback((id: string, title: string) => {
+    setSessions((prev) =>
+      prev.map((s) => (s.id === id ? { ...s, title } : s))
+    );
+  }, []);
+
   // Listen for session creation events triggered from child pages (e.g. /chat empty state)
   useEffect(() => {
     const onCreated = (e: Event) => {
@@ -78,19 +110,31 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
     return () => window.removeEventListener('chat-session-created', onCreated);
   }, [handleSessionCreated]);
 
-  // Listen for live WebSocket connection status from /chat/[session_id]
+  // Listen for live session title updates (WS title_updated + inline Sidebar rename, H-12)
+  useEffect(() => {
+    const onTitleUpdated = (e: Event) => {
+      const custom = e as CustomEvent<{ session_id?: string; title?: string }>;
+      if (custom.detail?.session_id && custom.detail?.title) {
+        handleSessionRenamed(custom.detail.session_id, custom.detail.title);
+      }
+    };
+    window.addEventListener('chat-session-title-updated', onTitleUpdated);
+    return () => window.removeEventListener('chat-session-title-updated', onTitleUpdated);
+  }, [handleSessionRenamed]);
+
+  // Listen for live WebSocket connection status from /chat/[session_id] (U-07)
   useEffect(() => {
     const onWsStatus = (e: Event) => {
-      const custom = e as CustomEvent<{ isConnected?: boolean }>;
-      if (typeof custom.detail?.isConnected === 'boolean') {
-        setWsConnected(custom.detail.isConnected);
+      const custom = e as CustomEvent<{ isConnected?: boolean; status?: WSConnectionStatus }>;
+      if (custom.detail?.status) {
+        setWsStatus(custom.detail.status);
+      } else if (typeof custom.detail?.isConnected === 'boolean') {
+        setWsStatus(custom.detail.isConnected ? 'connected' : 'reconnecting');
       }
     };
     window.addEventListener('chat-ws-status', onWsStatus);
     return () => window.removeEventListener('chat-ws-status', onWsStatus);
   }, []);
-
-  const isWsConnected = pathname === '/chat' ? true : wsConnected;
 
   const handleNewSession = useCallback(async () => {
     if (creating) return;
@@ -109,12 +153,12 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
   if (loading || !user) {
     return (
       <div className="flex h-dvh w-full bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-        <div className="hidden md:flex w-14 shrink-0 flex-col items-center gap-3 border-r border-[var(--border-default)] bg-[var(--bg-surface)] py-3">
+        <div className="hidden w-14 shrink-0 flex-col items-center gap-3 border-r border-[var(--border-default)] bg-[var(--bg-surface)] py-3 md:flex">
           <Skeleton width={36} height={36} rounded="md" />
           <Skeleton width={36} height={36} rounded="md" />
           <Skeleton width={36} height={36} rounded="md" />
         </div>
-        <div className="hidden md:flex w-[260px] shrink-0 flex-col gap-3 border-r border-[var(--border-default)] bg-[var(--bg-surface)] p-4">
+        <div className="hidden w-[260px] shrink-0 flex-col gap-3 border-r border-[var(--border-default)] bg-[var(--bg-surface)] p-4 md:flex">
           <Skeleton height={34} rounded="sm" />
           <Skeleton height={84} rounded="md" />
           <SkeletonText lines={5} />
@@ -130,11 +174,15 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
     );
   }
 
-  const currentSessionId = pathname.startsWith('/chat/') ? pathname.split('/chat/')[1] : undefined;
+  const isLanding = pathname === '/chat';
+  const currentSessionId = pathname.startsWith('/chat/')
+    ? pathname.split('/chat/')[1]?.split('/')[0]
+    : undefined;
   const activeSession = currentSessionId
     ? sessions.find((s) => s.id === currentSessionId)
     : undefined;
   const pageTitle = activeSession?.title || 'Research Chat';
+  const badgeProps = getStatusBadgeProps(isLanding, wsStatus);
 
   return (
     <AppShell
@@ -144,8 +192,8 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
       userEmail={user.email}
       onLogout={logout}
       statusBadge={
-        <Badge variant={isWsConnected ? 'success' : 'warning'} size="sm" dot>
-          {isWsConnected ? 'Connected' : 'Reconnecting'}
+        <Badge variant={badgeProps.variant} size="sm" dot>
+          {badgeProps.label}
         </Badge>
       }
       leftSlot={
@@ -157,7 +205,7 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
             aria-label={sidebarOpen ? 'Collapse sessions sidebar' : 'Expand sessions sidebar'}
             aria-expanded={sidebarOpen}
             title={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
-            className="hidden md:flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer"
+            className="hidden h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] md:flex cursor-pointer"
           >
             {sidebarOpen ? (
               <PanelLeftClose className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
@@ -172,7 +220,7 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
             onClick={() => setMobileSidebarOpen((prev) => !prev)}
             aria-label={mobileSidebarOpen ? 'Close sessions menu' : 'Open sessions menu'}
             aria-expanded={mobileSidebarOpen}
-            className="flex md:hidden h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer"
+            className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] md:hidden cursor-pointer"
           >
             {mobileSidebarOpen ? (
               <PanelLeftClose className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
@@ -196,7 +244,7 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
           </Button>
           <Link
             href="/studio"
-            className="hidden sm:inline-flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-xs font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)] hover:border-[var(--text-secondary)]"
+            className="hidden h-8 items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 text-xs font-medium text-[var(--text-primary)] transition-colors hover:border-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] sm:inline-flex"
           >
             <FileText className="h-3.5 w-3.5 text-[var(--secondary)]" strokeWidth={1.75} aria-hidden="true" />
             <span>Open Studio</span>
@@ -207,13 +255,14 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {/* Desktop Collapsible 260px Sidebar */}
         {sidebarOpen && (
-          <div className="hidden md:flex h-full shrink-0">
+          <div className="hidden h-full shrink-0 md:flex">
             <Sidebar
               sessions={sessions}
               user={user}
               onLogout={logout}
               onSessionCreated={handleSessionCreated}
               onSessionDeleted={handleSessionDeleted}
+              onSessionRenamed={handleSessionRenamed}
               isLoading={sessionsLoading}
             />
           </div>
@@ -234,6 +283,7 @@ export default function ChatLayout({ children }: { children: React.ReactNode }) 
                 onLogout={logout}
                 onSessionCreated={handleSessionCreated}
                 onSessionDeleted={handleSessionDeleted}
+                onSessionRenamed={handleSessionRenamed}
                 isLoading={sessionsLoading}
                 onClose={() => setMobileSidebarOpen(false)}
               />

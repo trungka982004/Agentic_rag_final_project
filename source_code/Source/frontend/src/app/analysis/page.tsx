@@ -1,8 +1,10 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import api from '@/services/api';
+import { useRouter } from 'next/navigation';
+import api, { extractApiError } from '@/services/api';
+import { useAuth } from '@/hooks/useAuth';
 import { AppShell } from '@/components/layout/AppShell';
 import {
   Badge,
@@ -25,6 +27,7 @@ import {
   Clock,
   Cpu,
   Layers,
+  Loader2,
   RefreshCw,
   Search,
   Sparkles,
@@ -86,6 +89,27 @@ function getMetricStatus(value: number, target: number): {
   return { label: 'Below Target', variant: 'danger' };
 }
 
+/**
+ * Split long baseline architecture names cleanly across 2 SVG lines (U-12: no ellipsis truncation).
+ */
+function wrapModelLabel(model: string): [string, string?] {
+  const trimmed = model.trim();
+  if (trimmed.length <= 15) return [trimmed];
+  const words = trimmed.split(/\s+/);
+  let line1 = '';
+  let line2 = '';
+  for (const w of words) {
+    if (!line1) {
+      line1 = w;
+    } else if ((line1 + ' ' + w).length <= 16 && !line2) {
+      line1 = `${line1} ${w}`;
+    } else {
+      line2 = line2 ? `${line2} ${w}` : w;
+    }
+  }
+  return line2 ? [line1, line2] : [line1];
+}
+
 interface BulletKpiCardProps {
   label: string;
   value: number;
@@ -105,7 +129,9 @@ function BulletKpiCard({ label, value, target, icon, accentColor }: BulletKpiCar
 
   const barWidth = safeVal * 200;
   const targetX = safeTarget * 200;
-  const targetAnchor = targetX > 170 ? 'end' : targetX < 30 ? 'start' : 'middle';
+  // U-12: Clamp label anchor away from edges so "Target 90%" never clips near 100%
+  const targetLabelX = Math.min(198, Math.max(2, targetX));
+  const targetAnchor = targetX >= 155 ? 'end' : targetX <= 45 ? 'start' : 'middle';
 
   return (
     <Card padding="md" className="flex flex-col justify-between gap-3">
@@ -136,8 +162,8 @@ function BulletKpiCard({ label, value, target, icon, accentColor }: BulletKpiCar
       {/* Pure responsive accessible SVG Bullet Chart */}
       <div className="w-full">
         <svg
-          viewBox="0 0 200 40"
-          className="w-full h-10 overflow-visible"
+          viewBox="0 0 200 42"
+          className="w-full h-11 overflow-visible"
           role="img"
           aria-label={`${label}: ${pct} percent versus ${targetPct} percent target (${status.label})`}
         >
@@ -145,7 +171,7 @@ function BulletKpiCard({ label, value, target, icon, accentColor }: BulletKpiCar
 
           {/* Target label positioned cleanly above the bar */}
           <text
-            x={targetX}
+            x={targetLabelX}
             y={9}
             fontSize="7.5"
             textAnchor={targetAnchor}
@@ -156,10 +182,10 @@ function BulletKpiCard({ label, value, target, icon, accentColor }: BulletKpiCar
             Target {targetPct}%
           </text>
 
-          {/* Qualitative background bands: poor (0-60%), satisfactory (60-85%), strong (85-100%) */}
+          {/* Qualitative background bands */}
           <rect
             x={0}
-            y={14}
+            y={15}
             width={120}
             height={12}
             rx={3}
@@ -168,7 +194,7 @@ function BulletKpiCard({ label, value, target, icon, accentColor }: BulletKpiCar
           />
           <rect
             x={120}
-            y={14}
+            y={15}
             width={50}
             height={12}
             fill="var(--bg-subtle)"
@@ -177,7 +203,7 @@ function BulletKpiCard({ label, value, target, icon, accentColor }: BulletKpiCar
           />
           <rect
             x={170}
-            y={14}
+            y={15}
             width={30}
             height={12}
             rx={3}
@@ -187,7 +213,7 @@ function BulletKpiCard({ label, value, target, icon, accentColor }: BulletKpiCar
           {/* Actual measure bar */}
           <rect
             x={0}
-            y={16.5}
+            y={17.5}
             width={Math.max(2, barWidth)}
             height={7}
             rx={2}
@@ -197,9 +223,9 @@ function BulletKpiCard({ label, value, target, icon, accentColor }: BulletKpiCar
           {/* Target marker line */}
           <line
             x1={targetX}
-            y1={12}
+            y1={13}
             x2={targetX}
-            y2={28}
+            y2={29}
             stroke="var(--text-primary)"
             strokeWidth={2}
             strokeLinecap="round"
@@ -208,7 +234,7 @@ function BulletKpiCard({ label, value, target, icon, accentColor }: BulletKpiCar
           {/* Direct scale tick labels below the bar */}
           <text
             x={0}
-            y={38}
+            y={40}
             fontSize="7"
             fill="var(--text-secondary)"
             className="font-mono tabular-nums"
@@ -217,7 +243,7 @@ function BulletKpiCard({ label, value, target, icon, accentColor }: BulletKpiCar
           </text>
           <text
             x={100}
-            y={38}
+            y={40}
             fontSize="7"
             textAnchor="middle"
             fill="var(--text-secondary)"
@@ -227,7 +253,7 @@ function BulletKpiCard({ label, value, target, icon, accentColor }: BulletKpiCar
           </text>
           <text
             x={200}
-            y={38}
+            y={40}
             fontSize="7"
             textAnchor="end"
             fill="var(--text-secondary)"
@@ -260,186 +286,201 @@ function BaselineGroupedBarChart({
     );
   }
 
-  const chartHeight = 250;
-  const padTop = 26;
-  const padBottom = 56;
-  const padLeft = 40;
-  const padRight = 18;
+  // U-12: Generous group width + 2-line wrapped X-axis labels so no label is truncated
+  const chartHeight = 274;
+  const padTop = 28;
+  const padBottom = 72;
+  const padLeft = 42;
+  const padRight = 22;
   const plotHeight = chartHeight - padTop - padBottom;
-  const groupWidth = 112;
-  const chartWidth = Math.max(540, padLeft + padRight + baselines.length * groupWidth);
+  const groupWidth = 142;
+  const chartWidth = Math.max(640, padLeft + padRight + baselines.length * groupWidth);
   const ticks = [0, 0.25, 0.5, 0.75, 1.0];
 
   const activeSeriesCount = (showFaithfulness ? 1 : 0) + (showRelevance ? 1 : 0);
-  const singleBarW = activeSeriesCount === 2 ? 26 : 38;
-  const barGap = 6;
+  const singleBarW = activeSeriesCount === 2 ? 28 : 40;
+  const barGap = 8;
 
   return (
-    <div className="w-full overflow-x-auto">
-      <svg
-        viewBox={`0 0 ${chartWidth} ${chartHeight}`}
-        className="w-full min-w-[540px] h-auto"
-        role="img"
-        aria-label="Grouped bar chart comparing Faithfulness and Answer Relevance across RAG baseline architectures"
-      >
-        <title>RAG Baseline Comparison: Faithfulness vs Answer Relevance</title>
+    <div className="space-y-1">
+      <div className="text-[11px] text-[var(--text-secondary)] lg:hidden text-right">
+        Swipe horizontally to inspect all architectures →
+      </div>
+      <div className="w-full overflow-x-auto pb-1">
+        <svg
+          viewBox={`0 0 ${chartWidth} ${chartHeight}`}
+          className="w-full min-w-[640px] h-auto"
+          role="img"
+          aria-label="Grouped bar chart comparing Faithfulness and Answer Relevance across RAG baseline architectures"
+        >
+          <title>RAG Baseline Comparison: Faithfulness vs Answer Relevance</title>
 
-        {/* Horizontal gridlines & Y-axis labels */}
-        {ticks.map((tick) => {
-          const y = padTop + plotHeight * (1 - tick);
-          return (
-            <g key={tick}>
-              <line
-                x1={padLeft}
-                y1={y}
-                x2={chartWidth - padRight}
-                y2={y}
-                stroke="var(--border-default)"
-                strokeDasharray={tick === 0 ? undefined : '3 3'}
-                strokeWidth={1}
-              />
-              <text
-                x={padLeft - 8}
-                y={y + 3.5}
-                textAnchor="end"
-                fontSize="10"
-                fill="var(--text-secondary)"
-                className="font-mono tabular-nums"
-              >
-                {tick.toFixed(2)}
-              </text>
-            </g>
-          );
-        })}
-
-        {/* Baseline groups */}
-        {baselines.map((row, idx) => {
-          const groupCenterX = padLeft + idx * groupWidth + groupWidth / 2;
-          const isOurs = row.model.toLowerCase().includes('ours');
-          const faithVal = clamp01(row.faithfulness);
-          const relVal = clamp01(row.relevance);
-
-          const faithH = faithVal * plotHeight;
-          const relH = relVal * plotHeight;
-          const baseY = padTop + plotHeight;
-
-          const totalBarsW =
-            activeSeriesCount === 2 ? singleBarW * 2 + barGap : singleBarW;
-          const startX = groupCenterX - totalBarsW / 2;
-
-          const shortLabel =
-            row.model.length > 16 ? `${row.model.slice(0, 15)}…` : row.model;
-
-          return (
-            <g key={row.model}>
-              {/* Highlight backdrop for Ours */}
-              {isOurs && (
-                <rect
-                  x={padLeft + idx * groupWidth + 8}
-                  y={padTop - 8}
-                  width={groupWidth - 16}
-                  height={plotHeight + 12}
-                  rx={6}
-                  fill="var(--primary-fixed)"
-                  fillOpacity={0.65}
-                  stroke="var(--primary)"
-                  strokeOpacity={0.35}
+          {/* Horizontal gridlines & Y-axis labels */}
+          {ticks.map((tick) => {
+            const y = padTop + plotHeight * (1 - tick);
+            return (
+              <g key={tick}>
+                <line
+                  x1={padLeft}
+                  y1={y}
+                  x2={chartWidth - padRight}
+                  y2={y}
+                  stroke="var(--border-default)"
+                  strokeDasharray={tick === 0 ? undefined : '3 3'}
                   strokeWidth={1}
                 />
-              )}
+                <text
+                  x={padLeft - 8}
+                  y={y + 3.5}
+                  textAnchor="end"
+                  fontSize="10"
+                  fill="var(--text-secondary)"
+                  className="font-mono tabular-nums"
+                >
+                  {tick.toFixed(2)}
+                </text>
+              </g>
+            );
+          })}
 
-              {/* Faithfulness bar */}
-              {showFaithfulness && (
-                <g>
+          {/* Baseline groups */}
+          {baselines.map((row, idx) => {
+            const groupCenterX = padLeft + idx * groupWidth + groupWidth / 2;
+            const isOurs = row.model.toLowerCase().includes('ours');
+            const faithVal = clamp01(row.faithfulness);
+            const relVal = clamp01(row.relevance);
+
+            const faithH = faithVal * plotHeight;
+            const relH = relVal * plotHeight;
+            const baseY = padTop + plotHeight;
+
+            const totalBarsW =
+              activeSeriesCount === 2 ? singleBarW * 2 + barGap : singleBarW;
+            const startX = groupCenterX - totalBarsW / 2;
+
+            const [line1, line2] = wrapModelLabel(row.model);
+
+            return (
+              <g key={row.model}>
+                {/* Highlight backdrop for Ours */}
+                {isOurs && (
                   <rect
-                    x={startX}
-                    y={baseY - faithH}
-                    width={singleBarW}
-                    height={Math.max(2, faithH)}
-                    rx={3}
-                    fill="var(--primary)"
-                  >
-                    <title>{`${row.model} — Faithfulness: ${row.faithfulness.toFixed(2)}`}</title>
-                  </rect>
-                  <text
-                    x={startX + singleBarW / 2}
-                    y={baseY - faithH - 5}
-                    textAnchor="middle"
-                    fontSize="9.5"
-                    fontWeight={600}
-                    fill="var(--text-primary)"
-                    className="font-mono tabular-nums"
-                  >
-                    {row.faithfulness.toFixed(2)}
-                  </text>
-                </g>
-              )}
+                    x={padLeft + idx * groupWidth + 8}
+                    y={padTop - 8}
+                    width={groupWidth - 16}
+                    height={plotHeight + 12}
+                    rx={6}
+                    fill="var(--primary-fixed)"
+                    fillOpacity={0.65}
+                    stroke="var(--primary)"
+                    strokeOpacity={0.35}
+                    strokeWidth={1}
+                  />
+                )}
 
-              {/* Answer Relevance bar */}
-              {showRelevance && (
-                <g>
-                  <rect
-                    x={showFaithfulness ? startX + singleBarW + barGap : startX}
-                    y={baseY - relH}
-                    width={singleBarW}
-                    height={Math.max(2, relH)}
-                    rx={3}
-                    fill="var(--secondary)"
-                  >
-                    <title>{`${row.model} — Answer Relevance: ${row.relevance.toFixed(2)}`}</title>
-                  </rect>
-                  <text
-                    x={
-                      (showFaithfulness ? startX + singleBarW + barGap : startX) +
-                      singleBarW / 2
-                    }
-                    y={baseY - relH - 5}
-                    textAnchor="middle"
-                    fontSize="9.5"
-                    fontWeight={600}
-                    fill="var(--text-primary)"
-                    className="font-mono tabular-nums"
-                  >
-                    {row.relevance.toFixed(2)}
-                  </text>
-                </g>
-              )}
+                {/* Faithfulness bar */}
+                {showFaithfulness && (
+                  <g>
+                    <rect
+                      x={startX}
+                      y={baseY - faithH}
+                      width={singleBarW}
+                      height={Math.max(2, faithH)}
+                      rx={3}
+                      fill="var(--primary)"
+                    >
+                      <title>{`${row.model} — Faithfulness: ${row.faithfulness.toFixed(2)}`}</title>
+                    </rect>
+                    <text
+                      x={startX + singleBarW / 2}
+                      y={baseY - faithH - 5}
+                      textAnchor="middle"
+                      fontSize="9.5"
+                      fontWeight={600}
+                      fill="var(--text-primary)"
+                      className="font-mono tabular-nums"
+                    >
+                      {row.faithfulness.toFixed(2)}
+                    </text>
+                  </g>
+                )}
 
-              {/* X-axis label */}
-              <text
-                x={groupCenterX}
-                y={baseY + 18}
-                textAnchor="middle"
-                fontSize="10"
-                fontWeight={isOurs ? 700 : 500}
-                fill={isOurs ? 'var(--primary)' : 'var(--text-secondary)'}
-              >
-                {shortLabel}
-              </text>
-              {isOurs && (
+                {/* Answer Relevance bar */}
+                {showRelevance && (
+                  <g>
+                    <rect
+                      x={showFaithfulness ? startX + singleBarW + barGap : startX}
+                      y={baseY - relH}
+                      width={singleBarW}
+                      height={Math.max(2, relH)}
+                      rx={3}
+                      fill="var(--secondary)"
+                    >
+                      <title>{`${row.model} — Answer Relevance: ${row.relevance.toFixed(2)}`}</title>
+                    </rect>
+                    <text
+                      x={
+                        (showFaithfulness ? startX + singleBarW + barGap : startX) +
+                        singleBarW / 2
+                      }
+                      y={baseY - relH - 5}
+                      textAnchor="middle"
+                      fontSize="9.5"
+                      fontWeight={600}
+                      fill="var(--text-primary)"
+                      className="font-mono tabular-nums"
+                    >
+                      {row.relevance.toFixed(2)}
+                    </text>
+                  </g>
+                )}
+
+                {/* Full multi-line X-axis label (no truncation) */}
                 <text
                   x={groupCenterX}
-                  y={baseY + 32}
+                  y={baseY + 18}
                   textAnchor="middle"
-                  fontSize="9"
-                  fontWeight={700}
-                  fill="var(--secondary)"
+                  fontSize="10"
+                  fontWeight={isOurs ? 700 : 500}
+                  fill={isOurs ? 'var(--primary)' : 'var(--text-secondary)'}
                 >
-                  ★ OURS
+                  <tspan x={groupCenterX} dy={0}>
+                    {line1}
+                  </tspan>
+                  {line2 && (
+                    <tspan x={groupCenterX} dy={13}>
+                      {line2}
+                    </tspan>
+                  )}
                 </text>
-              )}
-            </g>
-          );
-        })}
-      </svg>
+                {isOurs && (
+                  <text
+                    x={groupCenterX}
+                    y={baseY + (line2 ? 46 : 34)}
+                    textAnchor="middle"
+                    fontSize="9"
+                    fontWeight={700}
+                    fill="var(--secondary)"
+                  >
+                    ★ LIVE RUN
+                  </text>
+                )}
+              </g>
+            );
+          })}
+        </svg>
+      </div>
     </div>
   );
 }
 
 export default function AnalysisBenchmarksPage() {
+  const { user, loading: authLoading, authError, logout, refetch } = useAuth();
+  const router = useRouter();
+
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [isAuthError, setIsAuthError] = useState(false);
   const [summary, setSummary] = useState<BenchmarkSummary | null>(null);
   const [baselines, setBaselines] = useState<BaselineRow[]>([]);
   const [samples, setSamples] = useState<EvalSample[]>([]);
@@ -456,51 +497,76 @@ export default function AnalysisBenchmarksPage() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
 
-  const loadBenchmarks = () => {
+  // M-04: Auth guard — redirect unauthenticated users before firing protected API calls
+  useEffect(() => {
+    if (!authLoading && !user && !authError) {
+      router.replace('/login');
+    }
+  }, [authLoading, user, authError, router]);
+
+  const applyBenchmarkPayload = useCallback((data: {
+    summary?: BenchmarkSummary | null;
+    baselines?: BaselineRow[];
+    samples?: EvalSample[];
+  }) => {
+    const liveSummary: BenchmarkSummary | null = data.summary || null;
+    const rawBaselines: BaselineRow[] = Array.isArray(data.baselines) ? data.baselines : [];
+    const rawSamples: EvalSample[] = Array.isArray(data.samples) ? data.samples : [];
+
+    // H-20: Always keep "Proposed Agentic RAG (Ours)" synchronized with live KPI summary
+    const syncedBaselines =
+      liveSummary && liveSummary.total_cases > 0
+        ? rawBaselines.map((row) =>
+            row.model.toLowerCase().includes('ours')
+              ? {
+                  ...row,
+                  relevance: Number(liveSummary.avg_answer_relevance.toFixed(4)),
+                  faithfulness: Number(liveSummary.avg_faithfulness.toFixed(4)),
+                  context_precision: Number(liveSummary.avg_context_precision.toFixed(4)),
+                  context_recall: Number(liveSummary.avg_context_recall.toFixed(4)),
+                  latency_s: Number(liveSummary.avg_latency_seconds.toFixed(2)),
+                }
+              : row
+          )
+        : rawBaselines;
+
+    setSummary(liveSummary);
+    setBaselines(syncedBaselines);
+    setSamples(rawSamples);
+    setPage(1);
+  }, []);
+
+  const loadBenchmarks = useCallback(async () => {
+    if (!user) return;
     setLoading(true);
     setError(null);
-    setIsAuthError(false);
-
-    api
-      .get('/api/analysis/benchmarks?limit=50')
-      .then((res) => {
-        if (!res.data) return;
-        setSummary(res.data.summary || null);
-        setBaselines(Array.isArray(res.data.baselines) ? res.data.baselines : []);
-        setSamples(Array.isArray(res.data.samples) ? res.data.samples : []);
-      })
-      .catch((err) => {
-        const status = err?.response?.status;
-        if (status === 401) {
-          setIsAuthError(true);
-          setError('Please sign in to view RAG benchmark analytics.');
-        } else {
-          setError('Unable to load benchmark results from backend.');
-        }
-      })
-      .finally(() => {
-        setLoading(false);
-      });
-  };
+    try {
+      // H-20: Request full benchmark dataset (up to 500 cases) so all cases are browsable
+      const res = await api.get('/api/analysis/benchmarks?limit=500');
+      if (res.data) {
+        applyBenchmarkPayload(res.data);
+      }
+    } catch (err) {
+      setError(extractApiError(err, 'Unable to load benchmark results from backend.'));
+    } finally {
+      setLoading(false);
+    }
+  }, [user, applyBenchmarkPayload]);
 
   useEffect(() => {
+    if (!user) return;
     let active = true;
     api
-      .get('/api/analysis/benchmarks?limit=50')
+      .get('/api/analysis/benchmarks?limit=500')
       .then((res) => {
-        if (!active || !res.data) return;
-        setSummary(res.data.summary || null);
-        setBaselines(Array.isArray(res.data.baselines) ? res.data.baselines : []);
-        setSamples(Array.isArray(res.data.samples) ? res.data.samples : []);
+        if (active && res.data) {
+          applyBenchmarkPayload(res.data);
+          setError(null);
+        }
       })
       .catch((err) => {
-        if (!active) return;
-        const status = err?.response?.status;
-        if (status === 401) {
-          setIsAuthError(true);
-          setError('Please sign in to view RAG benchmark analytics.');
-        } else {
-          setError('Unable to load benchmark results from backend.');
+        if (active) {
+          setError(extractApiError(err, 'Unable to load benchmark results from backend.'));
         }
       })
       .finally(() => {
@@ -509,7 +575,35 @@ export default function AnalysisBenchmarksPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [user, applyBenchmarkPayload]);
+
+  const handleLoadMoreCases = async () => {
+    if (!summary || samples.length >= summary.total_cases || loadingMore) return;
+    setLoadingMore(true);
+    try {
+      const res = await api.get(
+        `/api/analysis/benchmarks?limit=100&offset=${samples.length}`
+      );
+      const nextChunk: EvalSample[] = Array.isArray(res.data?.samples) ? res.data.samples : [];
+      if (nextChunk.length > 0) {
+        setSamples((prev) => {
+          const seen = new Set(prev.map((s) => s.test_case_id));
+          const merged = [...prev];
+          for (const item of nextChunk) {
+            if (!seen.has(item.test_case_id)) {
+              seen.add(item.test_case_id);
+              merged.push(item);
+            }
+          }
+          return merged;
+        });
+      }
+    } catch (err) {
+      setError(extractApiError(err, 'Unable to load additional benchmark cases.'));
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const handleSort = (key: BaselineSortKey) => {
     if (sortKey === key) {
@@ -562,11 +656,45 @@ export default function AnalysisBenchmarksPage() {
     }
   };
 
+  if (authLoading) {
+    return (
+      <div className="flex h-dvh w-full items-center justify-center gap-2.5 bg-[var(--bg-canvas)] text-sm text-[var(--text-secondary)]">
+        <Loader2 className="h-4 w-4 animate-spin text-[var(--primary)]" strokeWidth={1.75} aria-hidden="true" />
+        <span>Loading workspace...</span>
+      </div>
+    );
+  }
+
+  if (!user && authError) {
+    return (
+      <div className="flex h-dvh w-full flex-col items-center justify-center gap-3 bg-[var(--bg-canvas)] px-4 text-center">
+        <AlertCircle className="h-6 w-6 text-[var(--status-danger)]" strokeWidth={1.75} aria-hidden="true" />
+        <p className="text-sm text-[var(--text-primary)]">{authError}</p>
+        <Button variant="primary" size="sm" onClick={() => void refetch()}>
+          Retry Connection
+        </Button>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="flex h-dvh w-full items-center justify-center gap-2.5 bg-[var(--bg-canvas)] text-sm text-[var(--text-secondary)]">
+        <Loader2 className="h-4 w-4 animate-spin text-[var(--primary)]" strokeWidth={1.75} aria-hidden="true" />
+        <span>Redirecting to sign in...</span>
+      </div>
+    );
+  }
+
+  const hasMoreCasesOnServer = summary ? samples.length < summary.total_cases : false;
+
   return (
     <AppShell
       fullBleed={false}
       title="RAG Benchmark Analytics"
       subtitle="SOTA Evaluation & Per-Query Trace"
+      userEmail={user.email}
+      onLogout={logout}
       statusBadge={
         summary ? (
           <Badge variant="secondary" dot>
@@ -579,7 +707,7 @@ export default function AnalysisBenchmarksPage() {
           <Button
             variant="outline"
             size="sm"
-            onClick={loadBenchmarks}
+            onClick={() => void loadBenchmarks()}
             loading={loading}
             leftIcon={<RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />}
           >
@@ -627,24 +755,14 @@ export default function AnalysisBenchmarksPage() {
                 <AlertCircle className="h-5 w-5 shrink-0 text-[var(--status-danger)]" strokeWidth={1.75} aria-hidden="true" />
                 <div>
                   <h2 className="text-sm font-semibold text-[var(--status-danger)]">
-                    {isAuthError ? 'Authentication Required' : 'Benchmark Data Unavailable'}
+                    Benchmark Data Unavailable
                   </h2>
                   <p className="text-xs text-[var(--text-primary)] mt-0.5">{error}</p>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                {isAuthError ? (
-                  <Link href="/login">
-                    <Button variant="primary" size="sm">
-                      Sign In
-                    </Button>
-                  </Link>
-                ) : (
-                  <Button variant="outline" size="sm" onClick={loadBenchmarks}>
-                    Retry
-                  </Button>
-                )}
-              </div>
+              <Button variant="outline" size="sm" onClick={() => void loadBenchmarks()}>
+                Retry
+              </Button>
             </div>
           </Card>
         )}
@@ -731,7 +849,7 @@ export default function AnalysisBenchmarksPage() {
                 <div>
                   <CardTitle>Quantitative Comparison Against SOTA Baselines</CardTitle>
                   <CardDescription>
-                    Faithfulness vs Answer Relevance across architectures (Qwen2.5 7B evaluation suite). Toggle series or sort columns below.
+                    Proposed Agentic RAG (Ours) metrics are synchronized directly with your live evaluation run ({summary.total_cases} queries) alongside reference baselines.
                   </CardDescription>
                 </div>
 
@@ -783,123 +901,128 @@ export default function AnalysisBenchmarksPage() {
                 </div>
               </CardHeader>
 
-              <CardContent className="space-y-6">
+              <CardContent className="space-y-4">
                 <BaselineGroupedBarChart
                   baselines={sortedBaselines}
                   showFaithfulness={showFaithfulness}
                   showRelevance={showRelevance}
                 />
 
-                {/* Sortable Data Table Fallback */}
-                <div className="overflow-x-auto rounded-[var(--radius-sm)] border border-[var(--border-default)]">
-                  <table className="w-full text-xs text-left border-collapse">
-                    <thead>
-                      <tr className="bg-[var(--bg-subtle)] border-b border-[var(--border-default)] text-[var(--text-secondary)]">
-                        {(
-                          [
-                            { key: 'model', label: 'Architecture', align: 'left' },
-                            { key: 'relevance', label: 'Relevance', align: 'right' },
-                            { key: 'faithfulness', label: 'Faithfulness', align: 'right' },
-                            { key: 'context_precision', label: 'Precision', align: 'right' },
-                            { key: 'context_recall', label: 'Recall', align: 'right' },
-                            { key: 'latency_s', label: 'Latency (s)', align: 'right' },
-                            { key: 'cost_per_1k', label: 'Cost ($/1k)', align: 'right' },
-                          ] as const
-                        ).map((col) => {
-                          const isSorted = sortKey === col.key;
-                          return (
-                            <th
-                              key={col.key}
-                              aria-sort={
-                                isSorted
-                                  ? sortDir === 'asc'
-                                    ? 'ascending'
-                                    : 'descending'
-                                  : 'none'
-                              }
-                              className={[
-                                'px-3 py-2.5 font-semibold uppercase tracking-[0.05em] whitespace-nowrap',
-                                col.align === 'right' ? 'text-right' : 'text-left',
-                              ].join(' ')}
-                            >
-                              <button
-                                type="button"
-                                onClick={() => handleSort(col.key)}
+                {/* U-12: Narrow viewport scroll hint */}
+                <div className="space-y-1">
+                  <div className="text-[11px] text-[var(--text-secondary)] lg:hidden text-right">
+                    Scroll horizontally to view all metrics →
+                  </div>
+                  <div className="overflow-x-auto rounded-[var(--radius-sm)] border border-[var(--border-default)]">
+                    <table className="w-full min-w-[640px] text-xs text-left border-collapse">
+                      <thead>
+                        <tr className="bg-[var(--bg-subtle)] border-b border-[var(--border-default)] text-[var(--text-secondary)]">
+                          {(
+                            [
+                              { key: 'model', label: 'Architecture', align: 'left' },
+                              { key: 'relevance', label: 'Relevance', align: 'right' },
+                              { key: 'faithfulness', label: 'Faithfulness', align: 'right' },
+                              { key: 'context_precision', label: 'Precision', align: 'right' },
+                              { key: 'context_recall', label: 'Recall', align: 'right' },
+                              { key: 'latency_s', label: 'Latency (s)', align: 'right' },
+                              { key: 'cost_per_1k', label: 'Cost ($/1k)', align: 'right' },
+                            ] as const
+                          ).map((col) => {
+                            const isSorted = sortKey === col.key;
+                            return (
+                              <th
+                                key={col.key}
+                                aria-sort={
+                                  isSorted
+                                    ? sortDir === 'asc'
+                                      ? 'ascending'
+                                      : 'descending'
+                                    : 'none'
+                                }
                                 className={[
-                                  'inline-flex items-center gap-1 cursor-pointer hover:text-[var(--text-primary)] transition-colors',
-                                  'focus-visible:outline-none focus-visible:underline',
-                                  isSorted ? 'text-[var(--primary)]' : '',
+                                  'px-3 py-2.5 font-semibold uppercase tracking-[0.05em] whitespace-nowrap',
+                                  col.align === 'right' ? 'text-right' : 'text-left',
                                 ].join(' ')}
                               >
-                                <span>{col.label}</span>
-                                <ArrowUpDown className="h-3 w-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                              </button>
-                            </th>
+                                <button
+                                  type="button"
+                                  onClick={() => handleSort(col.key)}
+                                  className={[
+                                    'inline-flex items-center gap-1 cursor-pointer hover:text-[var(--text-primary)] transition-colors',
+                                    'focus-visible:outline-none focus-visible:underline',
+                                    isSorted ? 'text-[var(--primary)]' : '',
+                                  ].join(' ')}
+                                >
+                                  <span>{col.label}</span>
+                                  <ArrowUpDown className="h-3 w-3 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                                </button>
+                              </th>
+                            );
+                          })}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[var(--border-default)]">
+                        {sortedBaselines.map((b) => {
+                          const isOurs = b.model.toLowerCase().includes('ours');
+                          return (
+                            <tr
+                              key={b.model}
+                              className={
+                                isOurs
+                                  ? 'bg-[var(--primary-fixed)]/60 font-semibold text-[var(--text-primary)]'
+                                  : 'hover:bg-[var(--bg-subtle)]/60 transition-colors'
+                              }
+                            >
+                              <td className="px-3 py-2.5 whitespace-nowrap">
+                                <div className="flex items-center gap-2">
+                                  <span>{b.model}</span>
+                                  {isOurs && (
+                                    <Badge variant="secondary" size="sm">
+                                      Live
+                                    </Badge>
+                                  )}
+                                </div>
+                              </td>
+                              <td className="px-3 py-2.5 text-right font-mono tabular-nums">
+                                {b.relevance.toFixed(2)}
+                              </td>
+                              <td className="px-3 py-2.5 text-right font-mono tabular-nums">
+                                {b.faithfulness.toFixed(2)}
+                              </td>
+                              <td className="px-3 py-2.5 text-right font-mono tabular-nums">
+                                {b.context_precision.toFixed(2)}
+                              </td>
+                              <td className="px-3 py-2.5 text-right font-mono tabular-nums">
+                                {b.context_recall.toFixed(2)}
+                              </td>
+                              <td className="px-3 py-2.5 text-right font-mono tabular-nums">
+                                {b.latency_s.toFixed(2)}
+                              </td>
+                              <td className="px-3 py-2.5 text-right font-mono tabular-nums">
+                                ${b.cost_per_1k.toFixed(2)}
+                              </td>
+                            </tr>
                           );
                         })}
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[var(--border-default)]">
-                      {sortedBaselines.map((b) => {
-                        const isOurs = b.model.toLowerCase().includes('ours');
-                        return (
-                          <tr
-                            key={b.model}
-                            className={
-                              isOurs
-                                ? 'bg-[var(--primary-fixed)]/60 font-semibold text-[var(--text-primary)]'
-                                : 'hover:bg-[var(--bg-subtle)]/60 transition-colors'
-                            }
-                          >
-                            <td className="px-3 py-2.5 whitespace-nowrap">
-                              <div className="flex items-center gap-2">
-                                <span>{b.model}</span>
-                                {isOurs && (
-                                  <Badge variant="secondary" size="sm">
-                                    Ours
-                                  </Badge>
-                                )}
-                              </div>
-                            </td>
-                            <td className="px-3 py-2.5 text-right font-mono tabular-nums">
-                              {b.relevance.toFixed(2)}
-                            </td>
-                            <td className="px-3 py-2.5 text-right font-mono tabular-nums">
-                              {b.faithfulness.toFixed(2)}
-                            </td>
-                            <td className="px-3 py-2.5 text-right font-mono tabular-nums">
-                              {b.context_precision.toFixed(2)}
-                            </td>
-                            <td className="px-3 py-2.5 text-right font-mono tabular-nums">
-                              {b.context_recall.toFixed(2)}
-                            </td>
-                            <td className="px-3 py-2.5 text-right font-mono tabular-nums">
-                              {b.latency_s.toFixed(2)}
-                            </td>
-                            <td className="px-3 py-2.5 text-right font-mono tabular-nums">
-                              ${b.cost_per_1k.toFixed(2)}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               </CardContent>
             </Card>
 
-            {/* Per-Query Evaluation Samples with Search + Pagination */}
+            {/* Per-Query Evaluation Samples with Search + Pagination across all 500 cases */}
             <Card padding="md">
               <CardHeader className="sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div>
-                  <CardTitle className="flex items-center gap-2">
+                  <CardTitle className="flex flex-wrap items-center gap-2">
                     <span>Per-Query Evaluation Trace</span>
                     <Badge variant="default" size="sm" className="font-mono tabular-nums">
-                      {filteredSamples.length} / {samples.length}
+                      {filteredSamples.length} / {summary.total_cases}
                     </Badge>
                   </CardTitle>
                   <CardDescription>
-                    Inspect individual test cases with retrieval precision, recall, faithfulness, relevance, and agent loop count.
+                    Inspect individual benchmark cases with retrieval precision, recall, faithfulness, relevance, and agent loop count.
                   </CardDescription>
                 </div>
 
@@ -919,8 +1042,11 @@ export default function AnalysisBenchmarksPage() {
               </CardHeader>
 
               <CardContent className="space-y-4">
+                <div className="text-[11px] text-[var(--text-secondary)] lg:hidden text-right">
+                  Scroll horizontally to view all trace columns →
+                </div>
                 <div className="overflow-x-auto rounded-[var(--radius-sm)] border border-[var(--border-default)]">
-                  <table className="w-full text-xs text-left border-collapse">
+                  <table className="w-full min-w-[680px] text-xs text-left border-collapse">
                     <thead>
                       <tr className="bg-[var(--bg-subtle)] border-b border-[var(--border-default)] text-[var(--text-secondary)]">
                         <th className="px-3 py-2.5 font-semibold uppercase tracking-[0.05em] whitespace-nowrap">
@@ -1006,16 +1132,27 @@ export default function AnalysisBenchmarksPage() {
                   </table>
                 </div>
 
-                {/* Pagination Bar */}
+                {/* Pagination + Load More Bar */}
                 {filteredSamples.length > 0 && (
                   <div className="flex flex-wrap items-center justify-between gap-3 pt-1 text-xs text-[var(--text-secondary)]">
                     <span className="font-mono tabular-nums">
                       Showing {(currentPage - 1) * ROWS_PER_PAGE + 1}–
                       {Math.min(currentPage * ROWS_PER_PAGE, filteredSamples.length)} of{' '}
-                      {filteredSamples.length} queries
+                      {filteredSamples.length} loaded queries
+                      {hasMoreCasesOnServer && ` (${summary.total_cases} total)`}
                     </span>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {hasMoreCasesOnServer && (
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          loading={loadingMore}
+                          onClick={() => void handleLoadMoreCases()}
+                        >
+                          Load More Cases
+                        </Button>
+                      )}
                       <Button
                         variant="outline"
                         size="sm"

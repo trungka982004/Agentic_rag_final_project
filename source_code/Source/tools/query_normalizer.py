@@ -54,14 +54,163 @@ for _base, *_accents in _TONE_DATA:
 
 # ─── VNI token decoder ────────────────────────────────────────────────────────
 
+# Valid Vietnamese syllable structure (ASCII letters only, after stripping VNI digits)
+_VIET_SYLLABLE_RE = re.compile(
+    r"^(?:ngh|ng|nh|ch|gh|gi|kh|ph|qu|th|tr|[bcdghklmnpqrstvx])?"
+    r"[aeiouy]{1,3}"
+    r"(?:ng|nh|ch|[cmnpt])?$"
+)
+
+# Common chemical formulas, model/version identifiers, and technical tokens that
+# must NEVER be decoded by VNI even when written in lowercase.
+_NON_VNI_TECH_TOKENS = frozenset({
+    "co2", "h2o", "o2", "n2", "o3", "h2", "no2", "so2", "ch4", "nh3", "co3", "po4",
+    "h2so4", "c2h5oh", "nacl", "fe2o3", "na2co3", "ca2", "mg2", "he4", "c14", "u235",
+    "gpt2", "gpt3", "gpt4", "gpt4o", "llama2", "llama3", "resnet18", "resnet34",
+    "resnet50", "resnet101", "resnet152", "vgg16", "vgg19", "bert", "t5", "v1", "v2",
+    "v3", "v4", "v5", "covid19", "sars2", "python2", "python3", "http2", "http3",
+    "mp3", "mp4", "h264", "h265", "utf8", "utf16", "sha256", "md5", "base64",
+    "l1", "l2", "f1", "a1", "a2", "a3", "a4", "b1", "b2", "b6", "b12", "c1", "c2",
+    "d1", "d2", "d3", "s3", "ec2", "k8s", "3d", "2d", "4k", "5g", "6g",
+})
+
+# Unambiguous English function/academic words used to prevent running Vietnamese
+# VNI / LLM spellcheck on English queries.
+_ENGLISH_COMMON_WORDS = frozenset({
+    "the", "is", "are", "was", "were", "what", "how", "why", "when", "where",
+    "which", "who", "whom", "whose", "explain", "describe", "compare", "solve",
+    "calculate", "compute", "define", "prove", "derive", "analyze", "analyse",
+    "between", "with", "from", "into", "about", "above", "below", "under", "over",
+    "this", "that", "these", "those", "and", "for", "does", "did", "can", "could",
+    "would", "should", "will", "shall", "have", "has", "had", "been", "being",
+    "their", "there", "they", "them", "its", "not", "but", "then", "than", "also",
+    "more", "most", "using", "used", "based", "method", "model", "models",
+    "mechanism", "architecture", "algorithm", "function", "equation", "differential",
+    "integral", "derivative", "system", "network", "learning", "deep", "machine",
+    "transformer", "attention", "analysis", "emissions", "molecule", "vaccine",
+    "code", "versus", "vs", "paper", "study", "research", "results", "data",
+    "quantum", "gravity", "gravitational", "circuit", "transistor", "mitosis",
+    "antibiotic", "litigation", "arbitration", "inflation", "credit", "limit",
+    "convergent", "sequence", "drip", "irrigation", "crop", "yield",
+})
+
+# High-confidence accentless Vietnamese words (excluding words that are also common English words)
+_VIET_UNAMBIGUOUS_WORDS = frozenset({
+    "cua", "cho", "voi", "nhung", "cac", "duoc", "khong", "trong", "ngoai", "giua",
+    "nhu", "nao", "giai", "thich", "dinh", "luat", "bao", "toan", "nang", "luong",
+    "vat", "toan", "hoc", "hoa", "sinh", "dien", "tu", "tinh", "thuat", "mang",
+    "sau", "ban", "chi", "tiet", "tom", "tat", "sanh", "phan", "tich", "ung",
+    "dung", "nguyen", "hoat", "dong", "cau", "truc", "hinh", "phuong", "phap",
+    "ket", "qua", "tai", "sao", "khi", "thi", "roi", "hoac", "nhieu", "hon",
+    "nhat", "moi", "biet", "hieu", "lam", "xem", "tim", "kiem", "tra", "loi",
+    "hoi", "bai", "lieu", "chuong", "trinh", "thong", "cong", "nghe", "khoa",
+    "kinh", "luat", "nong", "nghiep", "benh", "thuoc", "dieu", "tri", "cay",
+    "trong", "viet", "nam", "tieng", "nguoi", "mach", "dan", "dao", "ham",
+    "nhiet", "quang", "truong", "nhan", "vu", "tru", "bien", "doi", "xac", "suat",
+    "ke", "ngon", "ngu", "nhien", "giac", "tue", "tao", "khoan", "phai", "khong",
+    "hay", "gi", "nhe", "voi", "cung", "chua", "dang", "se", "da", "bi", "de",
+})
+
+_ENGLISH_SUFFIX_RE = re.compile(
+    r"(?:tion|sion|ment|ness|able|ible|ious|eous|ical|ized|izing|ated|ship|hood|"
+    r"less|self|logy|graphy|ics|ing|ed)$"
+)
+
+
+def _strip_edge_punct(token: str) -> Tuple[str, str, str]:
+    """Splits a token into (leading_punct, core, trailing_punct)."""
+    m = re.match(r"^([^\w]*)(\w[\w\-./]*|\w)?([^\w]*)$", token, flags=re.UNICODE)
+    if not m or not m.group(2):
+        return "", token, ""
+    return m.group(1), m.group(2), m.group(3)
+
+
 def _is_vni_token(token: str) -> bool:
     """
-    Returns True if token looks like VNI-encoded Vietnamese.
-    Condition: contains Latin letters and digits 1-9 (not pure numbers).
+    Returns True ONLY if token genuinely looks like a VNI-encoded Vietnamese syllable.
+    Rejects English words, chemical/math formulas (CO2, H2O, 2x, dy/dx), and model
+    identifiers (GPT4, Llama3, ResNet50, COVID19, Python3).
     """
-    has_letter = bool(re.search(r'[a-zA-Z]', token))
-    has_vni_digit = bool(re.search(r'[1-9]', token))
-    return has_letter and has_vni_digit
+    _, core, _ = _strip_edge_punct(token)
+    if not core:
+        return False
+
+    # Must be strictly ASCII letters + digits (no '/', '-', '_', '=', '^', etc.)
+    if not re.fullmatch(r"[A-Za-z0-9]+", core):
+        return False
+
+    # VNI syllables never start with a digit (rejects '2x', '3D', '100ms')
+    if core[0].isdigit():
+        return False
+
+    # VNI never uses digit '0' (rejects 'ResNet50', 'UTF8' handled below, 'C10')
+    if "0" in core:
+        return False
+
+    # Must contain both letters and VNI digits 1-9
+    letters = re.sub(r"\d+", "", core)
+    digits = re.findall(r"[1-9]", core)
+    if not letters or not digits:
+        return False
+
+    # Reject ALL-CAPS / CamelCase / internal uppercase (CO2, H2O, GPT4, ResNet50, COVID19)
+    # Valid VNI is either all lowercase or Sentence-Initial Capitalized (first char upper only).
+    if any(ch.isupper() for ch in letters[1:]):
+        return False
+    if len(letters) == 1 and letters.isupper():
+        return False
+
+    # Reject known chemical formulas, models, and technical version tokens
+    core_lower = core.lower()
+    if core_lower in _NON_VNI_TECH_TOKENS:
+        return False
+
+    # Vietnamese alphabet does not contain f, j, w, z
+    letters_lower = letters.lower()
+    if re.search(r"[fjwz]", letters_lower):
+        return False
+
+    # Special case: 'd9' / 'D9' -> 'đ' / 'Đ'
+    if letters_lower == "d":
+        return all(d == "9" for d in digits)
+
+    # Letters must form a valid Vietnamese syllable phonotactically
+    # (rejects 'Python3'->'python', 'Llama3'->'llama', 'ResNet50'->'resnet', 'GPT4'->'gpt')
+    if not _VIET_SYLLABLE_RE.fullmatch(letters_lower):
+        return False
+
+    # Every VNI modifier digit present must have a valid preceding target character
+    has_applicable_digit = False
+    for idx, ch in enumerate(core):
+        if not ch.isdigit():
+            continue
+        prefix_lower = core[:idx].lower()
+        if ch == "6" and any(v in prefix_lower for v in "aeo"):
+            has_applicable_digit = True
+        elif ch == "7" and any(v in prefix_lower for v in "ou"):
+            has_applicable_digit = True
+        elif ch == "8" and "a" in prefix_lower:
+            has_applicable_digit = True
+        elif ch == "9" and "d" in prefix_lower:
+            has_applicable_digit = True
+        elif ch in "12345" and any(v in prefix_lower for v in "aeiouy"):
+            has_applicable_digit = True
+        else:
+            # A digit that cannot apply to any preceding Vietnamese char (e.g. 'h2o' or 'x2')
+            # Wait: allow repeated tone/modifier typos like 'tiet611' or 'kho7a7n5' if at least
+            # one vowel/d exists in prefix, otherwise reject.
+            if not any(v in prefix_lower for v in "aeiouyd"):
+                return False
+
+    if not has_applicable_digit:
+        return False
+
+    # Guard against short ambiguous 1-vowel + 1-digit codes (like 'a1', 'e2', 'o2', 'c2')
+    # unless it's a clear Vietnamese modifier (6/7/8/9) or multi-digit VNI (e.g. 'a61', 'o75')
+    if len(letters_lower) <= 2 and len(digits) == 1 and digits[0] in "12345":
+        return False
+
+    return True
 
 
 def _decode_vni_token(token: str) -> str:
@@ -78,10 +227,11 @@ def _decode_vni_token(token: str) -> str:
     if not _is_vni_token(token):
         return token
 
+    lead, core, trail = _strip_edge_punct(token)
     output: list[str] = []
     tone_applied = False  # Each syllable can receive at most 1 tone mark
 
-    for ch in token:
+    for ch in core:
         if not ch.isdigit():
             output.append(ch)
             continue
@@ -129,18 +279,47 @@ def _decode_vni_token(token: str) -> str:
 
         # Digit '0' (clear mark) — rarely used in chats, skipped
 
-    return ''.join(output)
+    return f"{lead}{''.join(output)}{trail}"
+
+
+def _sentence_is_predominantly_english(text: str) -> bool:
+    """Returns True when the sentence is clearly English with no Vietnamese markers."""
+    if _VIET_DIACRITICS_RE.search(text):
+        return False
+    words = [w.lower() for w in re.findall(r"[A-Za-z]+", text)]
+    if not words:
+        return False
+    en_hits = sum(
+        1 for w in words
+        if w in _ENGLISH_COMMON_WORDS
+        or bool(re.search(r"[fjwz]", w))
+        or (len(w) >= 5 and bool(_ENGLISH_SUFFIX_RE.search(w)))
+    )
+    vi_hits = sum(1 for w in words if w in _VIET_UNAMBIGUOUS_WORDS)
+    return en_hits >= 1 and vi_hits == 0
 
 
 def decode_vni(text: str) -> Tuple[str, bool]:
     """
     Decodes the entire sentence: splits tokens, decodes each token if it is VNI.
+    Skips VNI decoding on predominantly English sentences unless unambiguous
+    multi-digit Vietnamese VNI tokens are present.
 
     Returns:
         (decoded_text, was_changed)
     """
     tokens = text.split(' ')
-    decoded_tokens = [_decode_vni_token(t) for t in tokens]
+    is_english = _sentence_is_predominantly_english(text)
+
+    decoded_tokens = []
+    for t in tokens:
+        if is_english:
+            # In an English sentence, never VNI-decode tokens (prevents corrupting
+            # technical terms/formulas that happen to resemble short syllables)
+            decoded_tokens.append(t)
+        else:
+            decoded_tokens.append(_decode_vni_token(t))
+
     decoded = ' '.join(decoded_tokens)
     changed = decoded != text
     if changed:
@@ -154,11 +333,6 @@ _VIET_DIACRITICS_RE = re.compile(
     r'[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ'
     r'ÀÁẠẢÃÂẦẤẬẨẪĂẰẮẶẲẴÈÉẸẺẼÊỀẾỆỂỄÌÍỊỈĨÒÓỌỎÕÔỒỐỘỔỖƠỜỚỢỞỠÙÚỤỦŨƯỪỨỰỬỮỲÝỴỶỸĐ]'
 )
-_VIET_SYLLABLE_PATTERNS = [
-    r'\b(ph|nh|ch|th|gi|qu|tr|ng|ngh|kh|gh)\w+\b',
-    r'\b\w*(ong|ung|ang|eng|inh|anh|oan|uon|ien|uoc|uot|iet|uong)\b',
-    r'\b(la|gi|hay|khi|roi|voi|cua|cho|nhu|ma|va|de|bi|se|da|thi|nhe)\b',
-]
 
 
 def _diacritics_ratio(text: str) -> float:
@@ -169,14 +343,41 @@ def _diacritics_ratio(text: str) -> float:
 
 
 def _needs_llm_spellcheck(text: str) -> bool:
-    """Detects text missing diacritics (not VNI) that needs LLM correction."""
+    """Detects accentless Vietnamese text (not English/formulas) needing LLM diacritic restoration."""
     words = text.strip().split()
     if len(words) < 2:
         return False
+    # Already has sufficient Vietnamese diacritics
     if _diacritics_ratio(text) >= 0.08:
         return False
-    text_lower = text.lower()
-    return any(re.search(p, text_lower) for p in _VIET_SYLLABLE_PATTERNS)
+
+    alpha_words = [w.lower() for w in re.findall(r"[A-Za-z]+", text)]
+    if len(alpha_words) < 2:
+        return False
+
+    en_hits = sum(
+        1 for w in alpha_words
+        if w in _ENGLISH_COMMON_WORDS
+        or bool(re.search(r"[fjwz]", w))
+        or (len(w) >= 5 and bool(_ENGLISH_SUFFIX_RE.search(w)))
+    )
+    vi_hits = sum(1 for w in alpha_words if w in _VIET_UNAMBIGUOUS_WORDS)
+
+    # Never spellcheck English or predominantly English queries
+    if vi_hits == 0:
+        return False
+    if en_hits > vi_hits:
+        return False
+
+    # Require strong Vietnamese lexical + phonotactic evidence
+    valid_syllables = sum(1 for w in alpha_words if _VIET_SYLLABLE_RE.fullmatch(w))
+    syllable_ratio = valid_syllables / len(alpha_words)
+
+    if vi_hits >= 2 and syllable_ratio >= 0.55:
+        return True
+    if vi_hits >= 1 and en_hits == 0 and syllable_ratio >= 0.85 and len(alpha_words) <= 4:
+        return True
+    return False
 
 
 # ─── LLM spellcheck (conservative) ───────────────────────────────────────────

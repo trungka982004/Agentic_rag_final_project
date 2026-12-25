@@ -1,13 +1,15 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useMemo } from 'react';
 import dynamic from 'next/dynamic';
 import {
+  AlertCircle,
   CheckCircle2,
   ChevronDown,
   ExternalLink,
   FileText,
   Info,
+  Loader2,
   Network,
   Quote,
   Search,
@@ -15,10 +17,10 @@ import {
   Table2,
   X,
 } from 'lucide-react';
-import type { DisplayMessage, ExportLink } from '@/types';
-import api from '@/services/api';
+import type { DisplayMessage, ExportLink, StructuredCitation } from '@/types';
+import api, { apiFetchBlobUrl, extractApiError } from '@/services/api';
 import { Badge, Button, type BadgeVariant } from '@/components/ui';
-import { normalizeExportLinks } from './MessageBubble';
+import { getMessageExportLinks, normalizeExportLinks } from './MessageBubble';
 
 const MermaidRenderer = dynamic(() => import('./MermaidRenderer'), { ssr: false });
 
@@ -26,6 +28,18 @@ interface Props {
   selectedMessage: DisplayMessage | null;
   onUpdateMessageLinks: (messageId: string, links: ExportLink[]) => void;
   allMessages?: DisplayMessage[];
+  /** Optional close handler when rendered inside a mobile/tablet drawer */
+  onClose?: () => void;
+}
+
+interface ResolvedCitation {
+  id: string;
+  title: string;
+  docName?: string;
+  domain?: string;
+  page?: number;
+  snippet?: string;
+  url?: string;
 }
 
 function extractMermaid(content: string): string | null {
@@ -70,10 +84,149 @@ interface DiagramEntry {
   timestamp?: string;
 }
 
+/**
+ * Extracts structured citations from message payload, falling back to real citation
+ * patterns ([Title, p.X], (filename.pdf), blockquotes, external links) without hardcoded demo regexes (H-11).
+ */
+function extractCitations(message: DisplayMessage | null): ResolvedCitation[] {
+  if (!message) return [];
+
+  const results: ResolvedCitation[] = [];
+  const seen = new Set<string>();
+
+  const pushUnique = (item: Omit<ResolvedCitation, 'id'>) => {
+    const key = (item.docName || item.url || item.title || item.snippet || '')
+      .toLowerCase()
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!key || seen.has(key)) return;
+    seen.add(key);
+    results.push({ ...item, id: `cite-${results.length}-${key.slice(0, 24)}` });
+  };
+
+  // 1. Prefer structured citations emitted by backend WS/DB
+  type RawCitationEntry = StructuredCitation & { raw?: string };
+  const rec = message as unknown as {
+    citations?: Array<RawCitationEntry | string>;
+    sources?: Array<RawCitationEntry | string>;
+    flags?: {
+      citations?: Array<RawCitationEntry | string>;
+      sources?: Array<RawCitationEntry | string>;
+    };
+  };
+  const structuredList: Array<RawCitationEntry | string> =
+    rec.citations ?? rec.sources ?? rec.flags?.citations ?? rec.flags?.sources ?? [];
+
+  if (Array.isArray(structuredList) && structuredList.length > 0) {
+    for (const raw of structuredList) {
+      if (!raw) continue;
+      if (typeof raw === 'string') {
+        const text = raw.trim();
+        if (!text) continue;
+        const pdfMatch = text.match(/([\w.\- ]+\.pdf)/i);
+        const pageMatch = text.match(/\bp\.?\s*(\d+)\b/i);
+        pushUnique({
+          title: pdfMatch ? pdfMatch[1].trim() : text,
+          docName: pdfMatch ? pdfMatch[1].trim() : undefined,
+          page: pageMatch ? Number(pageMatch[1]) : undefined,
+          snippet: text,
+        });
+      } else if (typeof raw === 'object') {
+        const docName = raw.doc_name?.trim();
+        const title = raw.title?.trim() || docName || raw.url || raw.raw?.trim() || 'Referenced Source';
+        pushUnique({
+          title,
+          docName,
+          domain: raw.domain?.trim(),
+          page: typeof raw.page === 'number' ? raw.page : undefined,
+          snippet: raw.snippet?.trim() || raw.raw?.trim(),
+          url: raw.url?.trim(),
+        });
+      }
+    }
+    return results;
+  }
+
+  // 2. Fallback parser for real citation markers in message markdown
+  const content = message.content || '';
+  if (!content) return [];
+
+  // Strip fenced code blocks so code comments aren't mistaken for citations
+  const prose = content.replace(/```[\s\S]*?```/g, '');
+
+  // 2a. Bracketed citations with page or PDF: [Title, p. 12] or [Source: file.pdf, p. 3]
+  const bracketRe = /\[(?:Source:\s*)?([^\]\n]{3,140}?)(?:,\s*p\.?\s*(\d+))?\]/gi;
+  let bm: RegExpExecArray | null;
+  while ((bm = bracketRe.exec(prose)) !== null) {
+    const inside = bm[1].trim();
+    const pageNum = bm[2] ? Number(bm[2]) : undefined;
+    const isPdf = /\.pdf$/i.test(inside) || /\.pdf\b/i.test(inside);
+    // Avoid matching plain markdown links [text](url) unless it's a PDF or has page
+    const afterChar = prose[bm.index + bm[0].length];
+    if (afterChar === '(' && !isPdf && !pageNum) continue;
+    if (isPdf || pageNum !== undefined) {
+      const pdfMatch = inside.match(/([\w.\-()]+\.pdf)/i);
+      pushUnique({
+        title: inside,
+        docName: pdfMatch ? pdfMatch[1] : undefined,
+        page: pageNum,
+      });
+    }
+  }
+
+  // 2b. Explicit PDF filenames in parentheses or backticks: (paper.pdf), `paper.pdf`
+  const pdfFileRe = /(?:^|[\s(`"'])([\w\-().]+\.pdf)(?:[\s)`"',;:]|$)/gi;
+  let pm: RegExpExecArray | null;
+  while ((pm = pdfFileRe.exec(prose)) !== null) {
+    const fileName = pm[1].trim();
+    if (fileName.length > 4) {
+      pushUnique({
+        title: fileName,
+        docName: fileName,
+      });
+    }
+  }
+
+  // 2c. External markdown reference links [Title](https://...)
+  const linkRe = /\[([^\]\n]{3,120})\]\((https?:\/\/[^\s)]+)\)/g;
+  let lm: RegExpExecArray | null;
+  while ((lm = linkRe.exec(prose)) !== null) {
+    const title = lm[1].trim();
+    const url = lm[2].trim();
+    if (url.includes('docs.google.com') || url.includes('sheets.google.com')) continue;
+    pushUnique({
+      title,
+      url,
+    });
+  }
+
+  // 2d. Quoted evidence lines (> ...)
+  const lines = prose.split('\n');
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (trimmed.startsWith('>') || trimmed.startsWith('»')) {
+      const quoteText = trimmed.replace(/^[>»]\s*/, '').trim();
+      if (quoteText.length > 18) {
+        const pdfMatch = quoteText.match(/([\w\-().]+\.pdf)/i);
+        const pageMatch = quoteText.match(/\bp\.?\s*(\d+)\b/i);
+        pushUnique({
+          title: pdfMatch ? pdfMatch[1] : quoteText.slice(0, 72) + (quoteText.length > 72 ? '…' : ''),
+          docName: pdfMatch ? pdfMatch[1] : undefined,
+          page: pageMatch ? Number(pageMatch[1]) : undefined,
+          snippet: quoteText,
+        });
+      }
+    }
+  }
+
+  return results;
+}
+
 export default function ScientificConsole({
   selectedMessage,
   onUpdateMessageLinks,
   allMessages = [],
+  onClose,
 }: Props) {
   const [tabState, setTabState] = useState<{
     tab: 'citations' | 'knowledge_map' | 'export';
@@ -81,6 +234,9 @@ export default function ScientificConsole({
   } | null>(null);
   const [isExporting, setIsExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [expandedCiteId, setExpandedCiteId] = useState<string | null>(null);
+  const [openingPdfId, setOpeningPdfId] = useState<string | null>(null);
+  const [pdfOpenError, setPdfOpenError] = useState<string | null>(null);
   const [expandedState, setExpandedState] = useState<{ idx: number | null; forCount: number }>({
     idx: null,
     forCount: allMessages.length,
@@ -156,52 +312,58 @@ export default function ScientificConsole({
       )
     : allDiagrams;
 
-  if (!selectedMessage && allDiagrams.length === 0) {
-    return (
-      <aside
-        aria-label="Scientific console"
-        className="flex h-full flex-col items-center justify-center gap-3 border-l border-[var(--border-default)] bg-[var(--bg-surface)] px-6 text-center"
-      >
-        <div className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]">
-          <Info className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
-        </div>
-        <div className="space-y-1">
-          <h3 className="text-sm font-semibold text-[var(--text-primary)]">Scientific Console</h3>
-          <p className="max-w-[240px] text-xs leading-relaxed text-[var(--text-secondary)]">
-            Select an assistant response to inspect extracted citations, Mermaid diagrams, and export links.
-          </p>
-        </div>
-      </aside>
+  const citationsList = useMemo(() => extractCitations(selectedMessage), [selectedMessage]);
+  const exportLinks = getMessageExportLinks(selectedMessage);
+
+  // Authenticated PDF blob fetch so clicking a cited PDF never hits 401 (H-11)
+  const handleOpenPdf = useCallback(async (cite: ResolvedCitation) => {
+    if (!cite.docName) return;
+    setPdfOpenError(null);
+    setOpeningPdfId(cite.id);
+
+    const activeDomain =
+      typeof window !== 'undefined' ? window.localStorage.getItem('active_domain') : null;
+    const candidateDomains = Array.from(
+      new Set(
+        [
+          cite.domain,
+          activeDomain && activeDomain !== 'all' ? activeDomain : null,
+          'it',
+          'physics',
+          'math',
+          'electronics',
+          'medicine',
+          'law',
+          'economics',
+          'agriculture',
+        ].filter((d): d is string => Boolean(d))
+      )
     );
-  }
 
-  const citationsList: string[] = [];
-  if (selectedMessage?.content) {
-    const lines = selectedMessage.content.split('\n');
-    lines.forEach((line) => {
-      if (line.startsWith('>') || line.startsWith('»')) {
-        citationsList.push(line.replace(/^[>»]\s*/, '').trim());
+    try {
+      let blobUrl: string | null = null;
+      for (const dom of candidateDomains) {
+        try {
+          blobUrl = await apiFetchBlobUrl(
+            `/api/documents/${encodeURIComponent(dom)}/${encodeURIComponent(cite.docName)}/pdf`
+          );
+          if (blobUrl) break;
+        } catch {
+          // Try next candidate domain if not in this one
+        }
       }
-      const citationMatches = line.match(/\[\d+\]|Vaswani|Devlin|Lewis|Attention/gi);
-      if (
-        citationMatches &&
-        line.length > 20 &&
-        !line.startsWith('>') &&
-        !line.startsWith('»') &&
-        !line.includes('```')
-      ) {
-        citationsList.push(line.trim());
-      }
-    });
-  }
 
-  const exportLinks = normalizeExportLinks(
-    selectedMessage
-      ? selectedMessage.isStreaming
-        ? selectedMessage.exportLinks
-        : selectedMessage.export_links
-      : undefined
-  );
+      if (blobUrl) {
+        const targetUrl = cite.page ? `${blobUrl}#page=${cite.page}` : blobUrl;
+        window.open(targetUrl, '_blank', 'noopener,noreferrer');
+        window.setTimeout(() => URL.revokeObjectURL(blobUrl!), 60_000);
+      } else {
+        setPdfOpenError(`Could not locate "${cite.docName}" in the indexed corpus.`);
+      }
+    } finally {
+      setOpeningPdfId(null);
+    }
+  }, []);
 
   const handleExport = async () => {
     if (isExporting || !selectedMessage?.id) return;
@@ -215,20 +377,45 @@ export default function ScientificConsole({
       setActiveTab('export');
     } catch (err: unknown) {
       console.error(err);
-      const detail =
-        typeof err === 'object' &&
-        err !== null &&
-        'response' in err &&
-        typeof (err as { response?: { data?: { detail?: string } } }).response?.data?.detail === 'string'
-          ? (err as { response?: { data?: { detail?: string } } }).response?.data?.detail
-          : null;
       setExportError(
-        detail || 'Could not export document. Please check your Google Workspace credentials.'
+        extractApiError(
+          err,
+          'Could not export document. Please check your Google Workspace credentials.'
+        )
       );
     } finally {
       setIsExporting(false);
     }
   };
+
+  if (!selectedMessage && allDiagrams.length === 0) {
+    return (
+      <aside
+        aria-label="Scientific console"
+        className="relative flex h-full flex-col items-center justify-center gap-3 border-l border-[var(--border-default)] bg-[var(--bg-surface)] px-6 text-center"
+      >
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close scientific console"
+            className="absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer"
+          >
+            <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        )}
+        <div className="flex h-11 w-11 items-center justify-center rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-subtle)] text-[var(--text-secondary)]">
+          <Info className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
+        </div>
+        <div className="space-y-1">
+          <h3 className="text-sm font-semibold text-[var(--text-primary)]">Scientific Console</h3>
+          <p className="max-w-[240px] text-xs leading-relaxed text-[var(--text-secondary)]">
+            Select an assistant response to inspect extracted citations, Mermaid diagrams, and export links.
+          </p>
+        </div>
+      </aside>
+    );
+  }
 
   return (
     <aside
@@ -299,6 +486,17 @@ export default function ScientificConsole({
             />
           )}
         </button>
+
+        {onClose && (
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close scientific console"
+            className="ml-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] cursor-pointer"
+          >
+            <X className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        )}
       </div>
 
       {/* Tab Content */}
@@ -309,20 +507,121 @@ export default function ScientificConsole({
               Original Citations &amp; Document Sources
             </h4>
 
+            {pdfOpenError && (
+              <div
+                role="alert"
+                className="flex items-start justify-between gap-2 rounded-[var(--radius-sm)] border border-[var(--status-danger)]/30 bg-[var(--status-danger-bg)] px-3 py-2 text-xs text-[var(--status-danger)]"
+              >
+                <span className="flex items-start gap-1.5">
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span>{pdfOpenError}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPdfOpenError(null)}
+                  aria-label="Dismiss citation error"
+                  className="shrink-0 opacity-75 hover:opacity-100 cursor-pointer"
+                >
+                  <X className="h-3.5 w-3.5" strokeWidth={2} aria-hidden="true" />
+                </button>
+              </div>
+            )}
+
             {citationsList.length === 0 ? (
               <div className="rounded-[var(--radius-md)] border border-dashed border-[var(--border-default)] bg-[var(--bg-canvas)] px-4 py-6 text-center text-xs text-[var(--text-secondary)]">
                 No direct citations detected in this response.
               </div>
             ) : (
               <div className="space-y-2.5">
-                {citationsList.map((cite, index) => (
-                  <div
-                    key={index}
-                    className="rounded-r-[var(--radius-sm)] border-l-[3px] border-[var(--accent-citation)] bg-[var(--accent-citation-bg)] px-3 py-2.5 font-serif text-[13.5px] leading-relaxed text-[var(--text-primary)]"
-                  >
-                    {cite}
-                  </div>
-                ))}
+                {citationsList.map((cite) => {
+                  const isExpanded = expandedCiteId === cite.id;
+                  const isOpening = openingPdfId === cite.id;
+                  const hasDetails = Boolean(cite.snippet || cite.docName || cite.url);
+
+                  return (
+                    <div
+                      key={cite.id}
+                      className="overflow-hidden rounded-[var(--radius-sm)] border border-[var(--border-default)] border-l-[3px] border-l-[var(--accent-citation)] bg-[var(--accent-citation-bg)] transition-colors"
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedCiteId((prev) => (prev === cite.id ? null : cite.id))
+                        }
+                        aria-expanded={isExpanded}
+                        className="flex w-full items-start justify-between gap-2 px-3 py-2.5 text-left transition-colors hover:bg-[var(--bg-subtle)]/40 cursor-pointer"
+                      >
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="break-words font-sans text-xs font-semibold leading-snug text-[var(--text-primary)]">
+                            {cite.title}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {cite.domain && (
+                              <Badge variant="default" size="sm">
+                                {cite.domain.toUpperCase()}
+                              </Badge>
+                            )}
+                            {cite.page !== undefined && (
+                              <Badge variant="citation" size="sm">
+                                p. {cite.page}
+                              </Badge>
+                            )}
+                          </div>
+                        </div>
+                        {hasDetails && (
+                          <ChevronDown
+                            className={[
+                              'mt-0.5 h-4 w-4 shrink-0 text-[var(--text-secondary)] transition-transform duration-150',
+                              isExpanded ? 'rotate-180' : '',
+                            ].join(' ')}
+                            strokeWidth={1.75}
+                            aria-hidden="true"
+                          />
+                        )}
+                      </button>
+
+                      {isExpanded && (
+                        <div className="space-y-2.5 border-t border-[var(--border-default)]/70 bg-[var(--bg-surface)]/80 px-3 py-2.5">
+                          {cite.snippet && (
+                            <p className="font-serif text-[13px] leading-relaxed text-[var(--text-primary)]">
+                              {cite.snippet}
+                            </p>
+                          )}
+
+                          <div className="flex flex-wrap items-center gap-2">
+                            {cite.docName && (
+                              <button
+                                type="button"
+                                disabled={isOpening}
+                                onClick={() => void handleOpenPdf(cite)}
+                                className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-[var(--primary)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--on-primary)] transition-opacity hover:opacity-90 disabled:opacity-60 cursor-pointer"
+                              >
+                                {isOpening ? (
+                                  <Loader2 className="h-3 w-3 animate-spin" strokeWidth={2} aria-hidden="true" />
+                                ) : (
+                                  <FileText className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                                )}
+                                <span>{isOpening ? 'Opening PDF...' : 'Open PDF'}</span>
+                              </button>
+                            )}
+
+                            {cite.url && (
+                              <a
+                                href={cite.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--secondary)] transition-colors hover:bg-[var(--bg-subtle)]"
+                              >
+                                <span>Open Source</span>
+                                <ExternalLink className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -533,7 +832,7 @@ export default function ScientificConsole({
                 </Button>
               </div>
             ) : (
-              <div className="pt-1 space-y-2.5">
+              <div className="space-y-2.5 pt-1">
                 <Button
                   variant="primary"
                   size="md"

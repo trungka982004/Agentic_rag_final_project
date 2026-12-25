@@ -8,11 +8,13 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
+  Modal,
 } from '@/components/ui';
 import {
   BookOpen,
   CheckCircle2,
   ChevronRight,
+  Copy,
   Download,
   HelpCircle,
   Mail,
@@ -23,8 +25,8 @@ import {
 
 const FAQS = [
   {
-    q: 'How do I connect my Zotero library?',
-    a: 'Go to Workspace & Account > Academic Preferences, select Zotero, and connect your account or API Key.',
+    q: 'How do I import references from Zotero or Mendeley?',
+    a: 'Export a .bib file from Zotero or Mendeley and add entries in SciStudio (Zone 3 → BibTeX) or manage exported citations under Scientific Citations. Direct OAuth sync is planned for a future release.',
   },
   {
     q: 'What is the maximum PDF file size supported by the system?',
@@ -40,13 +42,38 @@ const FAQS = [
   },
   {
     q: 'Can I export research results to Google Docs?',
-    a: 'Yes. Once the agent generates a report, click the "Export to Google Docs" button below the response in Research Chat.',
+    a: 'Yes, when Google Workspace OAuth credentials are configured and Strict Offline Mode is disabled in System Config.',
   },
 ];
 
 const DOCS = [
-  { title: 'User Guide', size: '2.1 MB', type: 'PDF' },
-  { title: 'System Support Documentation', size: '1.8 MB', type: 'PDF' },
+  {
+    title: 'SciStudio Quick-Start User Guide',
+    filename: 'SciStudio_User_Guide.md',
+    type: 'MD',
+    content: [
+      '# SciStudio Quick-Start User Guide',
+      '',
+      '1. **Document Library (`/settings/library`)**: Upload PDFs up to 50 MB into one of 8 academic domains (CS/IT, Math, Physics, Electronics, Medicine, Economics, Law, Agriculture) or custom categories.',
+      '2. **Research Chat (`/chat`)**: Select a specific domain or "All Domains (Auto)" to query your private corpus with grounded citations and reasoning steps.',
+      '3. **Research Studio (`/studio`)**: Draft manuscripts in Full Document or Focus Section mode, verify inline citations (`\\cite{key}`) against real PDF pages, run AI Copilot modes, and export PDF / Overleaf ZIP / LaTeX / BibTeX.',
+      '4. **Benchmark Analytics (`/analysis`)**: Inspect RAGAS evaluation metrics, SOTA comparisons, and per-query traces.',
+      '5. **System Config (`/settings/config`)**: Customize Ollama model, temperature, max tokens, and Strict Offline Mode.',
+    ].join('\n'),
+  },
+  {
+    title: 'System Support & Troubleshooting Guide',
+    filename: 'SciStudio_Support_Documentation.md',
+    type: 'MD',
+    content: [
+      '# SciStudio System Support & Troubleshooting',
+      '',
+      '- **Ollama / LLM Connectivity**: Ensure the local Ollama service is running and the selected model in `/settings/config` is pulled.',
+      '- **PDF Upload Rejected**: Verify the file is a valid, non-corrupted PDF under 50 MB.',
+      '- **Strict Offline Mode**: When enabled in `/settings/config`, all external web search and Google Workspace exports are blocked.',
+      '- **Contact**: support@intelligentagent.edu.vn',
+    ].join('\n'),
+  },
 ];
 
 const CATEGORIES = [
@@ -57,18 +84,63 @@ const CATEGORIES = [
   'Other',
 ];
 
+const POLICY_MODALS: Record<string, { title: string; body: string }> = {
+  'Terms of Service': {
+    title: 'Terms of Service',
+    body: 'SciStudio is an academic research workspace designed for local and institutional literature synthesis. Users are responsible for verifying generated citations and complying with publisher licensing for uploaded PDFs.',
+  },
+  'Privacy Policy': {
+    title: 'Privacy Policy',
+    body: 'Your manuscripts, chat sessions, and uploaded PDFs remain stored on your configured local/institutional PostgreSQL and ChromaDB instance. Enable Strict Offline Mode in System Config to disable all external web fallback and Google Workspace integrations.',
+  },
+  'Research Community': {
+    title: 'Research Community',
+    body: 'SciStudio is developed as an open academic Agentic RAG workspace. Share feedback, benchmark datasets, or reproducible evaluation capsules with your research team via your deployment administrator.',
+  },
+};
+
 export default function SupportPage() {
   const [openIdx, setOpenIdx] = useState<number | null>(0);
   const [category, setCategory] = useState(CATEGORIES[0]);
   const [message, setMessage] = useState('');
-  const [sent, setSent] = useState(false);
+  const [statusNote, setStatusNote] = useState<string | null>(null);
+  const [policyModalKey, setPolicyModalKey] = useState<string | null>(null);
 
+  const handleDownloadGuide = (doc: (typeof DOCS)[number]) => {
+    const blob = new Blob([doc.content], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = doc.filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  // M-14: Draft real mailto email + copy summary locally instead of faking an API submission
   const handleSend = () => {
-    if (!message.trim()) return;
-    setSent(true);
-    setTimeout(() => setSent(false), 3500);
+    const trimmed = message.trim();
+    if (!trimmed) return;
+    const subject = encodeURIComponent(`[SciStudio Support] ${category}`);
+    const body = encodeURIComponent(trimmed);
+    const mailtoUrl = `mailto:support@intelligentagent.edu.vn?subject=${subject}&body=${body}`;
+    window.open(mailtoUrl, '_blank', 'noopener,noreferrer');
+    setStatusNote(
+      'Opened your email client with the support draft. No external ticket server is configured in this local build.'
+    );
     setMessage('');
   };
+
+  const handleCopyTicket = () => {
+    const trimmed = message.trim();
+    if (!trimmed) return;
+    const summary = `Subject: [SciStudio Support] ${category}\n\n${trimmed}`;
+    navigator.clipboard?.writeText(summary);
+    setStatusNote('Copied support details to clipboard.');
+  };
+
+  const activePolicy = policyModalKey ? POLICY_MODALS[policyModalKey] : null;
 
   return (
     <div className="space-y-6 max-w-5xl">
@@ -78,7 +150,7 @@ export default function SupportPage() {
           Help &amp; Support
         </h1>
         <p className="text-sm text-[var(--text-secondary)] mt-1 max-w-xl">
-          Find answers to frequently asked questions, download manuals, or contact technical support.
+          Find answers to frequently asked questions, download quick-start manuals, or prepare a technical support email.
         </p>
       </div>
 
@@ -146,17 +218,18 @@ export default function SupportPage() {
                 <button
                   key={i}
                   type="button"
+                  onClick={() => handleDownloadGuide(doc)}
                   className="flex w-full items-center gap-3 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-surface)] px-3 py-2.5 text-left hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer"
                 >
-                  <Badge variant="danger" size="sm" className="font-mono">
+                  <Badge variant="secondary" size="sm" className="font-mono">
                     {doc.type}
                   </Badge>
                   <div className="min-w-0 flex-1">
                     <div className="text-xs font-semibold text-[var(--text-primary)] truncate">
                       {doc.title}
                     </div>
-                    <div className="text-[11px] font-mono tabular-nums text-[var(--text-secondary)]">
-                      {doc.size}
+                    <div className="text-[11px] font-mono text-[var(--text-secondary)]">
+                      {doc.filename}
                     </div>
                   </div>
                   <Download
@@ -168,14 +241,21 @@ export default function SupportPage() {
               ))}
             </div>
 
-            {/* Video Tutorial Banner */}
-            <div className="overflow-hidden rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--primary)] text-[var(--on-primary)] p-5 flex flex-col items-center justify-center gap-2.5 text-center">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15">
-                <Play className="h-4 w-4 fill-current" strokeWidth={1.75} aria-hidden="true" />
+            {/* Video Tutorial Banner — clearly labeled Coming Soon */}
+            <div className="overflow-hidden rounded-[var(--radius-md)] border border-[var(--border-default)] bg-[var(--bg-subtle)] p-5 flex flex-col items-center justify-center gap-2 text-center">
+              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--primary-fixed)] text-[var(--secondary)]">
+                <Play className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               </div>
-              <div className="text-xs font-semibold">Basic Video Tutorial</div>
-              <p className="text-[11px] opacity-80 max-w-xs">
-                Walkthrough of RAG document indexing, citation synthesis, and LaTeX Studio drafting.
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold text-[var(--text-primary)]">
+                  Video Walkthrough Tutorials
+                </span>
+                <Badge variant="default" size="sm">
+                  Coming Soon
+                </Badge>
+              </div>
+              <p className="text-[11px] text-[var(--text-secondary)] max-w-xs">
+                Recorded walkthroughs for RAG document indexing, citation verification, and LaTeX Studio drafting will be published here.
               </p>
             </div>
           </CardContent>
@@ -192,19 +272,22 @@ export default function SupportPage() {
                 <Mail className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               </div>
               <h2 className="text-sm font-semibold text-[var(--text-primary)]">
-                Submit Support Request
+                Draft Support Email
               </h2>
             </div>
 
             <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-              Our technical team will review and respond to your request within 24 business hours.
+              Prepare a pre-formatted support message for your email client or copy it to share with your deployment administrator.
             </p>
 
             <div className="space-y-2 pt-1 text-xs text-[var(--text-secondary)]">
-              <div className="flex items-center gap-2">
+              <a
+                href="mailto:support@intelligentagent.edu.vn"
+                className="flex items-center gap-2 hover:text-[var(--secondary)] hover:underline"
+              >
                 <Mail className="h-3.5 w-3.5 shrink-0 text-[var(--secondary)]" strokeWidth={1.75} aria-hidden="true" />
                 <span>support@intelligentagent.edu.vn</span>
-              </div>
+              </a>
               <div className="flex items-center gap-2">
                 <Phone className="h-3.5 w-3.5 shrink-0 text-[var(--secondary)]" strokeWidth={1.75} aria-hidden="true" />
                 <span className="font-mono tabular-nums">+84 (024) 1234 5678</span>
@@ -252,26 +335,37 @@ export default function SupportPage() {
               />
             </div>
 
-            {sent && (
+            {statusNote && (
               <div
                 role="status"
                 className="flex items-center gap-2 rounded-[var(--radius-sm)] border border-[var(--status-success)]/30 bg-[var(--status-success-bg)] px-3.5 py-2.5 text-xs font-medium text-[var(--status-success)]"
               >
                 <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
-                <span>Request submitted successfully. We will respond as soon as possible!</span>
+                <span>{statusNote}</span>
               </div>
             )}
 
-            <Button
-              variant="primary"
-              size="sm"
-              id="support-submit-btn"
-              onClick={handleSend}
-              disabled={!message.trim()}
-              leftIcon={<Send className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />}
-            >
-              Submit Request
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="primary"
+                size="sm"
+                id="support-submit-btn"
+                onClick={handleSend}
+                disabled={!message.trim()}
+                leftIcon={<Send className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />}
+              >
+                Open Email Draft
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleCopyTicket}
+                disabled={!message.trim()}
+                leftIcon={<Copy className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />}
+              >
+                Copy Message
+              </Button>
+            </div>
           </div>
         </div>
       </Card>
@@ -279,18 +373,36 @@ export default function SupportPage() {
       {/* Footer */}
       <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-[var(--border-default)] text-xs text-[var(--text-secondary)]">
         <div className="flex flex-wrap items-center gap-4">
-          {['Terms of Service', 'Privacy Policy', 'Research Community'].map((l) => (
+          {Object.keys(POLICY_MODALS).map((label) => (
             <button
-              key={l}
+              key={label}
               type="button"
+              onClick={() => setPolicyModalKey(label)}
               className="hover:text-[var(--text-primary)] hover:underline cursor-pointer"
             >
-              {l}
+              {label}
             </button>
           ))}
         </div>
         <span>© 2026 SciStudio Intelligent Research Agent. All rights reserved.</span>
       </div>
+
+      {/* Info Modal for Footer Links */}
+      <Modal
+        open={Boolean(activePolicy)}
+        onClose={() => setPolicyModalKey(null)}
+        title={activePolicy?.title || ''}
+        size="sm"
+        footer={
+          <Button variant="primary" size="sm" onClick={() => setPolicyModalKey(null)}>
+            Close
+          </Button>
+        }
+      >
+        <p className="text-sm leading-relaxed text-[var(--text-primary)]">
+          {activePolicy?.body}
+        </p>
+      </Modal>
     </div>
   );
 }

@@ -1,16 +1,26 @@
 'use client';
 
 import React, { useEffect, useState, useRef, useCallback } from 'react';
-import { useStudioStore } from '@/lib/studioStore';
+import { useRouter } from 'next/navigation';
+import { useStudioStore, StudioProjectAsset } from '@/lib/studioStore';
+import { useAuth } from '@/hooks/useAuth';
 import { useTheme } from '@/lib/theme';
-import { apiListProjects, apiCreateProject, apiGetProject } from '@/services/api';
+import api, { apiListProjects, apiCreateProject, apiGetProject } from '@/services/api';
 import { AppShell } from '@/components/layout/AppShell';
 import { Badge, Button } from '@/components/ui';
 import { ProjectSidebar } from '@/components/studio/Zone1_Outline/ProjectSidebar';
 import { AcademicEditor } from '@/components/studio/Zone2_Canvas/AcademicEditor';
 import { Zone3Pane } from '@/components/studio/Zone3_Verifier/Zone3Pane';
 import { ExportModal } from '@/components/studio/ExportModal';
-import { Loader2, Download, PanelLeft, PanelRight } from 'lucide-react';
+import {
+  Loader2,
+  Download,
+  PanelLeft,
+  PanelRight,
+  Play,
+  AlertCircle,
+  ShieldCheck,
+} from 'lucide-react';
 
 const ZONE1_MIN = 200;
 const ZONE1_MAX = 420;
@@ -21,9 +31,15 @@ const ZONE3_MAX = 700;
 const ZONE3_DEFAULT = 460;
 
 export default function StudioPage() {
+  const router = useRouter();
+  const { user, loading: authLoading } = useAuth();
+  useTheme();
+
   const {
     currentProject,
+    setProjects,
     setProject,
+    setAssets,
     zone1Width,
     setZone1Width,
     zone3Width,
@@ -33,19 +49,52 @@ export default function StudioPage() {
     isSaving,
     lastSavedAt,
     saveError,
+    isCompiling,
+    requestCompile,
+    isAuditingConsistency,
+    requestConsistencyAudit,
   } = useStudioStore();
 
-  // Synchronize with global Light/Dark theme context
-  useTheme();
-
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isExportOpen, setIsExportOpen] = useState(false);
   const [isZone1Open, setIsZone1Open] = useState(true);
+  const [isNarrowViewport, setIsNarrowViewport] = useState(false);
 
   // Drag-to-resize states
   const [isDraggingLeft, setIsDraggingLeft] = useState(false);
   const [isDraggingRight, setIsDraggingRight] = useState(false);
   const workspaceRef = useRef<HTMLDivElement>(null);
+
+  // Auth Guard (fixes M-04 — never flash mock project when unauthenticated!)
+  useEffect(() => {
+    if (!authLoading && !user) {
+      router.replace('/login');
+    }
+  }, [authLoading, user, router]);
+
+  // Responsive layout auto-collapse on <1200px / 1024px / 768px / 390px (fixes H-19!)
+  useEffect(() => {
+    const applyViewportMode = () => {
+      const w = window.innerWidth;
+      const narrow = w < 1200;
+      setIsNarrowViewport(narrow);
+      if (w < 1200) {
+        setIsZone1Open(false);
+      }
+      if (w < 1024) {
+        toggleZone3(false);
+      }
+    };
+
+    applyViewportMode();
+    const handleResize = () => {
+      const narrow = window.innerWidth < 1200;
+      setIsNarrowViewport(narrow);
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, [toggleZone3]);
 
   const handleMouseDownLeft = useCallback((e: React.MouseEvent) => {
     e.preventDefault();
@@ -57,7 +106,6 @@ export default function StudioPage() {
     setIsDraggingRight(true);
   }, []);
 
-  // Keyboard resize for Zone 1 <-> Zone 2 separator (WCAG 2.2 AA)
   const handleLeftSeparatorKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
       const step = e.shiftKey ? 40 : 20;
@@ -81,7 +129,6 @@ export default function StudioPage() {
     [zone1Width, setZone1Width]
   );
 
-  // Keyboard resize for Zone 2 <-> Zone 3 separator (WCAG 2.2 AA)
   const handleRightSeparatorKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
       const step = e.shiftKey ? 40 : 20;
@@ -133,16 +180,32 @@ export default function StudioPage() {
     };
   }, [isDraggingLeft, isDraggingRight, setZone1Width, setZone3Width]);
 
+  // Load real projects + assets ONLY once user is authenticated (fixes M-04)
   useEffect(() => {
+    if (authLoading || !user) return;
+    let active = true;
+
     async function initProject() {
       try {
         setLoading(true);
+        setLoadError(null);
         const projects = await apiListProjects();
+        if (!active) return;
+
         if (projects && projects.length > 0) {
+          setProjects(projects);
           const full = await apiGetProject(projects[0].id);
+          if (!active) return;
           setProject(full);
+          try {
+            const assetsRes = await api.get<StudioProjectAsset[]>(
+              `/api/projects/${full.id}/assets`
+            );
+            if (active) setAssets(Array.isArray(assetsRes.data) ? assetsRes.data : []);
+          } catch {
+            if (active) setAssets([]);
+          }
         } else {
-          // Initialize starter paper project
           const created = await apiCreateProject({
             title: 'Empirical Evaluation of Tri-Tier Agentic RAG for Scientific Discovery',
             template_type: 'ieee_conference',
@@ -157,129 +220,31 @@ export default function StudioPage() {
               'Verification',
             ],
           });
+          if (!active) return;
           const full = await apiGetProject(created.id);
+          if (!active) return;
+          setProjects([created]);
           setProject(full);
+          setAssets([]);
         }
       } catch (err) {
-        console.warn('Backend not ready or auth required, creating local mock project:', err);
-        setProject({
-          id: 'demo-proj-001',
-          user_id: 'user-001',
-          title: 'Empirical Evaluation of Tri-Tier Agentic RAG for Scientific Discovery',
-          template_type: 'ieee_conference',
-          target_venue: 'IEEE Transactions on Software Engineering',
-          primary_domain: 'it',
-          keywords: ['Agentic RAG', 'Empirical Study'],
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-          sections: [
-            {
-              id: 'sec-1',
-              project_id: 'demo-proj-001',
-              title: 'Abstract',
-              slug: 'abstract',
-              order_index: 0,
-              content_markdown:
-                '## Abstract\n\nRetrieval-Augmented Generation (RAG) paradigms frequently struggle with grounded multi-tier retrieval when operating over vast academic corpora. In this paper, we present an end-to-end tri-tier Agentic RAG architecture that unites deterministic vector similarity, BM25 keyword matching, and iterative agent self-correction. Through extensive benchmarking over 618 computer science, medicine, and economics papers, our approach achieves 94.8% retrieval precision and decreases citation hallucination to under 2.1%.',
-              word_count: 73,
-              created_at: new Date().toISOString(),
-              updated_at: new Date().toISOString(),
-            },
-            {
-              id: 'sec-2',
-              project_id: 'demo-proj-001',
-              title: '1. Introduction',
-              slug: 'introduction',
-              order_index: 1,
-              content_markdown:
-                '## 1. Introduction\n\nWriting peer-reviewed literature demands stringent factual grounding, accurate bibliographical indexing, and rigorous mathematical formulations. Traditional LLM-based writing assistants routinely hallucinate references and lack spatial page grounding.\n\nAs established by \\cite{vaswani2017attention}, self-attention mechanisms allow cross-modal representation. However, spatial text extraction using PyMuPDF and bounding-box validation is critical for reproducible academic work.',
-              word_count: 52,
-              created_at: new Date().toISOString(),
-              updated_at: new Date().toISOString(),
-            },
-            {
-              id: 'sec-3',
-              project_id: 'demo-proj-001',
-              title: '2. Related Work',
-              slug: 'related-work',
-              order_index: 2,
-              content_markdown:
-                '## 2. Related Work\n\nDense passage retrieval and hybrid BM25 architectures have been explored extensively in prior literature \\cite{karpukhin2020dense}. Nonetheless, existing systems fail to maintain interactive bounding box coordinates across split-screen editing canvases.',
-              word_count: 31,
-              created_at: new Date().toISOString(),
-              updated_at: new Date().toISOString(),
-            },
-            {
-              id: 'sec-4',
-              project_id: 'demo-proj-001',
-              title: '3. Methodology',
-              slug: 'methodology',
-              order_index: 3,
-              content_markdown:
-                '## 3. Methodology\n\nLet $\\mathcal{D} = \\{d_1, d_2, \\dots, d_N\\}$ be the indexed repository of 618 academic manuscripts. The objective function combines dense embedding similarity and lexical BM25 scores:\n\n$$\n\\mathcal{S}(q, d) = \\lambda \\cdot \\text{Sim}_{\\text{dense}}(q, d) + (1 - \\lambda) \\cdot \\text{Score}_{\\text{BM25}}(q, d)\n$$\n\nwhere $\\lambda \\in [0, 1]$ represents the balancing parameter.',
-              word_count: 48,
-              created_at: new Date().toISOString(),
-              updated_at: new Date().toISOString(),
-            },
-            {
-              id: 'sec-5',
-              project_id: 'demo-proj-001',
-              title: '4. Experiments and Results',
-              slug: 'experiments',
-              order_index: 4,
-              content_markdown:
-                '## 4. Experiments and Results\n\nWe benchmark our architecture against state-of-the-art baselines across 618 multi-domain PDFs.\n\n| Model Architecture | Precision (%) | Recall (%) | F1-Score | Latency (ms) |\n| :--- | :---: | :---: | :---: | :---: |\n| Standard Chatbot | 78.4 | 74.2 | 76.2 | 1250 |\n| Tri-Tier Agentic RAG | **94.8** | **92.3** | **93.5** | **420** |\n\nEmpirical latency analysis demonstrates that pickle disk caching reduces retriever startup from 17.2s to 0.86s.',
-              word_count: 62,
-              created_at: new Date().toISOString(),
-              updated_at: new Date().toISOString(),
-            },
-            {
-              id: 'sec-6',
-              project_id: 'demo-proj-001',
-              title: '5. Conclusion',
-              slug: 'conclusion',
-              order_index: 5,
-              content_markdown:
-                '## 5. Conclusion\n\nIn this study, we demonstrated the design and realization of an All-in-One Academic Studio IDE. By harmonizing WYSIWYG canvas editing with split-screen PDF bounding-box verification, researchers can author verifiable papers with minimal friction.',
-              word_count: 36,
-              created_at: new Date().toISOString(),
-              updated_at: new Date().toISOString(),
-            },
-          ],
-          references: [
-            {
-              id: 'ref-1',
-              project_id: 'demo-proj-001',
-              bibtex_key: 'vaswani2017attention',
-              title: 'Attention Is All You Need',
-              authors: 'Vaswani et al.',
-              year: 2017,
-              venue: 'NeurIPS',
-              bibtex_raw:
-                '@article{vaswani2017attention, title={Attention Is All You Need}, author={Vaswani, Ashish and others}, journal={NeurIPS}, year={2017}}',
-              created_at: new Date().toISOString(),
-            },
-            {
-              id: 'ref-2',
-              project_id: 'demo-proj-001',
-              bibtex_key: 'karpukhin2020dense',
-              title: 'Dense Passage Retrieval for Open-Domain Question Answering',
-              authors: 'Karpukhin et al.',
-              year: 2020,
-              venue: 'EMNLP',
-              bibtex_raw:
-                '@inproceedings{karpukhin2020dense, title={Dense Passage Retrieval for Open-Domain Question Answering}, author={Karpukhin, Vladimir and others}, booktitle={EMNLP}, year={2020}}',
-              created_at: new Date().toISOString(),
-            },
-          ],
-        });
+        if (!active) return;
+        console.error('Failed to load Studio projects:', err);
+        setLoadError(
+          err instanceof Error
+            ? err.message
+            : 'Unable to load your Academic Studio workspace from backend.'
+        );
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     }
 
     initProject();
-  }, [setProject]);
+    return () => {
+      active = false;
+    };
+  }, [authLoading, user, setProjects, setProject, setAssets]);
 
   const saveStatusBadge = isSaving ? (
     <Badge variant="warning" dot>
@@ -300,8 +265,26 @@ export default function StudioPage() {
   );
 
   const templateSubtitle = currentProject?.template_type
-    ? `${currentProject.template_type}${currentProject.target_venue ? ` · ${currentProject.target_venue}` : ''}`
+    ? `${currentProject.template_type}${
+        currentProject.target_venue ? ` · ${currentProject.target_venue}` : ''
+      }`
     : 'ieee_conference';
+
+  // Wait for auth guard before mounting Studio content (M-04)
+  if (authLoading || !user) {
+    return (
+      <div className="flex h-screen w-full flex-col items-center justify-center bg-[var(--bg-canvas)] text-[var(--text-secondary)]">
+        <Loader2
+          className="mb-3 h-7 w-7 animate-spin text-[var(--secondary)]"
+          strokeWidth={1.75}
+          aria-hidden="true"
+        />
+        <p className="text-xs font-medium text-[var(--text-primary)]">
+          {authLoading ? 'Verifying session…' : 'Redirecting to login…'}
+        </p>
+      </div>
+    );
+  }
 
   if (loading) {
     return (
@@ -325,6 +308,53 @@ export default function StudioPage() {
     );
   }
 
+  if (loadError && !currentProject) {
+    return (
+      <AppShell
+        fullBleed={true}
+        title="SciStudio"
+        subtitle="Connection issue"
+        statusBadge={<Badge variant="danger">Offline</Badge>}
+      >
+        <div className="flex h-full w-full flex-col items-center justify-center bg-[var(--bg-canvas)] p-6 text-center">
+          <AlertCircle className="mb-3 h-8 w-8 text-[var(--status-danger)]" />
+          <p className="text-sm font-semibold text-[var(--text-primary)]">
+            Could not load Studio workspace
+          </p>
+          <p className="mt-1 max-w-md text-xs text-[var(--text-secondary)]">{loadError}</p>
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            className="mt-4"
+            onClick={() => window.location.reload()}
+          >
+            Retry
+          </Button>
+        </div>
+      </AppShell>
+    );
+  }
+
+  const handleToggleZone1 = () => {
+    setIsZone1Open((open) => {
+      const next = !open;
+      // On narrow viewports, close Zone 3 drawer if opening Zone 1 drawer
+      if (next && isNarrowViewport && isZone3Open) {
+        toggleZone3(false);
+      }
+      return next;
+    });
+  };
+
+  const handleToggleZone3 = () => {
+    const next = !isZone3Open;
+    if (next && isNarrowViewport && isZone1Open) {
+      setIsZone1Open(false);
+    }
+    toggleZone3(next);
+  };
+
   return (
     <AppShell
       fullBleed={true}
@@ -336,10 +366,10 @@ export default function StudioPage() {
           variant={isZone1Open ? 'ghost' : 'outline'}
           size="icon"
           className="h-8 w-8"
-          onClick={() => setIsZone1Open((open) => !open)}
+          onClick={handleToggleZone1}
           aria-pressed={isZone1Open}
-          aria-label={isZone1Open ? 'Hide outline sidebar' : 'Show outline sidebar'}
-          title={isZone1Open ? 'Hide outline sidebar' : 'Show outline sidebar'}
+          aria-label={isZone1Open ? 'Hide files and outline sidebar' : 'Show files and outline sidebar'}
+          title={isZone1Open ? 'Hide Files & Outline' : 'Show Files & Outline'}
         >
           <PanelLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
         </Button>
@@ -347,15 +377,57 @@ export default function StudioPage() {
       actions={
         <div className="flex items-center gap-1.5">
           <Button
+            variant="outline"
+            size="sm"
+            disabled={isAuditingConsistency || !currentProject}
+            onClick={() => {
+              if (isNarrowViewport && isZone1Open) setIsZone1Open(false);
+              requestConsistencyAudit();
+            }}
+            title="Kiểm tra nhất quán số liệu & phản biện 3 góc nhìn toàn bài"
+            leftIcon={
+              isAuditingConsistency ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--secondary)]" strokeWidth={1.75} aria-hidden="true" />
+              ) : (
+                <ShieldCheck className="h-3.5 w-3.5 text-[var(--secondary)]" strokeWidth={1.75} aria-hidden="true" />
+              )
+            }
+          >
+            <span className="hidden lg:inline">
+              {isAuditingConsistency ? 'Đang kiểm tra…' : 'Kiểm tra toàn bài'}
+            </span>
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={isCompiling}
+            onClick={() => {
+              if (isNarrowViewport && isZone1Open) setIsZone1Open(false);
+              requestCompile();
+            }}
+            title={isCompiling ? 'Đang căn chỉnh định dạng xuất bản...' : 'Biên dịch bản thảo sang PDF'}
+            leftIcon={
+              isCompiling ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+              ) : (
+                <Play className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              )
+            }
+          >
+            <span className="hidden md:inline">
+              {isCompiling ? 'Đang căn chỉnh định dạng xuất bản...' : 'Compile PDF'}
+            </span>
+          </Button>
+          <Button
             variant={isZone3Open ? 'outline' : 'ghost'}
             size="sm"
-            onClick={() => toggleZone3()}
+            onClick={handleToggleZone3}
             aria-pressed={isZone3Open}
-            aria-label={isZone3Open ? 'Hide PDF verifier pane' : 'Show PDF verifier pane'}
-            title={isZone3Open ? 'Hide PDF Verifier & Copilot pane' : 'Show PDF Verifier & Copilot pane'}
+            aria-label={isZone3Open ? 'Hide output and verifier pane' : 'Show output and verifier pane'}
+            title={isZone3Open ? 'Hide Preview & Verifier' : 'Show Preview & Verifier'}
             leftIcon={<PanelRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />}
           >
-            <span className="hidden sm:inline">Verifier</span>
+            <span className="hidden sm:inline">Output</span>
           </Button>
           <Button
             variant="primary"
@@ -363,12 +435,12 @@ export default function StudioPage() {
             onClick={() => setIsExportOpen(true)}
             leftIcon={<Download className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />}
           >
-            <span>Export Paper</span>
+            <span className="hidden sm:inline">Export</span>
           </Button>
         </div>
       }
     >
-      {/* 3-Zone Academic Studio Layout with Accessible Resizable Dividers */}
+      {/* Unified 3-Zone Academic Studio Layout (Desktop docked, <1200px overlay drawers — fixes H-19) */}
       <div
         ref={workspaceRef}
         className={[
@@ -376,62 +448,85 @@ export default function StudioPage() {
           isDraggingLeft || isDraggingRight ? 'select-none cursor-col-resize' : '',
         ].join(' ')}
       >
-        {/* Zone 1: Outline Tree */}
-        {isZone1Open && (
-          <>
-            <ProjectSidebar onCollapse={() => setIsZone1Open(false)} />
-
-            {/* Accessible Resizer Handle: Zone 1 <-> Zone 2 */}
-            <div
-              role="separator"
-              aria-orientation="vertical"
-              aria-label="Resize Outline Pane (use Left and Right arrow keys, or Enter to reset)"
-              aria-valuenow={zone1Width}
-              aria-valuemin={ZONE1_MIN}
-              aria-valuemax={ZONE1_MAX}
-              tabIndex={0}
-              onMouseDown={handleMouseDownLeft}
-              onKeyDown={handleLeftSeparatorKeyDown}
-              onDoubleClick={() => setZone1Width(ZONE1_DEFAULT)}
-              className={[
-                'group relative z-10 w-1.5 shrink-0 cursor-col-resize bg-[var(--border-default)]/60 transition-colors',
-                'hover:bg-[var(--secondary)] focus-visible:bg-[var(--ring-focus)] focus-visible:outline-none',
-                isDraggingLeft ? 'bg-[var(--secondary)]' : '',
-              ].join(' ')}
-              title="Drag or use Left/Right arrow keys to resize Outline Pane (double-click to reset)"
-            />
-          </>
-        )}
-
-        {/* Zone 2: WYSIWYG Academic Canvas */}
-        <div className="h-full min-w-[320px] flex-1 overflow-hidden">
-          <AcademicEditor />
-        </div>
-
-        {/* Accessible Resizer Handle: Zone 2 <-> Zone 3 */}
-        {isZone3Open && (
+        {/* Backdrop when an overlay drawer is open on narrow screens (<1200px) */}
+        {isNarrowViewport && (isZone1Open || isZone3Open) && (
           <div
-            role="separator"
-            aria-orientation="vertical"
-            aria-label="Resize PDF Verifier Pane (use Left and Right arrow keys, or Enter to reset)"
-            aria-valuenow={zone3Width}
-            aria-valuemin={ZONE3_MIN}
-            aria-valuemax={ZONE3_MAX}
-            tabIndex={0}
-            onMouseDown={handleMouseDownRight}
-            onKeyDown={handleRightSeparatorKeyDown}
-            onDoubleClick={() => setZone3Width(ZONE3_DEFAULT)}
-            className={[
-              'group relative z-10 w-1.5 shrink-0 cursor-col-resize bg-[var(--border-default)]/60 transition-colors',
-              'hover:bg-[var(--secondary)] focus-visible:bg-[var(--ring-focus)] focus-visible:outline-none',
-              isDraggingRight ? 'bg-[var(--secondary)]' : '',
-            ].join(' ')}
-            title="Drag or use Left/Right arrow keys to resize PDF Verifier Pane (double-click to reset)"
+            aria-hidden="true"
+            onClick={() => {
+              setIsZone1Open(false);
+              toggleZone3(false);
+            }}
+            className="absolute inset-0 z-30 bg-black/35 backdrop-blur-[1px]"
           />
         )}
 
-        {/* Zone 3: Grounded PDF Verifier & AI Copilot */}
-        <Zone3Pane />
+        {/* Zone 1: 2-Tier File Tree & Global Outline */}
+        {isZone1Open &&
+          (isNarrowViewport ? (
+            <div className="absolute inset-y-0 left-0 z-40 h-full">
+              <ProjectSidebar isOverlay onCollapse={() => setIsZone1Open(false)} />
+            </div>
+          ) : (
+            <>
+              <ProjectSidebar onCollapse={() => setIsZone1Open(false)} />
+
+              {/* Accessible Resizer Handle: Zone 1 <-> Zone 2 */}
+              <div
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="Resize Outline Pane (use Left and Right arrow keys, or Enter to reset)"
+                aria-valuenow={zone1Width}
+                aria-valuemin={ZONE1_MIN}
+                aria-valuemax={ZONE1_MAX}
+                tabIndex={0}
+                onMouseDown={handleMouseDownLeft}
+                onKeyDown={handleLeftSeparatorKeyDown}
+                onDoubleClick={() => setZone1Width(ZONE1_DEFAULT)}
+                className={[
+                  'group relative z-10 w-1.5 shrink-0 cursor-col-resize bg-[var(--border-default)]/60 transition-colors',
+                  'hover:bg-[var(--secondary)] focus-visible:bg-[var(--ring-focus)] focus-visible:outline-none',
+                  isDraggingLeft ? 'bg-[var(--secondary)]' : '',
+                ].join(' ')}
+                title="Drag or use Left/Right arrow keys to resize Outline Pane (double-click to reset)"
+              />
+            </>
+          ))}
+
+        {/* Zone 2: Clean Source Editor (Full Document default / Focus Section optional) */}
+        <div className="h-full min-w-0 flex-1 overflow-hidden">
+          <AcademicEditor />
+        </div>
+
+        {/* Zone 3: Unified Preview/PDF, PDF Verifier, AI Copilot & BibTeX */}
+        {isZone3Open &&
+          (isNarrowViewport ? (
+            <div className="absolute inset-y-0 right-0 z-40 h-full">
+              <Zone3Pane isOverlay />
+            </div>
+          ) : (
+            <>
+              {/* Accessible Resizer Handle: Zone 2 <-> Zone 3 */}
+              <div
+                role="separator"
+                aria-orientation="vertical"
+                aria-label="Resize Output and Verifier Pane (use Left and Right arrow keys, or Enter to reset)"
+                aria-valuenow={zone3Width}
+                aria-valuemin={ZONE3_MIN}
+                aria-valuemax={ZONE3_MAX}
+                tabIndex={0}
+                onMouseDown={handleMouseDownRight}
+                onKeyDown={handleRightSeparatorKeyDown}
+                onDoubleClick={() => setZone3Width(ZONE3_DEFAULT)}
+                className={[
+                  'group relative z-10 w-1.5 shrink-0 cursor-col-resize bg-[var(--border-default)]/60 transition-colors',
+                  'hover:bg-[var(--secondary)] focus-visible:bg-[var(--ring-focus)] focus-visible:outline-none',
+                  isDraggingRight ? 'bg-[var(--secondary)]' : '',
+                ].join(' ')}
+                title="Drag or use Left/Right arrow keys to resize Output Pane (double-click to reset)"
+              />
+              <Zone3Pane />
+            </>
+          ))}
       </div>
 
       <ExportModal isOpen={isExportOpen} onClose={() => setIsExportOpen(false)} />
