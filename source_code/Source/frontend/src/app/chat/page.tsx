@@ -7,8 +7,8 @@ import {
   FileSpreadsheet,
   FlaskConical,
   Globe,
+  Layers,
   Plus,
-  Terminal,
 } from 'lucide-react';
 import { apiCreateSession } from '@/services/api';
 import { Button } from '@/components/ui';
@@ -17,7 +17,12 @@ const CAPABILITIES = [
   {
     icon: BookOpen,
     label: 'Local RAG Corpus',
-    desc: 'Query indexed PDF papers with grounded citations',
+    desc: 'Query indexed PDF papers with grounded source citations',
+  },
+  {
+    icon: Layers,
+    label: 'Multi-Domain Routing',
+    desc: 'Auto-route queries across 8 academic disciplines or filter by field',
   },
   {
     icon: Globe,
@@ -25,14 +30,9 @@ const CAPABILITIES = [
     desc: 'Retrieve up-to-date literature when local sources are missing',
   },
   {
-    icon: Terminal,
-    label: 'Python REPL',
-    desc: 'Execute numerical verification and data analysis',
-  },
-  {
     icon: FileSpreadsheet,
     label: 'Workspace Export',
-    desc: 'Publish structured reports to Google Docs and Sheets',
+    desc: 'Publish structured reports and Mermaid diagrams to Google Docs & Sheets',
   },
 ];
 
@@ -66,7 +66,7 @@ export default function ChatIndexPage() {
             Select or start a research session
           </h1>
           <p className="mx-auto max-w-md text-sm leading-relaxed text-[var(--text-secondary)]">
-            Choose an existing thread from the sidebar, attach a PDF from your corpus, or create a new conversation to begin.
+            Choose an existing thread from the sidebar, attach a PDF from your corpus, or start a new chat to begin.
           </p>
         </div>
 
@@ -77,7 +77,7 @@ export default function ChatIndexPage() {
           onClick={handleStartConversation}
           leftIcon={<Plus className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />}
         >
-          Start New Conversation
+          New Chat
         </Button>
 
         <div className="mt-2 grid w-full grid-cols-1 gap-3 sm:grid-cols-2">

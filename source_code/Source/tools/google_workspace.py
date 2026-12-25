@@ -50,9 +50,14 @@ def _detect_credential_type() -> str:
     return "unknown"
 
 
-def _get_google_credentials() -> Credentials | None:
+def _get_google_credentials(allow_interactive: bool = False) -> Credentials | None:
     """
     Get and refresh Google OAuth2 credentials.
+
+    Args:
+        allow_interactive: When False (default, required for HTTP/WebSocket handlers),
+            never launch a blocking local OAuth server/browser popup if token.json is
+            missing or invalid — return None immediately instead.
     """
     creds = None
 
@@ -62,33 +67,41 @@ def _get_google_credentials() -> Credentials | None:
         except Exception:
             creds = None
 
+    if creds and creds.valid:
+        return creds
+
     if creds and creds.expired and creds.refresh_token:
         try:
             creds.refresh(Request())
             with open(TOKEN_FILE, "w") as token:
                 token.write(creds.to_json())
             return creds
-        except Exception as e:
+        except Exception:
             creds = None
 
-    if not creds:
+    if not creds or not creds.valid:
+        if not allow_interactive:
+            return None
         if not os.path.exists(CREDENTIALS_FILE):
             return None
         try:
             flow = InstalledAppFlow.from_client_secrets_file(CREDENTIALS_FILE, SCOPES)
-            creds = flow.run_local_server(port=OAUTH_CALLBACK_PORT, prompt="consent", open_browser=True)
+            cb_port = 0 if _detect_credential_type() == "installed" else OAUTH_CALLBACK_PORT
+            creds = flow.run_local_server(port=cb_port, prompt="consent", open_browser=True)
             with open(TOKEN_FILE, "w") as token:
                 token.write(creds.to_json())
-        except Exception:
+        except Exception as e:
+            print(f"[Google OAuth] Authentication failed: {e}")
             return None
 
     return creds
 
 
-def upload_image_to_drive(file_path: str) -> str | None:
+def upload_image_to_drive(file_path: str, allow_interactive: bool = False) -> str | None:
     """Uploads an image to Google Drive and returns a public URL."""
-    creds = _get_google_credentials()
-    if not creds: return None
+    creds = _get_google_credentials(allow_interactive=allow_interactive)
+    if not creds:
+        return None
     
     try:
         from googleapiclient.http import MediaFileUpload
@@ -115,11 +128,11 @@ def upload_image_to_drive(file_path: str) -> str | None:
         return None
 
 
-def export_to_google_docs(title: str, content: str, image_urls: list[str] = None) -> str:
+def export_to_google_docs(title: str, content: str, image_urls: list[str] = None, allow_interactive: bool = False) -> str:
     """
     Creates a new Google Doc, writes text content, and inserts images if provided.
     """
-    creds = _get_google_credentials()
+    creds = _get_google_credentials(allow_interactive=allow_interactive)
     if not creds:
         return "[Google Workspace] Credentials not configured."
 
@@ -153,12 +166,13 @@ def export_to_google_docs(title: str, content: str, image_urls: list[str] = None
         return f"[Google Docs] Error: {e}"
 
 
-def export_to_google_sheets(title: str, data: list[list]) -> str:
+def export_to_google_sheets(title: str, data: list[list], allow_interactive: bool = False) -> str:
     """
     Creates a new Google Spreadsheet and writes structured table data.
     """
-    creds = _get_google_credentials()
-    if not creds: return "[Google Workspace] Credentials error."
+    creds = _get_google_credentials(allow_interactive=allow_interactive)
+    if not creds:
+        return "[Google Workspace] Credentials error."
 
     try:
         sheets_service = build("sheets", "v4", credentials=creds)

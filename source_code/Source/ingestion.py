@@ -27,10 +27,14 @@ def ingest_docs(target_domain: str = None, force_rebuild: bool = False):
     for domain in domains:
         domain_input_path = os.path.join(RAW_DATA_PATH, domain)
         domain_db_path = os.path.join(DB_BASE_PATH, f"{domain}_index")
-        
+
+        if not os.path.isdir(domain_input_path):
+            print(f"Domain directory not found: {domain_input_path}. Skipping...", flush=True)
+            continue
+
         print(f"\n--- Processing domain: {domain.upper()} ---", flush=True)
 
-        pdf_files = [f for f in os.listdir(domain_input_path) if f.endswith(".pdf")]
+        pdf_files = [f for f in os.listdir(domain_input_path) if f.lower().endswith(".pdf")]
         
         if not pdf_files:
             print(f"No PDF files in {domain}. Skipping...", flush=True)

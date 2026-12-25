@@ -3,7 +3,12 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
-import { apiUpdateProfile, apiUploadAvatar } from '@/services/api';
+import {
+  apiChangePassword,
+  apiUpdateProfile,
+  apiUploadAvatar,
+  extractApiError,
+} from '@/services/api';
 import {
   Badge,
   Button,
@@ -14,6 +19,7 @@ import {
   Input,
 } from '@/components/ui';
 import {
+  AlertCircle,
   Camera,
   CheckCircle2,
   Plus,
@@ -69,18 +75,16 @@ export default function ProfilePage() {
   const router = useRouter();
   const [twoFA, setTwoFA] = useState<boolean>(() => {
     const prefs = readSavedProfilePrefs();
-    return prefs.twoFA !== undefined ? prefs.twoFA : true;
+    return prefs.twoFA === true;
   });
   const [tags, setTags] = useState<string[]>(() => {
     const prefs = readSavedProfilePrefs();
-    return Array.isArray(prefs.tags) && prefs.tags.length > 0
-      ? prefs.tags
-      : ['Artificial Intelligence', 'Natural Language Processing', 'Deep Learning'];
+    return Array.isArray(prefs.tags) ? prefs.tags : [];
   });
   const [newTagInput, setNewTagInput] = useState('');
   const [addingTag, setAddingTag] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [showToast, setShowToast] = useState(false);
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [avatarOverride, setAvatarOverride] = useState<string | null>(null);
 
@@ -99,15 +103,18 @@ export default function ProfilePage() {
   });
 
   const avatarUrl = avatarOverride ?? user?.profile?.avatar_url ?? '';
+  // U-01: Never prefill fake "Nguyen Van A" / "VAST" values into editable inputs
   const formData = {
-    name: formOverrides.name ?? user?.profile?.name ?? 'Nguyen Van A',
-    title: formOverrides.title ?? user?.profile?.title ?? 'PhD / Associate Professor',
-    email: formOverrides.email ?? user?.profile?.email ?? user?.email ?? 'a.nguyen@academic.edu.vn',
-    org: formOverrides.org ?? user?.profile?.org ?? 'Institute of Information Technology – VAST',
+    name: formOverrides.name ?? user?.profile?.name ?? '',
+    title: formOverrides.title ?? user?.profile?.title ?? '',
+    email: formOverrides.email ?? user?.profile?.email ?? user?.email ?? '',
+    org: formOverrides.org ?? user?.profile?.org ?? '',
     pwCurrent: formOverrides.pwCurrent,
     pwNew: formOverrides.pwNew,
     pwConfirm: formOverrides.pwConfirm,
   };
+
+  const displayName = formData.name.trim() || user?.email?.split('@')[0] || 'Researcher';
 
   const setAvatarUrl = (url: string) => setAvatarOverride(url);
   const setFormData = (next: typeof formData) => setFormOverrides(next);
@@ -122,16 +129,55 @@ export default function ProfilePage() {
   };
 
   const handleSave = async () => {
-    setIsSaving(true);
     setErrorMsg(null);
+    setToastMsg(null);
+
+    const trimmedEmail = formData.email.trim();
+    if (trimmedEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setErrorMsg('Please enter a valid academic email address.');
+      return;
+    }
+
+    // H-21: Validate password fields whenever any password input is provided
+    const wantsPasswordChange = Boolean(
+      formData.pwCurrent || formData.pwNew || formData.pwConfirm
+    );
+    if (wantsPasswordChange) {
+      if (!formData.pwCurrent) {
+        setErrorMsg('Please enter your current password to set a new password.');
+        return;
+      }
+      if (!formData.pwNew || !formData.pwNew.trim()) {
+        setErrorMsg('New password cannot be empty or whitespace only.');
+        return;
+      }
+      if (formData.pwNew.trim().length < 6) {
+        setErrorMsg('New password must be at least 6 non-whitespace characters.');
+        return;
+      }
+      if (new TextEncoder().encode(formData.pwNew).length > 72) {
+        setErrorMsg('New password must not exceed 72 bytes.');
+        return;
+      }
+      if (formData.pwNew !== formData.pwConfirm) {
+        setErrorMsg('New password and confirmation do not match.');
+        return;
+      }
+    }
+
+    setIsSaving(true);
     try {
       await apiUpdateProfile({
-        name: formData.name,
-        title: formData.title,
-        email: formData.email,
-        org: formData.org,
-        avatar_url: avatarUrl,
+        name: formData.name.trim() || undefined,
+        title: formData.title.trim() || undefined,
+        email: trimmedEmail || undefined,
+        org: formData.org.trim() || undefined,
+        avatar_url: avatarUrl || undefined,
       });
+
+      if (wantsPasswordChange) {
+        await apiChangePassword(formData.pwCurrent, formData.pwNew);
+      }
 
       localStorage.setItem(
         'profile_data',
@@ -141,15 +187,27 @@ export default function ProfilePage() {
         })
       );
 
+      if (wantsPasswordChange) {
+        setFormOverrides((prev) => ({
+          ...prev,
+          pwCurrent: '',
+          pwNew: '',
+          pwConfirm: '',
+        }));
+      }
+
       if (refetch) {
         await refetch();
       }
 
-      setShowToast(true);
-      setTimeout(() => setShowToast(false), 3000);
-    } catch (err) {
-      console.error(err);
-      setErrorMsg('Failed to save profile. Please verify your connection and retry.');
+      setToastMsg(
+        wantsPasswordChange
+          ? 'Profile and password updated successfully!'
+          : 'Profile updated successfully!'
+      );
+      setTimeout(() => setToastMsg(null), 3500);
+    } catch (err: unknown) {
+      setErrorMsg(extractApiError(err, 'Failed to save profile. Please retry.'));
     } finally {
       setIsSaving(false);
     }
@@ -162,13 +220,13 @@ export default function ProfilePage() {
   return (
     <div className="space-y-6 max-w-3xl relative">
       {/* Toast Notification */}
-      {showToast && (
+      {toastMsg && (
         <div
           role="status"
           className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-[var(--radius-md)] border border-[var(--status-success)]/30 bg-[var(--status-success-bg)] px-4 py-2.5 text-sm font-semibold text-[var(--status-success)] shadow-[var(--shadow-2)]"
         >
           <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
-          <span>Profile updated successfully!</span>
+          <span>{toastMsg}</span>
         </div>
       )}
 
@@ -185,9 +243,10 @@ export default function ProfilePage() {
       {errorMsg && (
         <div
           role="alert"
-          className="rounded-[var(--radius-sm)] border border-[var(--status-danger)]/30 bg-[var(--status-danger-bg)] px-4 py-3 text-xs font-medium text-[var(--status-danger)]"
+          className="flex items-start gap-2 rounded-[var(--radius-sm)] border border-[var(--status-danger)]/30 bg-[var(--status-danger-bg)] px-4 py-3 text-xs font-medium text-[var(--status-danger)]"
         >
-          {errorMsg}
+          <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
+          <span>{errorMsg}</span>
         </div>
       )}
 
@@ -209,7 +268,7 @@ export default function ProfilePage() {
                   className="h-full w-full object-cover"
                 />
               ) : (
-                formData.name.charAt(0).toUpperCase()
+                displayName.charAt(0).toUpperCase()
               )}
               <span className="absolute inset-0 flex items-center justify-center bg-slate-950/50 opacity-0 group-hover:opacity-100 transition-opacity">
                 <Camera className="h-4 w-4 text-white" strokeWidth={1.75} aria-hidden="true" />
@@ -222,18 +281,27 @@ export default function ProfilePage() {
             <input
               id="avatar-upload-input"
               type="file"
-              accept="image/*"
+              accept="image/png,image/jpeg,image/webp"
               className="hidden"
               onChange={async (e) => {
                 const file = e.target.files?.[0];
-                if (file) {
-                  try {
-                    const res = await apiUploadAvatar(file);
-                    setAvatarUrl(res.avatar_url);
-                  } catch (err) {
-                    console.error(err);
-                    setErrorMsg('Failed to upload avatar image.');
-                  }
+                e.target.value = '';
+                if (!file) return;
+                setErrorMsg(null);
+                const allowedTypes = ['image/png', 'image/jpeg', 'image/webp'];
+                if (!allowedTypes.includes(file.type)) {
+                  setErrorMsg('Only PNG, JPEG, and WebP avatar images are allowed.');
+                  return;
+                }
+                if (file.size > 5 * 1024 * 1024) {
+                  setErrorMsg('Avatar image must be 5 MB or smaller.');
+                  return;
+                }
+                try {
+                  const res = await apiUploadAvatar(file);
+                  setAvatarUrl(res.avatar_url);
+                } catch (err: unknown) {
+                  setErrorMsg(extractApiError(err, 'Failed to upload avatar image.'));
                 }
               }}
             />
@@ -241,7 +309,7 @@ export default function ProfilePage() {
 
           <div className="min-w-0">
             <div className="text-base font-bold text-[var(--text-primary)] truncate">
-              {formData.name}
+              {displayName}
             </div>
             <div className="mt-1">
               <Badge variant="success" dot>
@@ -255,12 +323,16 @@ export default function ProfilePage() {
           <Input
             id="name"
             label="Full Name"
+            placeholder="Enter your full name"
+            maxLength={255}
             value={formData.name}
             onChange={(e) => setFormData({ ...formData, name: e.target.value })}
           />
           <Input
             id="title"
             label="Academic Title / Degree"
+            placeholder="e.g. PhD Candidate, Associate Professor"
+            maxLength={255}
             value={formData.title}
             onChange={(e) => setFormData({ ...formData, title: e.target.value })}
           />
@@ -268,12 +340,16 @@ export default function ProfilePage() {
             id="email"
             label="Academic Email"
             type="email"
+            placeholder="researcher@university.edu"
+            maxLength={255}
             value={formData.email}
             onChange={(e) => setFormData({ ...formData, email: e.target.value })}
           />
           <Input
             id="org"
             label="Organization / Institution"
+            placeholder="Enter your university or lab"
+            maxLength={255}
             value={formData.org}
             onChange={(e) => setFormData({ ...formData, org: e.target.value })}
           />
@@ -303,6 +379,7 @@ export default function ProfilePage() {
                   <input
                     type="text"
                     value={newTagInput}
+                    maxLength={60}
                     onChange={(e) => setNewTagInput(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') handleAddTag();
@@ -348,6 +425,7 @@ export default function ProfilePage() {
               id="pwCurrent"
               type="password"
               label="Current Password"
+              autoComplete="current-password"
               value={formData.pwCurrent}
               onChange={(e) => setFormData({ ...formData, pwCurrent: e.target.value })}
               placeholder="••••••••••••"
@@ -356,14 +434,18 @@ export default function ProfilePage() {
               id="pwNew"
               type="password"
               label="New Password"
+              autoComplete="new-password"
+              maxLength={72}
               value={formData.pwNew}
               onChange={(e) => setFormData({ ...formData, pwNew: e.target.value })}
-              placeholder="Enter new password"
+              placeholder="Min 6 characters"
             />
             <Input
               id="pwConfirm"
               type="password"
               label="Confirm New Password"
+              autoComplete="new-password"
+              maxLength={72}
               value={formData.pwConfirm}
               onChange={(e) => setFormData({ ...formData, pwConfirm: e.target.value })}
               placeholder="Confirm password"
@@ -383,18 +465,23 @@ export default function ProfilePage() {
                 <ShieldCheck className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               </div>
               <div className="min-w-0">
-                <div className="text-xs font-semibold text-[var(--text-primary)]">
-                  Two-Factor Authentication (2FA)
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold text-[var(--text-primary)]">
+                    Two-Factor Authentication (2FA)
+                  </span>
+                  <Badge variant="default" size="sm">
+                    Coming Soon
+                  </Badge>
                 </div>
                 <div className="text-xs text-[var(--text-secondary)]">
-                  Secure your account using mobile verification codes
+                  Local preference only — server-side TOTP enrollment is not yet enabled
                 </div>
               </div>
             </div>
             <Switch
               checked={twoFA}
               onChange={setTwoFA}
-              label="Toggle Two-Factor Authentication"
+              label="Toggle Two-Factor Authentication preference"
             />
           </div>
         </CardContent>

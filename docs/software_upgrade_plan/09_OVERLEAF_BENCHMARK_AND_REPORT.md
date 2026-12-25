@@ -48,13 +48,16 @@ Overleaf vận hành dựa trên 3 vòng lặp kỹ thuật liên kết chặt c
    * Thiếu menu thao tác (Rename, Delete, Reorder) và thiếu **Global File Outline** (parse sub-headings toàn bài).
 2. **Zone 2 (`AcademicEditor.tsx` & `useAutoSave.ts`):**
    * Đang buộc chỉnh sửa **từng section đơn lẻ** thay vì chỉnh sửa trên **toàn bộ văn bản (`Full Document`)** làm chế độ chính như góp ý của GVHD.
-   * `package.json` đã cài `@tiptap/react` nhưng `AcademicEditor.tsx` vẫn dùng `<textarea>` thuần; tọa độ `SlashMenu` và `FloatingAIToolbar` bị ghim cố định theo khung `<textarea>`.
-   * `handleAiAction` đang hardcode chuỗi mẫu cho `polish` và ghi đè trực tiếp không có Diff `Accept / Discard`; `handleInsertCitation` đang hardcode `\cite{vaswani2017attention}`.
-   * Đặt `Live KaTeX Preview` song song ngay trong Zone 2 khi Zone 3 cũng đang mở gây tình trạng **4 cột chen chúc** và trùng lặp khung xem trước.
+   * `package.json` đã cài `@tiptap/react` nhưng `AcademicEditor.tsx` vẫn dùng `<textarea>` thuần; tọa độ `SlashMenu` và `FloatingAIToolbar` bị ghim cố định (`top+56, left+120`, `U-11`).
+   * `handleAiAction` đang hardcode chuỗi mẫu cho `polish` (làm mất `$E=mc^2$`), `Condense`/`Expand` là no-op (`C-12`), và ghi đè trực tiếp không có Diff `Accept / Discard`; `handleInsertCitation` đang hardcode `\cite{vaswani2017attention}`.
+   * Multi-citation `\cite{a, b}` bị coi là 1 key duy nhất và làm đơ UI 6.04s khi có nhiều trích dẫn (`M-10`); `\begin{equation}` không render trong Live KaTeX (`M-11`); `useAutoSave` mất dữ liệu nếu chuyển section trong 2s debounce (`C-15`).
+   * Đặt `Live KaTeX Preview` song song ngay trong Zone 2 khi Zone 3 cũng đang mở gây tình trạng **4 cột chen chúc** và vỡ layout dưới `1024px` (`H-19`).
 3. **Zone 3 (`Zone3Pane.tsx` & `SplitPDFViewer.tsx`):**
-   * `get_document_spans` trong `backend/main.py` query sai tên cột của `DocumentSpan` (`doc_name`/`raw_text` thay vì `document_name`/`text_content`) gây lỗi `500`.
-   * Tab `AI Copilot` mới dừng ở UI tĩnh; `totalPages` bị hardcode `12`; chưa có khung xem **Compiled Paper PDF** ngay trong Zone 3.
-4. **Biên dịch Server (`export_service.py` & `projects.py`):**
-   * `compile_pdf_in_app` chạy `subprocess.run` đồng bộ (`timeout=60`), không có cache hash, không có giới hạn đồng thời (Concurrency Cap) và không dọn `temp_dir` trong khối `finally:` khi lỗi — tiềm ẩn nguy cơ treo/crash server khi triển khai thực tế.
-   * `ExportModal.tsx` dùng `window.open(...)` không gửi kèm `Authorization: Bearer`, gây lỗi `401` khi xuất Overleaf ZIP.
+   * `SplitPDFViewer.tsx` bị kẹt vĩnh viễn ở `sample.pdf` (404 / `ERR_BLOCKED_BY_ORB`, `C-13`), `totalPages` gắn cứng `12`, Zoom 200% cắt mất nửa trái (`M-12`), và lệch tông Light/Dark (`M-16`).
+   * `GET /api/documents/{domain}/{doc_name}/spans` khi có `page` và `q` crash 100% HTTP 500 do dùng biến `BASE_DIR` chưa định nghĩa và thiếu `import re` (`C-14`), đồng thời `/page-image` thiếu `get_current_user` (`H-01`).
+   * Tab `AI Copilot` mới dừng ở `<input>` chết chưa nối WebSocket (`C-12`), còn 3/4 Copilot nodes ở backend (`studio_nodes.py`) crash 100% do truyền sai tham số `top_k` cho `retrieve_context()` (`C-11`).
+4. **Biên dịch, Xuất bản & Bảo mật (`export_service.py`, `projects.py`, `main.py`):**
+   * `compile_pdf_in_app` chạy `subprocess.run` đồng bộ (`timeout=60`), không có cache hash, không có Concurrency Cap và không dọn `temp_dir` trong `finally:`. Khi fallback sang PyMuPDF, PDF gắn cứng tiêu đề demo, trắng Cột 1 nếu >1400 ký tự và rò lệnh LaTeX thô (`C-17`).
+   * Xuất `.tex`/`.bib` không escape `%`, `&`, `_`, `#`, `\` và Overleaf ZIP thiếu file `.cls` (`C-17`, `M-13`); `ExportModal.tsx` dùng `window.open` thiếu Bearer token.
+   * Ngoài ra, QA Audit phát hiện 3 lỗ hổng bảo mật Critical ảnh hưởng trực tiếp tới Workspace: IDOR ghi đè `InlineCitation` xuyên tenant (`C-01`, `H-02`), Path Traversal xóa/di chuyển tệp tùy ý (`C-02`), và Stored XSS qua avatar (`C-03`), cùng 18 kịch bản HTTP 500 do tràn `VARCHAR` (`C-20`).
 

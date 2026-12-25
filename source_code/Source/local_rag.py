@@ -78,9 +78,48 @@ except Exception as e:
 # Global caches for optimization
 _db_cache: Dict[str, Chroma] = {}
 _bm25_cache: Dict[str, BM25Retriever] = {}
+_llm_cache: Dict[tuple, ChatOllama] = {}
 _domains_cache: List[str] = []
 _domains_cache_ts: float = 0.0
 _DOMAINS_TTL: float = 30.0
+
+if llm is not None:
+    _llm_cache[(Config.LLM_MODEL, float(Config.TEMPERATURE), int(Config.MAX_TOKENS), Config.NUM_GPU)] = llm
+
+
+def get_llm(
+    model: Optional[str] = None,
+    temperature: Optional[float] = None,
+    max_tokens: Optional[int] = None,
+    num_gpu: Optional[int] = None,
+) -> Optional[ChatOllama]:
+    """Returns a cached ChatOllama instance honoring per-request user LLM preferences."""
+    resolved_model = (model.strip() if isinstance(model, str) and model.strip() else None) or Config.LLM_MODEL
+    resolved_temp = float(temperature) if temperature is not None else float(Config.TEMPERATURE)
+    resolved_max_tokens = int(max_tokens) if max_tokens is not None else int(Config.MAX_TOKENS)
+    resolved_num_gpu = num_gpu if num_gpu is not None else Config.NUM_GPU
+
+    cache_key = (resolved_model, resolved_temp, resolved_max_tokens, resolved_num_gpu)
+    cached = _llm_cache.get(cache_key)
+    if cached is not None:
+        return cached
+
+    try:
+        kwargs: Dict[str, Any] = {
+            "model": resolved_model,
+            "temperature": resolved_temp,
+            "num_ctx": Config.CONTEXT_WINDOW,
+            "num_predict": resolved_max_tokens,
+            "keep_alive": Config.KEEP_ALIVE,
+        }
+        if resolved_num_gpu is not None:
+            kwargs["num_gpu"] = resolved_num_gpu
+        instance = ChatOllama(**kwargs)
+        _llm_cache[cache_key] = instance
+        return instance
+    except Exception as e:
+        logger.error(f"Failed to initialize ChatOllama for key {cache_key}: {e}")
+        return llm
 
 
 def get_active_domains() -> List[str]:
@@ -155,8 +194,96 @@ def get_vector_db(domain: str) -> Optional[Chroma]:
     return db
 
 
+_DOMAIN_KEYWORDS: Dict[str, List[str]] = {
+    "it": [
+        "it", "information technology", "computer science", "computer", "software",
+        "programming", "algorithm", "python", "java", "javascript", "typescript",
+        "code", "coding", "network", "networking", "database", "sql", "cloud",
+        "docker", "kubernetes", "deep learning", "machine learning", "neural network",
+        "transformer", "self-attention", "attention mechanism", "resnet", "bert",
+        "gpt", "llm", "nlp", "computer vision", "mapreduce", "distributed system",
+        "operating system", "compiler", "cybersecurity", "encryption", "rag",
+        "retrieval augmented", "công nghệ thông tin", "lập trình", "thuật toán",
+        "học sâu", "học máy", "mạng máy tính", "cơ sở dữ liệu", "trí tuệ nhân tạo", "phần mềm",
+    ],
+    "physics": [
+        "physics", "quantum", "gravity", "gravitational", "ligo", "black hole",
+        "relativity", "mechanics", "cosmology", "cosmological", "cosmological inflation",
+        "thermodynamics", "electromagnetism", "photon", "boson", "fermion",
+        "spacetime", "wavefunction", "schrodinger", "heisenberg", "particle",
+        "optics", "superconductor", "kinetic energy", "conservation of energy",
+        "vật lý", "lượng tử", "hấp dẫn", "tương đối", "nhiệt động lực", "điện từ",
+        "cơ học", "năng lượng", "bảo toàn năng lượng", "quang học", "hạt nhân",
+    ],
+    "math": [
+        "math", "mathematics", "calculus", "integral", "derivative", "differential equation",
+        "equation", "riemann", "prime number", "theorem", "proof", "algebra",
+        "linear algebra", "matrix", "eigenvalue", "topology", "geometry",
+        "probability", "statistics", "convergent", "sequence", "series", "limit",
+        "polynomial", "fourier", "laplace", "optimization", "manifold", "stochastic",
+        "toán học", "đạo hàm", "tích phân", "phương trình", "định lý", "đại số",
+        "ma trận", "xác suất", "thống kê", "hình học", "giới hạn", "chuỗi hội tụ",
+    ],
+    "electronics": [
+        "electronics", "electronic", "circuit", "cmos", "transistor", "mosfet",
+        "fpga", "asic", "vlsi", "microcontroller", "pcb", "semiconductor",
+        "diode", "capacitor", "resistor", "inductor", "voltage", "amplifier",
+        "op-amp", "oscillator", "neuromorphic", "hardware", "sensor",
+        "signal processing", "antenna", "rf", "sram", "dram",
+        "điện tử", "mạch điện", "bán dẫn", "vi mạch", "cảm biến", "điện áp", "phần cứng",
+    ],
+    "medicine": [
+        "medicine", "medical", "clinical", "mitosis", "meiosis", "antibiotic",
+        "vaccine", "virus", "bacteria", "pathology", "diagnosis", "therapy",
+        "treatment", "drug", "pharmacology", "oncology", "cancer", "tumor",
+        "cardiology", "neurology", "immunology", "genome", "genomics", "dna",
+        "rna", "mrna", "protein", "cell", "disease", "patient", "surgery",
+        "hospital", "epidemiology", "covid", "symptom",
+        "y học", "y tế", "bệnh", "thuốc", "kháng sinh", "điều trị", "chẩn đoán",
+        "vắc xin", "tế bào", "ung thư", "lâm sàng",
+    ],
+    "law": [
+        "law", "legal", "litigation", "arbitration", "statute", "legislation",
+        "jurisdiction", "court", "judge", "verdict", "contract", "tort",
+        "constitution", "constitutional", "criminal", "civil law", "intellectual property",
+        "patent", "copyright", "trademark", "compliance", "regulation", "treaty",
+        "plaintiff", "defendant", "attorney", "lawsuit",
+        "luật", "pháp luật", "pháp lý", "tòa án", "tranh tụng", "trọng tài",
+        "hợp đồng", "hiến pháp", "hình sự", "dân sự", "sở hữu trí tuệ",
+    ],
+    "economics": [
+        "economics", "economic", "economy", "macroeconomics", "microeconomics",
+        "inflation", "deflation", "credit", "monetary policy", "fiscal policy",
+        "gdp", "interest rate", "central bank", "market", "supply and demand",
+        "trade", "tariff", "finance", "financial", "investment", "stock", "bond",
+        "banking", "recession", "unemployment", "taxation", "equilibrium",
+        "elasticity", "portfolio",
+        "kinh tế", "lạm phát", "tín dụng", "tài chính", "ngân hàng", "lãi suất",
+        "thị trường", "tiền tệ", "đầu tư", "thuế", "chứng khoán",
+    ],
+    "agriculture": [
+        "agriculture", "agricultural", "farming", "farm", "crop", "crop yield",
+        "yield", "irrigation", "drip irrigation", "soil", "fertilizer",
+        "pesticide", "herbicide", "harvest", "livestock", "agronomy",
+        "horticulture", "forestry", "aquaculture", "greenhouse", "seed",
+        "germination", "drought", "photosynthesis", "compost",
+        "nông nghiệp", "tưới tiêu", "tưới nhỏ giọt", "cây trồng", "năng suất",
+        "đất trồng", "phân bón", "thuốc trừ sâu", "thu hoạch", "chăn nuôi",
+    ],
+}
+
+# Precompile Unicode word-boundary patterns for all 8 domains
+_DOMAIN_PATTERNS: Dict[str, List[tuple]] = {
+    dom: [
+        (re.compile(rf"(?<!\w){re.escape(kw)}(?!\w)", re.IGNORECASE | re.UNICODE), 2 if " " in kw else 1)
+        for kw in kws
+    ]
+    for dom, kws in _DOMAIN_KEYWORDS.items()
+}
+
+
 def classify_domain(query: str) -> str:
-    """Classifies query topic into one of the active domains.
+    """Classifies query topic into one of the active domains using word-boundary heuristics + LLM fallback.
 
     Args:
         query: User input query.
@@ -166,20 +293,30 @@ def classify_domain(query: str) -> str:
     """
     query_lower = query.lower()
     active_domains = get_active_domains()
+    known_domains = list(dict.fromkeys(active_domains + list(_DOMAIN_KEYWORDS.keys())))
 
-    # Heuristics based fast-routing
-    if any(kw in query_lower for kw in ["it", "network", "code", "python", "programming", "algorithm", "software", "computer", "deep learning", "machine learning", "resnet", "bert", "mapreduce", "transformer"]):
-        return "it"
-    if any(kw in query_lower for kw in ["math", "integral", "derivative", "equation", "riemann", "prime", "theorem", "entropy", "algebra"]):
-        return "math"
-    if any(kw in query_lower for kw in ["physics", "quantum", "gravity", "gravitational", "black hole", "relativity", "mechanics", "cosmological", "inflation"]):
-        return "physics"
-    if any(kw in query_lower for kw in ["electronics", "circuit", "transistor", "neuromorphic", "hardware", "sensor", "voltage", "neuronal"]):
-        return "electronics"
+    # Word-boundary scored routing across all 8 domains (prevents substring hits like 'gravitational' -> 'it')
+    scores: Dict[str, int] = {}
+    for dom, patterns in _DOMAIN_PATTERNS.items():
+        if dom not in known_domains:
+            continue
+        score = 0
+        for pat, weight in patterns:
+            if pat.search(query_lower):
+                score += weight
+        if score > 0:
+            scores[dom] = score
 
+    if scores:
+        best_domain = max(scores.items(), key=lambda item: item[1])[0]
+        return best_domain
+
+    # Direct word-boundary check for any custom domains on disk
     for d in active_domains:
-        if d in query_lower or d.replace("_", " ") in query_lower or d.replace("-", " ") in query_lower:
-            return d
+        variants = {d, d.replace("_", " "), d.replace("-", " ")}
+        for v in variants:
+            if re.search(rf"(?<!\w){re.escape(v)}(?!\w)", query_lower, flags=re.UNICODE):
+                return d
 
     if not llm:
         return "physics"

@@ -4,7 +4,13 @@ import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/hooks/useAuth';
 import { useTheme } from '@/lib/theme';
-import { apiListChatExports, type ChatExport } from '@/services/api';
+import { parseUtcDate } from '@/lib/utils';
+import {
+  apiGetSystemConfig,
+  apiListChatExports,
+  type ChatExport,
+} from '@/services/api';
+import type { SystemConfig } from '@/types';
 import {
   Badge,
   Button,
@@ -132,61 +138,74 @@ function ChatExportsPanel() {
 
       {exports.length > 0 && (
         <div className="flex flex-col gap-2 max-h-80 overflow-y-auto pr-1">
-          {exports.map((exp) => (
-            <div
-              key={exp.message_id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-subtle)] px-3 py-2.5"
-            >
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-xs font-semibold text-[var(--text-primary)]">
-                  {exp.session_title}
-                </div>
-                {exp.question_preview && (
-                  <div className="truncate text-xs text-[var(--text-secondary)] mt-0.5">
-                    {exp.question_preview}
+          {exports.map((exp) => {
+            const parsedDate = parseUtcDate(exp.created_at);
+            return (
+              <div
+                key={exp.message_id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-subtle)] px-3 py-2.5"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-xs font-semibold text-[var(--text-primary)]">
+                    {exp.session_title}
                   </div>
-                )}
-                <div className="text-[11px] font-mono tabular-nums text-[var(--text-secondary)] mt-1">
-                  {new Date(exp.created_at).toLocaleString('en-US')}
+                  {exp.question_preview && (
+                    <div className="truncate text-xs text-[var(--text-secondary)] mt-0.5">
+                      {exp.question_preview}
+                    </div>
+                  )}
+                  <div className="text-[11px] font-mono tabular-nums text-[var(--text-secondary)] mt-1">
+                    {parsedDate ? parsedDate.toLocaleString('en-US') : exp.created_at}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {exp.export_links.docs && (
+                    <a
+                      href={exp.export_links.docs}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--primary-fixed-dim)] bg-[var(--primary-fixed)] px-2.5 py-1 text-xs font-semibold text-[var(--secondary)] hover:opacity-90 transition-opacity"
+                    >
+                      <FileText className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                      <span>Docs</span>
+                      <ExternalLink className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                    </a>
+                  )}
+                  {exp.export_links.sheets && (
+                    <a
+                      href={exp.export_links.sheets}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--status-success-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--status-success)] hover:opacity-90 transition-opacity"
+                    >
+                      <FileSpreadsheet className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                      <span>Sheets</span>
+                      <ExternalLink className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                    </a>
+                  )}
                 </div>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
-                {exp.export_links.docs && (
-                  <a
-                    href={exp.export_links.docs}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-[var(--primary-fixed-dim)] bg-[var(--primary-fixed)] px-2.5 py-1 text-xs font-semibold text-[var(--secondary)] hover:opacity-90 transition-opacity"
-                  >
-                    <FileText className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-                    <span>Docs</span>
-                    <ExternalLink className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-                  </a>
-                )}
-                {exp.export_links.sheets && (
-                  <a
-                    href={exp.export_links.sheets}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--status-success-bg)] px-2.5 py-1 text-xs font-semibold text-[var(--status-success)] hover:opacity-90 transition-opacity"
-                  >
-                    <FileSpreadsheet className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-                    <span>Sheets</span>
-                    <ExternalLink className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
-                  </a>
-                )}
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </Card>
   );
 }
 
+interface IntegrationSummary {
+  zotero?: boolean;
+  mendeley?: boolean;
+  scholar?: boolean;
+  orcid?: string;
+}
+
 export default function GeneralOverviewPage() {
   const { user } = useAuth();
   const { theme, setTheme, mounted } = useTheme();
+  const [systemConfig, setSystemConfig] = useState<SystemConfig | null>(null);
+  const [configLoading, setConfigLoading] = useState(true);
+
   const [localSettings] = useState<{
     tags?: string[];
     twoFA?: boolean;
@@ -196,22 +215,61 @@ export default function GeneralOverviewPage() {
     if (!savedProfile) return null;
     try {
       return JSON.parse(savedProfile);
-    } catch (e) {
-      console.error('Failed to parse local settings data', e);
+    } catch {
       return null;
     }
   });
 
-  const profileName = user?.profile?.name || 'Nguyen Van A';
-  const profileTitle = user?.profile?.title || 'PhD / Associate Professor';
-  const profileEmail = user?.profile?.email || user?.email || 'a.nguyen@academic.edu.vn';
-  const profileOrg = user?.profile?.org || 'Institute of Information Technology – VAST';
+  const [integrations] = useState<IntegrationSummary>(() => {
+    if (typeof window === 'undefined') return {};
+    const saved = window.localStorage.getItem('academic_integrations');
+    if (!saved) return {};
+    try {
+      const parsed = JSON.parse(saved);
+      return {
+        zotero: parsed?.zotero?.status === 'connected',
+        mendeley: parsed?.mendeley?.status === 'connected',
+        scholar: parsed?.scholar?.status === 'connected',
+        orcid: typeof parsed?.orcid === 'string' ? parsed.orcid : undefined,
+      };
+    } catch {
+      return {};
+    }
+  });
+
+  // H-23: Fetch real persisted system configuration from /api/settings/config
+  useEffect(() => {
+    let active = true;
+    apiGetSystemConfig()
+      .then((cfg) => {
+        if (active) setSystemConfig(cfg);
+      })
+      .catch(() => {
+        // Keep null if unavailable
+      })
+      .finally(() => {
+        if (active) setConfigLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // U-01: Never display hardcoded placeholder identity ("Nguyen Van A" / "VAST" / "2FA: Enabled")
+  const fallbackName = user?.email ? user.email.split('@')[0] : 'Researcher';
+  const profileName = user?.profile?.name?.trim() || fallbackName;
+  const profileTitle = user?.profile?.title?.trim() || '';
+  const profileEmail = user?.profile?.email?.trim() || user?.email || '';
+  const profileOrg = user?.profile?.org?.trim() || '';
   const avatarUrl = user?.profile?.avatar_url || '';
 
-  const profileTags = localSettings?.tags || ['AI', 'NLP', 'Deep Learning'];
-  const is2FAEnabled = localSettings?.twoFA !== false;
-  const initial = profileName[0]?.toUpperCase() ?? 'U';
+  const profileTags = Array.isArray(localSettings?.tags) ? localSettings.tags : [];
+  const is2FAEnabled = localSettings?.twoFA === true;
+  const initial = profileName[0]?.toUpperCase() ?? 'R';
   const activeTheme = mounted ? theme : 'light';
+
+  const tempVal = systemConfig?.temperature ?? 0.2;
+  const tempPct = Math.max(0, Math.min(100, Math.round(tempVal * 100)));
 
   return (
     <div className="space-y-6 max-w-4xl">
@@ -240,7 +298,8 @@ export default function GeneralOverviewPage() {
               {profileName}
             </div>
             <div className="text-xs text-[var(--text-secondary)] mt-0.5 truncate">
-              {profileEmail} · {profileTitle}
+              {profileEmail}
+              {profileTitle ? ` · ${profileTitle}` : ''}
             </div>
             <div className="mt-2">
               <Badge variant="success" dot>
@@ -367,20 +426,24 @@ export default function GeneralOverviewPage() {
           icon={<User className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />}
           href="/settings/profile"
         >
-          <InfoRow label="Full Name" value={profileName} />
-          <InfoRow label="Academic Title / Degree" value={profileTitle} />
-          <InfoRow label="Academic Email" value={profileEmail} />
-          <InfoRow label="Organization" value={profileOrg} />
+          <InfoRow label="Full Name" value={user?.profile?.name?.trim() || <span className="text-[var(--text-secondary)] font-normal">Not set</span>} />
+          <InfoRow label="Academic Title / Degree" value={profileTitle || <span className="text-[var(--text-secondary)] font-normal">Not set</span>} />
+          <InfoRow label="Academic Email" value={profileEmail || <span className="text-[var(--text-secondary)] font-normal">Not set</span>} />
+          <InfoRow label="Organization" value={profileOrg || <span className="text-[var(--text-secondary)] font-normal">Not set</span>} />
           <InfoRow
             label="Research Areas"
             value={
-              <div className="flex flex-wrap justify-end gap-1">
-                {profileTags.map((t) => (
-                  <Badge key={t} variant="secondary" size="sm">
-                    {t}
-                  </Badge>
-                ))}
-              </div>
+              profileTags.length > 0 ? (
+                <div className="flex flex-wrap justify-end gap-1">
+                  {profileTags.map((t) => (
+                    <Badge key={t} variant="secondary" size="sm">
+                      {t}
+                    </Badge>
+                  ))}
+                </div>
+              ) : (
+                <span className="text-[var(--text-secondary)] font-normal">Not configured</span>
+              )
             }
           />
         </SummaryCard>
@@ -394,32 +457,32 @@ export default function GeneralOverviewPage() {
           <InfoRow
             label="Two-Factor Auth (2FA)"
             value={
-              <Badge variant={is2FAEnabled ? 'success' : 'default'} size="sm">
-                {is2FAEnabled ? 'Enabled' : 'Disabled'}
+              <Badge variant={is2FAEnabled ? 'warning' : 'default'} size="sm">
+                {is2FAEnabled ? 'Requested (Local)' : 'Disabled'}
               </Badge>
             }
           />
           <InfoRow
             label="Zotero"
             value={
-              <Badge variant="success" size="sm">
-                Connected
+              <Badge variant={integrations.zotero ? 'success' : 'default'} size="sm">
+                {integrations.zotero ? 'Connected (Local)' : 'Not Connected'}
               </Badge>
             }
           />
           <InfoRow
             label="Mendeley"
             value={
-              <Badge variant="success" size="sm">
-                Connected
+              <Badge variant={integrations.mendeley ? 'success' : 'default'} size="sm">
+                {integrations.mendeley ? 'Connected (Local)' : 'Not Connected'}
               </Badge>
             }
           />
           <InfoRow
             label="Google Scholar"
             value={
-              <Badge variant="default" size="sm">
-                Not Connected
+              <Badge variant={integrations.scholar ? 'success' : 'default'} size="sm">
+                {integrations.scholar ? 'Connected (Local)' : 'Not Connected'}
               </Badge>
             }
           />
@@ -434,41 +497,57 @@ export default function GeneralOverviewPage() {
           </div>
         </SummaryCard>
 
-        {/* LLM Config summary */}
+        {/* LLM Config summary (Live from /api/settings/config) */}
         <SummaryCard
           title="Current AI Configuration"
           icon={<Cpu className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />}
           href="/settings/config"
         >
-          <InfoRow label="LLM Model" value="Qwen 2.5 (Default)" />
+          <InfoRow
+            label="LLM Model"
+            value={
+              configLoading ? (
+                <span className="text-[var(--text-secondary)]">Loading...</span>
+              ) : (
+                <span className="font-mono">{systemConfig?.ollama_model ?? 'qwen2.5:7b'}</span>
+              )
+            }
+          />
           <InfoRow
             label="Temperature"
             value={
               <div className="flex items-center justify-end gap-2">
                 <div className="h-1.5 w-20 overflow-hidden rounded-full bg-[var(--border-default)]">
-                  <div className="h-full w-1/5 rounded-full bg-[var(--primary)]" />
+                  <div
+                    className="h-full rounded-full bg-[var(--primary)]"
+                    style={{ width: `${tempPct}%` }}
+                  />
                 </div>
-                <span className="font-mono tabular-nums text-xs">0.2</span>
+                <span className="font-mono tabular-nums text-xs">{tempVal.toFixed(1)}</span>
               </div>
             }
           />
           <InfoRow
             label="Max Tokens"
-            value={<span className="font-mono tabular-nums">2048</span>}
+            value={
+              <span className="font-mono tabular-nums">
+                {systemConfig?.max_tokens ?? 2048}
+              </span>
+            }
           />
           <InfoRow
             label="GPU Boost"
             value={
-              <Badge variant="success" size="sm">
-                On
+              <Badge variant={systemConfig?.gpu_boost !== false ? 'success' : 'default'} size="sm">
+                {systemConfig?.gpu_boost !== false ? 'On' : 'Off'}
               </Badge>
             }
           />
           <InfoRow
-            label="Auto Analyze"
+            label="Strict Offline Mode"
             value={
-              <Badge variant="success" size="sm">
-                On
+              <Badge variant={systemConfig?.strict_offline_mode ? 'warning' : 'default'} size="sm">
+                {systemConfig?.strict_offline_mode ? 'Enabled' : 'Disabled'}
               </Badge>
             }
           />

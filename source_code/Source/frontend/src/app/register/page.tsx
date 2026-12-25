@@ -1,6 +1,6 @@
 'use client';
 
-import { FormEvent, useRef, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -13,7 +13,7 @@ import {
   Moon,
   Sun,
 } from 'lucide-react';
-import { apiLogin, apiRegister } from '@/services/api';
+import { apiGetMe, apiLogin, apiRegister, extractApiError } from '@/services/api';
 import { useTheme } from '@/lib/theme';
 import { Button, Input } from '@/components/ui';
 
@@ -43,6 +43,26 @@ export default function RegisterPage() {
   const [loading, setLoading] = useState(false);
   const errorSummaryRef = useRef<HTMLDivElement>(null);
 
+  // U-02: Redirect already-authenticated users directly to /chat
+  useEffect(() => {
+    let active = true;
+    const token = typeof window !== 'undefined' ? localStorage.getItem('access_token') : null;
+    if (!token) return;
+    apiGetMe()
+      .then(() => {
+        if (active) router.replace('/chat');
+      })
+      .catch((err: unknown) => {
+        const status = (err as { response?: { status?: number } })?.response?.status;
+        if (status === 401) {
+          localStorage.removeItem('access_token');
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [router]);
+
   const focusErrorSummary = () => {
     requestAnimationFrame(() => {
       errorSummaryRef.current?.focus();
@@ -57,10 +77,12 @@ export default function RegisterPage() {
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
       errors.email = 'Enter a valid email address.';
     }
-    if (!password) {
-      errors.password = 'Password is required.';
-    } else if (password.length < 6) {
-      errors.password = 'Password must be at least 6 characters.';
+    if (!password || !password.trim()) {
+      errors.password = 'Password cannot be empty or whitespace only.';
+    } else if (password.trim().length < 6) {
+      errors.password = 'Password must be at least 6 non-whitespace characters.';
+    } else if (new TextEncoder().encode(password).length > 72) {
+      errors.password = 'Password must not exceed 72 bytes.';
     }
     if (!confirm) {
       errors.confirm = 'Please confirm your password.';
@@ -84,16 +106,15 @@ export default function RegisterPage() {
 
     setLoading(true);
     try {
-      const normalizedEmail = email.trim();
+      const normalizedEmail = email.trim().toLowerCase();
       await apiRegister(normalizedEmail, password);
       const tokens = await apiLogin(normalizedEmail, password);
       localStorage.setItem('access_token', tokens.access_token);
       router.push('/chat');
     } catch (err: unknown) {
-      const detail =
-        (err as { response?: { data?: { detail?: string } } })?.response?.data?.detail ??
-        'Registration failed. Email might already be in use.';
-      setErrorSummary(detail);
+      setErrorSummary(
+        extractApiError(err, 'Registration failed. Email might already be in use.')
+      );
       focusErrorSummary();
     } finally {
       setLoading(false);

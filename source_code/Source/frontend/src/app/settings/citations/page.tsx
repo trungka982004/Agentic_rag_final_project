@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import api from '@/services/api';
+import React, { useCallback, useEffect, useState } from 'react';
+import api, { apiDeleteReference, extractApiError } from '@/services/api';
 import {
   Badge,
   Button,
@@ -10,80 +10,145 @@ import {
   Skeleton,
 } from '@/components/ui';
 import {
+  AlertCircle,
   CheckCircle2,
   Copy,
   Download,
-  Save,
+  RefreshCw,
   Search,
   Trash2,
 } from 'lucide-react';
 
 interface CitationRow {
   id: string;
+  project_id: string;
+  project_title?: string;
   bibtex_key: string;
   authors: string;
   title: string;
   journal: string;
   year: number;
-  cited: number;
+  doi?: string;
   bibtex_raw?: string;
 }
 
-const CITE_FORMATS = ['APA', 'MLA', 'Chicago', 'BibTeX'];
+type CiteFormat = 'APA' | 'MLA' | 'Chicago' | 'BibTeX';
+const CITE_FORMATS: CiteFormat[] = ['APA', 'MLA', 'Chicago', 'BibTeX'];
+
+function formatSingleCitation(c: CitationRow, style: CiteFormat | 'RIS', index: number): string {
+  const key = (c.bibtex_key || `ref${index + 1}`).replace(/\s+/g, '_');
+  const authors = c.authors || 'Unknown Authors';
+  const title = c.title || 'Untitled Reference';
+  const journal = c.journal || 'Preprint';
+  const year = c.year || new Date().getFullYear();
+  const doi = c.doi?.trim();
+
+  switch (style) {
+    case 'APA':
+      return `${authors} (${year}). ${title}. ${journal}.${doi ? ` https://doi.org/${doi}` : ''}`;
+    case 'MLA':
+      return `${authors}. "${title}." ${journal}, ${year}.${doi ? ` doi:${doi}.` : ''}`;
+    case 'Chicago':
+      return `${authors}. "${title}." ${journal} (${year}).${doi ? ` https://doi.org/${doi}` : ''}`;
+    case 'BibTeX':
+      if (c.bibtex_raw && c.bibtex_raw.trim().startsWith('@')) {
+        return c.bibtex_raw.trim();
+      }
+      return [
+        `@article{${key},`,
+        `  title={${title}},`,
+        `  author={${authors.replace(/\s*&\s*/g, ' and ')}},`,
+        `  journal={${journal}},`,
+        `  year={${year}}${doi ? ',' : ''}`,
+        ...(doi ? [`  doi={${doi}}`] : []),
+        `}`,
+      ].join('\n');
+    case 'RIS':
+      return [
+        'TY  - JOUR',
+        `TI  - ${title}`,
+        `AU  - ${authors}`,
+        `JO  - ${journal}`,
+        `PY  - ${year}`,
+        ...(doi ? [`DO  - ${doi}`] : []),
+        'ER  - ',
+      ].join('\n');
+  }
+}
 
 export default function ScientificCitationsPage() {
   const [citations, setCitations] = useState<CitationRow[]>([]);
   const [loading, setLoading] = useState(true);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
-  const [format, setFormat] = useState('APA');
+  const [format, setFormat] = useState<CiteFormat>('APA');
   const [selected, setSelected] = useState<string[]>([]);
-  const [showToast, setShowToast] = useState('');
+  const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-  const showNotification = (msg: string) => {
-    setShowToast(msg);
-    setTimeout(() => setShowToast(''), 3000);
+  const showNotification = (message: string, type: 'success' | 'error' = 'success') => {
+    setToast({ type, message });
+    setTimeout(() => setToast(null), 3500);
   };
+
+  const fetchAllReferences = useCallback(async (): Promise<CitationRow[]> => {
+    const projRes = await api.get('/api/projects');
+    const projects = Array.isArray(projRes.data) ? projRes.data : [];
+    const allRows: CitationRow[] = [];
+    for (const p of projects) {
+      try {
+        const refRes = await api.get(`/api/projects/${p.id}/references`);
+        const refs = Array.isArray(refRes.data) ? refRes.data : [];
+        for (const r of refs) {
+          allRows.push({
+            id: String(r.id),
+            project_id: String(p.id),
+            project_title: p.title || undefined,
+            bibtex_key: r.bibtex_key || 'ref',
+            authors: r.authors || 'Unknown Authors',
+            title: r.title || 'Untitled Reference',
+            journal: r.venue || 'Preprint',
+            year: r.year || new Date().getFullYear(),
+            doi: r.doi || undefined,
+            bibtex_raw: r.bibtex_raw,
+          });
+        }
+      } catch {
+        // Skip inaccessible project references
+      }
+    }
+    return allRows;
+  }, []);
+
+  const loadReferences = useCallback(async () => {
+    try {
+      setLoading(true);
+      const rows = await fetchAllReferences();
+      setCitations(rows);
+    } catch (err) {
+      showNotification(extractApiError(err, 'Could not load project citations.'), 'error');
+    } finally {
+      setLoading(false);
+    }
+  }, [fetchAllReferences]);
 
   useEffect(() => {
     let active = true;
-    async function loadReferences() {
-      try {
-        setLoading(true);
-        const projRes = await api.get('/api/projects');
-        const projects = Array.isArray(projRes.data) ? projRes.data : [];
-        const allRows: CitationRow[] = [];
-        for (const p of projects) {
-          try {
-            const refRes = await api.get(`/api/projects/${p.id}/references`);
-            const refs = Array.isArray(refRes.data) ? refRes.data : [];
-            for (const r of refs) {
-              allRows.push({
-                id: String(r.id),
-                bibtex_key: r.bibtex_key || 'ref',
-                authors: r.authors || 'Unknown Authors',
-                title: r.title || 'Untitled Reference',
-                journal: r.venue || 'Preprint',
-                year: r.year || new Date().getFullYear(),
-                cited: 1,
-                bibtex_raw: r.bibtex_raw,
-              });
-            }
-          } catch {
-            // Skip inaccessible project references
-          }
+    fetchAllReferences()
+      .then((rows) => {
+        if (active) setCitations(rows);
+      })
+      .catch((err) => {
+        if (active) {
+          showNotification(extractApiError(err, 'Could not load project citations.'), 'error');
         }
-        if (active) setCitations(allRows);
-      } catch (err) {
-        console.warn('Could not load project citations:', err);
-      } finally {
+      })
+      .finally(() => {
         if (active) setLoading(false);
-      }
-    }
-    loadReferences();
+      });
     return () => {
       active = false;
     };
-  }, []);
+  }, [fetchAllReferences]);
 
   const toggleSelect = (id: string) =>
     setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
@@ -92,7 +157,8 @@ export default function ScientificCitationsPage() {
     (c) =>
       !search ||
       c.title.toLowerCase().includes(search.toLowerCase()) ||
-      c.authors.toLowerCase().includes(search.toLowerCase())
+      c.authors.toLowerCase().includes(search.toLowerCase()) ||
+      c.bibtex_key.toLowerCase().includes(search.toLowerCase())
   );
 
   const downloadFile = (content: string, filename: string, type: string) => {
@@ -107,53 +173,61 @@ export default function ScientificCitationsPage() {
     URL.revokeObjectURL(url);
   };
 
-  const handleExport = (exportFormat: string, items = filtered) => {
+  const handleExport = (exportFormat: CiteFormat | 'RIS', items = filtered) => {
     if (items.length === 0) {
-      showNotification('No data to export');
+      showNotification('No citations available to export.', 'error');
       return;
     }
 
-    let content = '';
-    let filename = '';
-    const type = 'text/plain';
+    const separator = exportFormat === 'BibTeX' || exportFormat === 'RIS' ? '\n\n' : '\n';
+    const content = items
+      .map((c, idx) => formatSingleCitation(c, exportFormat, idx))
+      .join(separator);
 
-    if (exportFormat === 'BibTeX') {
-      content = items
-        .map(
-          (c) =>
-            `@article{ref${c.id},\n  title={${c.title}},\n  author={${c.authors}},\n  journal={${c.journal}},\n  year={${c.year}}\n}`
-        )
-        .join('\n\n');
-      filename = 'citations.bib';
-    } else if (exportFormat === 'RIS') {
-      content = items
-        .map(
-          (c) =>
-            `TY  - JOUR\nTI  - ${c.title}\nAU  - ${c.authors}\nJO  - ${c.journal}\nPY  - ${c.year}\nER  - `
-        )
-        .join('\n\n');
-      filename = 'citations.ris';
-    } else {
-      content = items
-        .map((c) => `[${c.id}] ${c.authors} (${c.year}). ${c.title}. ${c.journal}.`)
-        .join('\n');
-      filename = `citations_${exportFormat.toLowerCase()}.txt`;
+    const filename =
+      exportFormat === 'BibTeX'
+        ? 'citations.bib'
+        : exportFormat === 'RIS'
+          ? 'citations.ris'
+          : `citations_${exportFormat.toLowerCase()}.txt`;
+
+    downloadFile(content, filename, 'text/plain;charset=utf-8');
+    showNotification(`Downloaded ${filename} (${items.length} entries)`);
+  };
+
+  const handleDelete = async (row: CitationRow, rowNumber: number) => {
+    setDeletingId(row.id);
+    try {
+      await apiDeleteReference(row.project_id, row.id);
+      setCitations((prev) => prev.filter((item) => item.id !== row.id));
+      setSelected((prev) => prev.filter((id) => id !== row.id));
+      showNotification(`Deleted citation #${rowNumber} (${row.bibtex_key})`);
+    } catch (err) {
+      showNotification(extractApiError(err, 'Failed to delete citation from database.'), 'error');
+    } finally {
+      setDeletingId(null);
     }
-
-    downloadFile(content, filename, type);
-    showNotification(`Downloaded ${filename}`);
   };
 
   return (
     <div className="space-y-6 max-w-5xl relative">
       {/* Toast Notification */}
-      {showToast && (
+      {toast && (
         <div
-          role="status"
-          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-[var(--radius-md)] border border-[var(--status-success)]/30 bg-[var(--status-success-bg)] px-4 py-2.5 text-sm font-semibold text-[var(--status-success)] shadow-[var(--shadow-2)]"
+          role={toast.type === 'error' ? 'alert' : 'status'}
+          className={[
+            'fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-[var(--radius-md)] border px-4 py-2.5 text-sm font-semibold shadow-[var(--shadow-2)]',
+            toast.type === 'error'
+              ? 'border-[var(--status-danger)]/30 bg-[var(--status-danger-bg)] text-[var(--status-danger)]'
+              : 'border-[var(--status-success)]/30 bg-[var(--status-success-bg)] text-[var(--status-success)]',
+          ].join(' ')}
         >
-          <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
-          <span>{showToast}</span>
+          {toast.type === 'error' ? (
+            <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+          ) : (
+            <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={2} aria-hidden="true" />
+          )}
+          <span>{toast.message}</span>
         </div>
       )}
 
@@ -164,7 +238,7 @@ export default function ScientificCitationsPage() {
             Scientific Citations
           </h1>
           <p className="text-sm text-[var(--text-secondary)] mt-1">
-            Manage your reference list and export citations bibliography according to academic standards.
+            Manage references across your Studio projects and export bibliographies in APA, MLA, Chicago, BibTeX, or RIS.
           </p>
         </div>
 
@@ -178,6 +252,7 @@ export default function ScientificCitationsPage() {
               <button
                 key={f}
                 type="button"
+                aria-pressed={format === f}
                 onClick={() => setFormat(f)}
                 className={[
                   'rounded-[calc(var(--radius-sm)-2px)] px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer',
@@ -198,17 +273,29 @@ export default function ScientificCitationsPage() {
             onClick={() => handleExport(format, filtered)}
             leftIcon={<Download className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />}
           >
-            Export Bibliography
+            Export {format}
           </Button>
         </div>
       </div>
+
+      {/* Live Preview of Selected Format */}
+      {filtered.length > 0 && (
+        <div className="rounded-[var(--radius-sm)] border border-[var(--border-default)] bg-[var(--bg-subtle)]/70 px-3.5 py-2.5 text-xs">
+          <span className="font-semibold uppercase tracking-[0.06em] text-[var(--secondary)] mr-2">
+            {format} Preview:
+          </span>
+          <span className="font-mono text-[var(--text-primary)] whitespace-pre-wrap break-words">
+            {formatSingleCitation(filtered[0], format, 0)}
+          </span>
+        </div>
+      )}
 
       {/* Search */}
       <div className="max-w-md">
         <Input
           id="citations-search"
           size="sm"
-          placeholder="Search author or title..."
+          placeholder="Search author, title, or BibTeX key..."
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           leftElement={<Search className="h-3.5 w-3.5" strokeWidth={1.75} />}
@@ -226,13 +313,13 @@ export default function ScientificCitationsPage() {
                     type="checkbox"
                     aria-label="Select all citations"
                     onChange={(e) =>
-                      setSelected(e.target.checked ? citations.map((c) => c.id) : [])
+                      setSelected(e.target.checked ? filtered.map((c) => c.id) : [])
                     }
-                    checked={selected.length === citations.length && citations.length > 0}
+                    checked={filtered.length > 0 && filtered.every((c) => selected.includes(c.id))}
                     className="cursor-pointer accent-[var(--primary)]"
                   />
                 </th>
-                {['#', 'AUTHOR', 'TITLE', 'JOURNAL', 'YEAR', 'CITED BY', ''].map((h, i) => (
+                {['#', 'KEY', 'AUTHOR', 'TITLE', 'VENUE', 'YEAR', 'ACTIONS'].map((h, i) => (
                   <th
                     key={i}
                     className="px-3 py-2.5 text-[11px] font-semibold uppercase tracking-[0.06em] whitespace-nowrap"
@@ -261,8 +348,10 @@ export default function ScientificCitationsPage() {
                   </td>
                 </tr>
               ) : (
-                filtered.map((c) => {
+                filtered.map((c, idx) => {
+                  const rowNum = idx + 1;
                   const isSelected = selected.includes(c.id);
+                  const isDeleting = deletingId === c.id;
                   return (
                     <tr
                       key={c.id}
@@ -276,43 +365,49 @@ export default function ScientificCitationsPage() {
                       <td className="px-3 py-2.5 text-center">
                         <input
                           type="checkbox"
-                          aria-label={`Select citation ${c.id}`}
+                          aria-label={`Select citation #${rowNum}`}
                           checked={isSelected}
                           onChange={() => toggleSelect(c.id)}
                           className="cursor-pointer accent-[var(--primary)]"
                         />
                       </td>
-                      <td className="px-3 py-2.5 font-mono tabular-nums text-[var(--text-secondary)]">
-                        [{c.id}]
+                      <td className="px-3 py-2.5 font-mono tabular-nums text-[var(--text-secondary)] whitespace-nowrap">
+                        #{rowNum}
                       </td>
-                      <td className="px-3 py-2.5 text-[var(--text-secondary)]">{c.authors}</td>
-                      <td className="px-3 py-2.5 font-medium text-[var(--text-primary)] leading-snug">
-                        {c.title}
+                      <td className="px-3 py-2.5 whitespace-nowrap">
+                        <Badge variant="secondary" size="sm" className="font-mono">
+                          {c.bibtex_key}
+                        </Badge>
                       </td>
-                      <td className="px-3 py-2.5">
+                      <td className="px-3 py-2.5 text-[var(--text-secondary)] max-w-[180px] truncate" title={c.authors}>
+                        {c.authors}
+                      </td>
+                      <td className="px-3 py-2.5 font-medium text-[var(--text-primary)] leading-snug max-w-[280px]">
+                        <div className="line-clamp-2" title={c.title}>
+                          {c.title}
+                        </div>
+                      </td>
+                      <td className="px-3 py-2.5 whitespace-nowrap">
                         <Badge variant="default" size="sm">
                           {c.journal}
                         </Badge>
                       </td>
-                      <td className="px-3 py-2.5 font-mono tabular-nums text-[var(--text-secondary)]">
+                      <td className="px-3 py-2.5 font-mono tabular-nums text-[var(--text-secondary)] whitespace-nowrap">
                         {c.year}
                       </td>
-                      <td className="px-3 py-2.5 font-mono tabular-nums font-semibold text-[var(--secondary)]">
-                        {c.cited.toLocaleString()}
-                      </td>
-                      <td className="px-2 py-2.5">
+                      <td className="px-2 py-2.5 whitespace-nowrap">
                         <div className="flex items-center gap-1">
                           <Button
                             variant="ghost"
                             size="icon"
                             className="h-7 w-7"
-                            title="Copy Citation"
-                            aria-label={`Copy citation ${c.id}`}
+                            title={`Copy ${format} Citation`}
+                            aria-label={`Copy citation #${rowNum}`}
                             id={`cite-copy-${c.id}`}
                             onClick={() => {
-                              const text = `[${c.id}] ${c.authors} (${c.year}). ${c.title}. ${c.journal}.`;
+                              const text = formatSingleCitation(c, format, idx);
                               navigator.clipboard?.writeText(text);
-                              showNotification(`Copied citation [${c.id}]`);
+                              showNotification(`Copied #${rowNum} in ${format} format`);
                             }}
                           >
                             <Copy className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
@@ -320,11 +415,12 @@ export default function ScientificCitationsPage() {
                           <Button
                             variant="ghost"
                             size="icon"
+                            disabled={isDeleting}
                             className="h-7 w-7 text-[var(--status-danger)] hover:bg-[var(--status-danger-bg)] hover:text-[var(--status-danger)]"
-                            title="Delete"
-                            aria-label={`Delete citation ${c.id}`}
+                            title="Delete Reference"
+                            aria-label={`Delete citation #${rowNum}`}
                             id={`cite-delete-${c.id}`}
-                            onClick={() => showNotification(`Deleted citation [${c.id}]`)}
+                            onClick={() => void handleDelete(c, rowNum)}
                           >
                             <Trash2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                           </Button>
@@ -351,9 +447,10 @@ export default function ScientificCitationsPage() {
               size="sm"
               onClick={() => {
                 const selectedItems = citations.filter((c) => selected.includes(c.id));
+                const sep = format === 'BibTeX' ? '\n\n' : '\n';
                 const text = selectedItems
-                  .map((c) => `[${c.bibtex_key}] ${c.authors} (${c.year}). ${c.title}. ${c.journal}.`)
-                  .join('\n');
+                  .map((c, idx) => formatSingleCitation(c, format, idx))
+                  .join(sep);
                 navigator.clipboard?.writeText(text);
                 showNotification(`Copied ${selected.length} citations in ${format} format`);
               }}
@@ -382,14 +479,19 @@ export default function ScientificCitationsPage() {
           id="citations-copy-all-btn"
           leftIcon={<Copy className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />}
           onClick={() => {
+            if (filtered.length === 0) {
+              showNotification('No citations to copy.', 'error');
+              return;
+            }
+            const sep = format === 'BibTeX' ? '\n\n' : '\n';
             const text = filtered
-              .map((c) => `[${c.id}] ${c.authors} (${c.year}). ${c.title}. ${c.journal}.`)
-              .join('\n');
+              .map((c, idx) => formatSingleCitation(c, format, idx))
+              .join(sep);
             navigator.clipboard?.writeText(text);
-            showNotification(`Copied all ${filtered.length} citations`);
+            showNotification(`Copied all ${filtered.length} citations in ${format} format`);
           }}
         >
-          Copy All
+          Copy All ({format})
         </Button>
         <Button
           variant="outline"
@@ -410,14 +512,14 @@ export default function ScientificCitationsPage() {
           Export EndNote (RIS)
         </Button>
         <Button
-          variant="primary"
+          variant="outline"
           size="sm"
-          id="citations-save-btn"
+          id="citations-refresh-btn"
           className="ml-auto"
-          leftIcon={<Save className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />}
-          onClick={() => showNotification('Saved bibliography to system')}
+          onClick={() => void loadReferences()}
+          leftIcon={<RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />}
         >
-          Save Bibliography
+          Sync from Projects
         </Button>
       </div>
     </div>

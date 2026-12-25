@@ -181,17 +181,17 @@ class TestBatch1SecurityAndSpans(unittest.TestCase):
 
         ws_missing = SimpleNamespace(close=_SyncAwaitable(), accept=_SyncAwaitable())
         _run_coroutine_sync(studio_websocket_endpoint(ws_missing, project_id, token=None, db=mock_db))
+        self.assertTrue(ws_missing.accept.called)
         self.assertTrue(ws_missing.close.called)
         self.assertEqual(ws_missing.close.calls[0][1].get("code"), 1008)
-        self.assertFalse(ws_missing.accept.called)
 
         ws_invalid = SimpleNamespace(close=_SyncAwaitable(), accept=_SyncAwaitable())
         _run_coroutine_sync(
             studio_websocket_endpoint(ws_invalid, project_id, token="invalid.jwt.token", db=mock_db)
         )
+        self.assertTrue(ws_invalid.accept.called)
         self.assertTrue(ws_invalid.close.called)
         self.assertEqual(ws_invalid.close.calls[0][1].get("code"), 1008)
-        self.assertFalse(ws_invalid.accept.called)
 
 
 if __name__ == "__main__":
