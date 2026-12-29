@@ -3,7 +3,9 @@ import sys
 import logging
 import re
 import time
+import gc
 import pickle
+from collections import OrderedDict
 import shutil
 from typing import List, Optional, Dict, Any, Union
 
@@ -47,7 +49,8 @@ class Config:
     TEMPERATURE: float = 0.0
     CONTEXT_WINDOW: int = int(os.getenv("CONTEXT_WINDOW", "3072"))
     MAX_TOKENS: int = 1024
-    KEEP_ALIVE: str = "5m"
+    KEEP_ALIVE: str = os.getenv("OLLAMA_KEEP_ALIVE", "30s")
+    BM25_CACHE_MAX_DOMAINS: int = max(1, int(os.getenv("BM25_CACHE_MAX_DOMAINS", "2")))
     NUM_GPU: Optional[int] = int(os.getenv("OLLAMA_NUM_GPU")) if os.getenv("OLLAMA_NUM_GPU") is not None else None
 
 # Configure standard logger
@@ -77,7 +80,18 @@ except Exception as e:
 
 # Global caches for optimization
 _db_cache: Dict[str, Chroma] = {}
-_bm25_cache: Dict[str, BM25Retriever] = {}
+_bm25_cache: "OrderedDict[str, BM25Retriever]" = OrderedDict()
+
+
+def _set_bm25_cache(cache_key: str, retriever: BM25Retriever) -> None:
+    """Bounded LRU cache for BM25 retrievers to cap RAM usage on 16GB hosts."""
+    if cache_key in _bm25_cache:
+        _bm25_cache.move_to_end(cache_key)
+    _bm25_cache[cache_key] = retriever
+    while len(_bm25_cache) > Config.BM25_CACHE_MAX_DOMAINS:
+        evicted_key, _ = _bm25_cache.popitem(last=False)
+        logger.info(f"Evicted BM25 cache for '{evicted_key}' (LRU cap={Config.BM25_CACHE_MAX_DOMAINS}).")
+        gc.collect()
 _llm_cache: Dict[tuple, ChatOllama] = {}
 _domains_cache: List[str] = []
 _domains_cache_ts: float = 0.0
@@ -384,6 +398,7 @@ def get_bm25_retriever(db: Chroma, domain: str, k: int = 5, target_file: str = N
 
     # 1. Check in-memory cache
     if not force_rebuild and cache_key in _bm25_cache:
+        _bm25_cache.move_to_end(cache_key)
         retriever = _bm25_cache[cache_key]
         retriever.k = k
         return retriever
@@ -396,7 +411,7 @@ def get_bm25_retriever(db: Chroma, domain: str, k: int = 5, target_file: str = N
             with open(cache_file, "rb") as f:
                 retriever = pickle.load(f)
             retriever.k = k
-            _bm25_cache[cache_key] = retriever
+            _set_bm25_cache(cache_key, retriever)
             logger.info(f"Loaded BM25 retriever for key '{cache_key}' from disk cache.")
             return retriever
         except Exception as e:
@@ -449,7 +464,7 @@ def get_bm25_retriever(db: Chroma, domain: str, k: int = 5, target_file: str = N
         except Exception as save_err:
             logger.warning(f"Failed to write BM25 disk cache: {save_err}")
 
-        _bm25_cache[cache_key] = retriever
+        _set_bm25_cache(cache_key, retriever)
         return retriever
     except Exception as e:
         logger.error(f"Failed to create BM25 retriever for '{cache_key}': {e}")

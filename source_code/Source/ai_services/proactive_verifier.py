@@ -367,7 +367,6 @@ def verify_claims(
 
     reranker = get_reranker()
     candidates = _collect_candidate_spans(db, project_uuid, explicit_domain=domain)
-    span_texts = [c["text"] for c in candidates]
 
     badges: List[Dict[str, Any]] = []
     tier2_candidates: List[Tuple[int, List[str]]] = []
@@ -393,6 +392,20 @@ def verify_claims(
                 tier2_candidates.append((len(badges) - 1, []))
             continue
 
+        # Pre-shortlist top 12 lexical matches when corpus spans are large so CPU reranker stays fast
+        active_candidates = candidates
+        if len(candidates) > 12:
+            claim_tokens = {w for w in re.findall(r"[^\W_]+", claim.lower()) if len(w) > 2}
+            scored_cands = []
+            for cand in candidates:
+                ctext = cand["text"].lower()
+                overlap = sum(1 for tok in claim_tokens if tok in ctext)
+                scored_cands.append((overlap, cand))
+            scored_cands.sort(key=lambda x: x[0], reverse=True)
+            active_candidates = [item[1] for item in scored_cands[:12]]
+
+        span_texts = [c["text"] for c in active_candidates]
+
         # Fast top-k candidate selection using FastReranker (<50ms)
         ranked = reranker.rerank(claim, span_texts, top_k=3)
         best_eval: Optional[Dict[str, Any]] = None
@@ -400,7 +413,7 @@ def verify_claims(
         top_snippets: List[str] = []
 
         for idx, _pair_score in ranked:
-            cand = candidates[idx]
+            cand = active_candidates[idx]
             top_snippets.append(cand["text"])
             ev = reranker.verify_claim_against_span(claim, cand["text"])
 

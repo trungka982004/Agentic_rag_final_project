@@ -646,9 +646,12 @@ export async function apiApproveWorkflow(
 }
 
 export async function apiVerifyStudioClaims(
-  payload: ProactiveVerifyRequest
+  payload: ProactiveVerifyRequest,
+  signal?: AbortSignal
 ): Promise<ProactiveVerifyResponse> {
-  const res = await api.post<ProactiveVerifyResponse>('/api/ai/studio/verify-claims', payload);
+  const res = await api.post<ProactiveVerifyResponse>('/api/ai/studio/verify-claims', payload, {
+    signal,
+  });
   return res.data;
 }
 
