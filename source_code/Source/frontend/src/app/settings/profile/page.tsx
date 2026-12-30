@@ -138,10 +138,9 @@ export default function ProfilePage() {
       return;
     }
 
-    // H-21: Validate password fields whenever any password input is provided
-    const wantsPasswordChange = Boolean(
-      formData.pwCurrent || formData.pwNew || formData.pwConfirm
-    );
+    // H-21: Only trigger password change validation when a new password / confirmation is entered
+    // (ignores browser autofill on Current Password when user only edits profile info)
+    const wantsPasswordChange = Boolean(formData.pwNew || formData.pwConfirm);
     if (wantsPasswordChange) {
       if (!formData.pwCurrent) {
         setErrorMsg('Please enter your current password to set a new password.');

@@ -328,14 +328,19 @@ async def studio_websocket_endpoint(
                     "node": active_node,
                     "status": "done"
                 })
+            except WebSocketDisconnect:
+                raise
             except Exception as exec_err:
                 logger.error(f"Studio Copilot execution error: {exec_err}", exc_info=True)
-                await websocket.send_json({"type": "error", "message": "Studio Copilot failed to process request"})
-                await websocket.send_json({
-                    "type": "node_update",
-                    "node": active_node,
-                    "status": "error"
-                })
+                try:
+                    await websocket.send_json({"type": "error", "message": "Studio Copilot failed to process request"})
+                    await websocket.send_json({
+                        "type": "node_update",
+                        "node": active_node,
+                        "status": "error"
+                    })
+                except Exception:
+                    break
                 continue
 
     except WebSocketDisconnect:

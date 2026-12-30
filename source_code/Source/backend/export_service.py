@@ -559,6 +559,7 @@ def _unescape_latex_for_pdf(text: str) -> str:
     s = re.sub(r"\\cite[pt]?\{([^}]*)\}", r"[\1]", s)
     s = re.sub(r"\\ref\{([^}]*)\}", r"[\1]", s)
     s = re.sub(r"\\eqref\{([^}]*)\}", r"(\1)", s)
+    s = re.sub(r"\$([^$]+)\$", r"\1", s)
     s = s.replace(r"\textbackslash{}", "\\")
     s = s.replace(r"\%", "%")
     s = s.replace(r"\&", "&")
@@ -567,6 +568,25 @@ def _unescape_latex_for_pdf(text: str) -> str:
     s = s.replace(r"\$", "$")
     s = s.replace(r"\sep", ",")
     return s
+
+
+def _strip_balanced_latex_cmd(text: str, cmd_regex: str) -> str:
+    """Remove LaTeX commands with nested brace arguments (e.g. \\author{\\IEEEauthorblockN{...}})."""
+    pattern = re.compile(cmd_regex + r"\s*\{")
+    while True:
+        m = pattern.search(text)
+        if not m:
+            break
+        depth = 1
+        idx = m.end()
+        while idx < len(text) and depth > 0:
+            if text[idx] == "{":
+                depth += 1
+            elif text[idx] == "}":
+                depth -= 1
+            idx += 1
+        text = text[:m.start()] + text[idx:]
+    return text
 
 
 def _extract_title_and_blocks(latex_source: str, explicit_title: Optional[str] = None) -> Tuple[str, str, List[Tuple[str, str]]]:
@@ -597,12 +617,13 @@ def _extract_title_and_blocks(latex_source: str, explicit_title: Optional[str] =
             doc_body = doc_body[:abs_cmd.start()] + "\n" + doc_body[abs_cmd.end():]
 
     # 4. Strip non-body frontmatter / bibliography / metadata commands
+    doc_body = _strip_balanced_latex_cmd(doc_body, r"\\author\*?")
     strip_patterns = [
         r"\\begin\{frontmatter\}.*?\\end\{frontmatter\}",
         r"\\begin\{IEEEkeywords\}.*?\\end\{IEEEkeywords\}",
         r"\\begin\{keyword\}.*?\\end\{keyword\}",
         r"\\title(?:\[[^\]]*\])?\{.*?\}",
-        r"\\author\*?\{.*?\}(?:\\email\{.*?\})?",
+        r"\\email\{.*?\}",
         r"\\affil\{.*?\}",
         r"\\affiliation\{.*?\}",
         r"\\keywords\{.*?\}",
@@ -679,6 +700,18 @@ def _extract_title_and_blocks(latex_source: str, explicit_title: Optional[str] =
             if item_txt:
                 blocks.append(("item", f"• {item_txt}"))
             continue
+        # Markdown table separator rows (|---|---|)
+        if re.match(r"^\|?[\s:|-]+\|[\s:|-]*$", line):
+            _flush_para()
+            continue
+        # Markdown pipe table rows
+        if line.startswith("|") and line.endswith("|") and line.count("|") >= 2:
+            _flush_para()
+            cells = [c.strip() for c in line.strip("|").split("|")]
+            row_txt = _unescape_latex_for_pdf("  |  ".join(cells)).strip()
+            if row_txt:
+                blocks.append(("item", row_txt))
+            continue
         # Table rows ending with \\
         if line.endswith(r"\\"):
             _flush_para()
@@ -737,8 +770,8 @@ def _render_pymupdf_fallback(
     """Multi-page two-column academic PDF renderer via PyMuPDF (never hardcodes title or truncates)."""
     title, abstract, blocks = _extract_title_and_blocks(latex_source, explicit_title=project_title)
 
-    # Append parsed references at end if bibtex_source has entries
-    bib_titles = re.findall(r"title\s*=\s*\{([^}]+)\}", bibtex_source or "", flags=re.IGNORECASE)
+    # Append parsed references at end if bibtex_source has entries (match `title`, not `booktitle`)
+    bib_titles = re.findall(r"(?:^|[\s,])title\s*=\s*\{([^}]+)\}", bibtex_source or "", flags=re.IGNORECASE)
     if bib_titles:
         blocks.append(("h1", "References"))
         for idx, btitle in enumerate(bib_titles, start=1):

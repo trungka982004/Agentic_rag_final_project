@@ -298,6 +298,10 @@ class FastReranker:
 
             # 2. Try sentence-transformers CrossEncoder (local_files_only=True)
             try:
+                import torch
+                if not torch.cuda.is_available():
+                    cpu_threads = max(1, int(os.getenv("RERANKER_CPU_THREADS", "2")))
+                    torch.set_num_threads(cpu_threads)
                 from sentence_transformers import CrossEncoder  # type: ignore
 
                 self._model = CrossEncoder(local_path, local_files_only=True)

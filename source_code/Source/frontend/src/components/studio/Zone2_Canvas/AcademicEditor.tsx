@@ -110,6 +110,9 @@ function splitFullDocumentToSections(
   const lineRegex = /(?:^|\n)(?=##\s+|\\section\*?\{)/g;
   let m: RegExpExecArray | null;
   while ((m = lineRegex.exec(fullText)) !== null) {
+    if (m.index === lineRegex.lastIndex) {
+      lineRegex.lastIndex++;
+    }
     const pos = m[0].startsWith('\n') ? m.index + 1 : m.index;
     headingPositions.push(pos);
   }
@@ -452,6 +455,8 @@ export const AcademicEditor: React.FC = () => {
     2000
   );
 
+  const verifyAbortRef = useRef<AbortController | null>(null);
+
   // Proactive Verifier AI (2-tier): Tier 1 (<0.5s, zero LLM) auto-runs after Auto-save; Tier 2 on demand
   const runProactiveVerify = useCallback(
     async (tier: 'tier1' | 'tier2', explicitText?: string) => {
@@ -468,22 +473,43 @@ export const AcademicEditor: React.FC = () => {
         return;
       }
 
+      if (verifyAbortRef.current) {
+        verifyAbortRef.current.abort();
+      }
+      const controller = new AbortController();
+      verifyAbortRef.current = controller;
+
       setIsVerifyingClaims(true);
       setVerifyError(null);
       try {
-        const res = await apiVerifyStudioClaims({
-          project_id: currentProject.id,
-          section_id: activeSection?.id,
-          text: sourceText,
-          tier,
-        });
-        setClaimVerificationResult(res);
-      } catch (err) {
-        setVerifyError(
-          extractApiError(err, 'Không thể kiểm tra đối chiếu nguồn lúc này.')
+        const res = await apiVerifyStudioClaims(
+          {
+            project_id: currentProject.id,
+            section_id: activeSection?.id,
+            text: sourceText,
+            tier,
+          },
+          controller.signal
         );
+        if (verifyAbortRef.current === controller) {
+          setClaimVerificationResult(res);
+        }
+      } catch (err: unknown) {
+        const isCanceled =
+          controller.signal.aborted ||
+          (typeof err === 'object' &&
+            err !== null &&
+            'code' in err &&
+            (err as { code?: string }).code === 'ERR_CANCELED');
+        if (!isCanceled) {
+          setVerifyError(
+            extractApiError(err, 'Không thể kiểm tra đối chiếu nguồn lúc này.')
+          );
+        }
       } finally {
-        setIsVerifyingClaims(false);
+        if (verifyAbortRef.current === controller) {
+          setIsVerifyingClaims(false);
+        }
       }
     },
     [
